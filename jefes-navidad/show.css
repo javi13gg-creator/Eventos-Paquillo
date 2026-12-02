@@ -46,3 +46,58 @@ audio.media-player{background:transparent}
 .tv.media-active .media-player{max-height:58vh}
 .tv .media-screen button{font-size:clamp(.75rem,1vw,1.15rem);padding:.5rem}
 @media(max-width:850px){.tv.media-active main{grid-template-columns:1fr}.tv.media-active #stage,.tv.media-active .media-screen{grid-column:1;grid-row:auto}.tv.media-active .media-player{max-height:42vh}}
+
+/* Fase 5 · central organizada por áreas y realización televisiva */
+.host-mode main{max-width:1180px;padding-top:1rem}
+.host-mode .hero{padding:0 0 .4rem}
+.host-mode .hero h1{font-size:clamp(1.7rem,4vw,2.7rem);line-height:1.04}
+.host-mode .hero h1 br{display:none}
+.host-mode .hero .crown{font-size:1.7rem}
+.host-mode .hero p{font-size:.9rem}
+.host-mode #modes{display:none}
+.host-mode #controls{padding:clamp(.85rem,2vw,1.5rem);scroll-margin-top:12px}
+.host-mode #message:empty{display:none}
+.host-mode #message:not(:empty){position:sticky;top:.35rem;z-index:4;padding:.65rem .85rem;background:#253b2d;border:1px solid #d5b66a;color:#fff4d8;border-radius:12px;box-shadow:0 4px 14px #0005}
+.host-mode #stage{scroll-margin-top:1rem}
+.host-mode #stage:before{content:"MONITOR PRIVADO · VISTA DE LA TELEVISIÓN";color:#e8c981;font-size:.73rem;font-weight:800;letter-spacing:.11em}
+#controls .central-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.45rem;position:sticky;top:0;z-index:3;padding:.45rem;background:#14291f;border-radius:12px;border:1px solid #b897574d}
+#controls .central-tabs button{font-size:.86rem;padding:.7rem .45rem;overflow-wrap:anywhere;line-height:1.25}
+.central-subnav{display:flex;flex-wrap:wrap;gap:.45rem;padding:.55rem;border-radius:12px;background:#102219}
+.central-subnav button{flex:1 1 140px;font-size:.88rem;padding:.65rem .6rem}
+.central-subnav button.active{background:#e8c981;color:#251a0d;border-color:#e8c981}
+.central-homegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+#controls .central-homecard{text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;padding:1.2rem;background:linear-gradient(145deg,#284334,#15291e);border:1px solid #b8975777;border-radius:16px;min-height:145px}
+.central-homecard strong{font-size:1.15rem;color:#ffe4a0}
+.central-homecard small{font-weight:400;line-height:1.4}
+.central-homeicon{font-size:1.8rem}
+.central-linktext{margin-top:auto;color:#e8c981;font-size:.8rem;font-weight:700}
+.central-panehead{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap}
+.central-panehead button{font-size:.8rem;padding:.45rem .7rem}
+.central-live-actions{background:#12271e;padding:.8rem;border:1px solid #d2b368;border-radius:14px;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.central-live-actions[hidden]{display:none!important}
+.central-live-monitor{grid-column:1/-1;color:#ffe1a0;font-size:1rem;font-weight:800;padding:.35rem}
+.central-fold{border:1px solid #b8975766;border-radius:13px;background:#102219;padding:.85rem}
+.central-fold summary{cursor:pointer;font-weight:850;color:#ffe1a0;padding:.3rem;list-style-position:inside}
+.central-fold[open] summary{margin-bottom:1rem;border-bottom:1px solid #b8975744;padding-bottom:.8rem}
+.central-library-filter{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:.5rem}
+#controls [hidden]{display:none!important}
+@media(max-width:700px){#controls .central-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.central-homegrid{gap:.55rem}#controls .central-homecard{min-height:136px;padding:.9rem}.central-homecard strong{font-size:1rem}.central-homecard small{font-size:.78rem}.central-live-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.central-homegrid,.central-library-filter{grid-template-columns:1fr}}
+/* Podio de resultados reales: agrupa los empates en el mismo escalón. */
+.show-podium{display:flex;align-items:flex-end;justify-content:center;gap:clamp(.5rem,2vw,2rem);padding:2vw 0 .5vw}
+.podium-col{flex:1 1 0;max-width:35%;display:flex;flex-direction:column;align-items:center;gap:.35em;min-width:0;animation:podiumRise .7s ease-out both}
+.podium-medal{font-size:clamp(2rem,4vw,4.5rem);color:#ffe1a0}
+.podium-name{font-family:Georgia,serif;font-size:clamp(1.05rem,2.6vw,3rem);line-height:1.2;overflow-wrap:anywhere}
+.podium-points{font-size:clamp(1rem,1.5vw,2rem);color:#e8c981;font-weight:bold}
+.podium-step{width:100%;display:grid;place-items:center;border:1px solid #e8c98177;border-radius:14px 14px 4px 4px;font-size:clamp(2rem,4vw,5rem);font-weight:900;color:#142017;background:linear-gradient(135deg,#d9e0db,#718579);height:clamp(60px,8vw,130px)}
+.place-1 .podium-step{height:clamp(90px,12vw,180px);background:linear-gradient(135deg,#fff1bc,#bd8232)}
+.place-1{animation-delay:.15s}.place-3{animation-delay:.3s}.place-3 .podium-step{height:clamp(42px,6vw,90px);background:linear-gradient(135deg,#e1b58a,#8b5a3b)}
+.show-draw,.show-winner{display:grid;justify-items:center;gap:.65rem;padding:1vw}
+.draw-orbit{border:3px solid #d2a856;border-radius:50%;width:clamp(80px,11vw,150px);aspect-ratio:1;display:grid;place-items:center;font-size:clamp(2rem,6vw,5rem);color:#ffe1a0;background:radial-gradient(#5b5132,#15291e);animation:drawOrbit 1.15s ease-out 3}
+.draw-name{font-size:clamp(2rem,6vw,6rem);font-family:Georgia,serif;color:#ffdf92;line-height:1.1;overflow-wrap:anywhere;animation:winnerReveal .7s ease-out both}
+.winner-crown{font-size:clamp(3rem,8vw,8rem);color:#ffe1a0;animation:podiumRise .65s ease-out}
+.show-winner .winner-name{animation:winnerReveal .8s ease-out both}
+@keyframes podiumRise{from{transform:translateY(25px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes drawOrbit{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes winnerReveal{from{transform:scale(.88);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.podium-col,.draw-orbit,.draw-name,.winner-crown,.show-winner .winner-name{animation:none}}
