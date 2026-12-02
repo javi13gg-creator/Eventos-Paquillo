@@ -1,5 +1,5 @@
 /* Central privada de los Jefes · fase 2 */
-window.NavidadCentral=async function({client,room,control,notify,getState,phase3=false}){
+window.NavidadCentral=async function({client,room,control,notify,getState,phase3=false,phase4=false}){
  const root=document.getElementById('controls'), $=id=>document.getElementById(id);
  const node=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
  const btn=(text,fn,cls)=>{let b=node('button',text,cls);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){notify(e.message||String(e))}finally{b.disabled=false}};return b};
@@ -14,7 +14,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
  function anchor(label,href){let a=node('a',label,'action');a.href=href;return a}
  const a=anchor('📺 Abrir televisión',nav('tv',room));a.target='_blank';a.rel='noopener';actions.append(a,anchor('📱 Probar móvil',nav('play',room)),anchor(room==='live'?'🧪 Ir a ensayo':'🎄 Ir a sesión real',nav('host',room==='live'?'rehearsal':'live')));
  actions.append(btn('Cerrar / revelar',()=>control('close'),'danger'),btn('Repetir aviso',()=>control('repeat_alert')),btn('Pantalla de espera',()=>control('idle')));
- const tabsDef=[['games','🎮 Biblioteca'],['people','👥 Participantes'],['teams','🛡️ Equipos'],['score','🏆 Puntos'],['surprise','🎁 Sorpresas'],['history','📜 Historial'],['settings','⚙️ Ajustes'],...(phase3?[['missions','🤫 Misiones']]:[])];
+ const tabsDef=[['games','🎮 Biblioteca'],['people','👥 Participantes'],['teams','🛡️ Equipos'],['score','🏆 Puntos'],['surprise','🎁 Sorpresas'],['history','📜 Historial'],['settings','⚙️ Ajustes'],...(phase3?[['missions','🤫 Misiones']]:[]),...(phase4?[['agenda','⏰ Agenda'],['gala','🏆 Gala']]:[])];
  for(const [id,title] of tabsDef){const b=btn(title,()=>{tab=id;editing=null;draw()});b.dataset.tab=id;tabs.append(b)}
  function msg(t){return node('p',t,'muted')}
  function field(label,element){const n=node('label',label);n.append(element);return n}
@@ -28,10 +28,10 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
  async function refresh(force=false){
   if(loading||saving)return;loading=true;
   try{
-   const [wr,hr,gr]=await Promise.all([client.from('nav2_workspace').select('*').in('room',[room,'library']),client.from('nav2_rounds').select('id,kind,title,started_at,closed_at,results,game_id').eq('room',room).order('started_at',{ascending:false}),client.from('nav2_gate').select('is_live').eq('id',1).single()]);
+   const [wr,hr,gr]=await Promise.all([client.from('nav2_workspace').select('*').in('room',[room,'library']),client.from('nav2_rounds').select('id,kind,title,started_at,closed_at,results,game_id,options').eq('room',room).order('started_at',{ascending:false}),client.from('nav2_gate').select('is_live').eq('id',1).single()]);
    if(wr.error||hr.error||gr.error)throw wr.error||hr.error||gr.error;
    const nw=wr.data.find(x=>x.room===room),nl=wr.data.find(x=>x.room==='library');if(!nw||!nl)throw Error('Falta la migración fase 2');
-   const sig=JSON.stringify([nw.revision,nl.revision,hr.data.map(x=>[x.id,x.closed_at]),gr.data.is_live]);
+   const sig=JSON.stringify([nw.revision,nl.revision,hr.data.map(x=>[x.id,x.closed_at,x.results]),gr.data.is_live]);
    w=nw;l=nl;history=hr.data;gate=gr.data.is_live;
    if(force||sig!==signature){signature=sig;summary();if(!pane.contains(document.activeElement)||force)draw();else notify('Hay cambios de otro Jefe. Pulsa Actualizar para verlos.')}
   }catch(e){notify(e.message)}finally{loading=false}
@@ -50,7 +50,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
  function draw(){
   if(!w||!l)return;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));pane.replaceChildren();
   pane.append(btn('↻ Actualizar datos',()=>refresh(true)));
-  ({games:games,people:people,teams:teams,score:score,surprise:surprise,history:hist,settings:settings,missions:missions}[tab])();
+  ({games:games,people:people,teams:teams,score:score,surprise:surprise,history:hist,settings:settings,missions:missions,agenda:agenda,gala:gala}[tab])();
  }
  function games(){
   pane.append(node('h3','Biblioteca compartida'),msg('Preparad aquí las pruebas sin publicarlas. Se comparten entre JB y Javi y pueden usarse en cualquiera de las dos salas. Las pruebas escritas y pulsadores se puntúan manualmente.'));
@@ -62,16 +62,19 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
   let of=field('Opciones (2–12)',opts),cf=field('Número de la opción correcta',correct),pf=field('Puntos por acierto (quiz)',pts);
   function toggle(){of.hidden=!['vote','quiz'].includes(kind.value);cf.hidden=pf.hidden=kind.value!=='quiz'}kind.onchange=toggle;toggle();
   form.append(field('Tipo',kind),field('Título',title),field('Instrucciones',body),of,cf,pf,field('Segundos (0 = sin límite)',secs),rl);
+  const media=phase4?window.NavidadPhase4.editMedia({client,game:d,notify}):null;if(media)form.append(media.element);
   const submit=node('button',d?'Guardar cambios':'Guardar nueva prueba','primary');submit.type='submit';form.append(submit);
   if(d)form.append(btn('Cancelar edición',()=>{editing=null;draw()}));
-  form.onsubmit=async e=>{e.preventDefault();try{const o=opts.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),k=kind.value;
+  form.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{const o=opts.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),k=kind.value;
    if(!title.value.trim()||title.value.length>200||body.value.length>2000||(['vote','quiz'].includes(k)&&(o.length<2||o.length>12||o.some(x=>x.length>120))))throw Error('Revisa título y opciones');
-   const v={id:d?.id||uid(),kind:k,title:title.value.trim(),body:body.value.trim(),options:o,seconds:Number(secs.value),points:k==='quiz'?Number(pts.value):0,correct:Number(correct.value)-1,random:rand.checked};
+   const v={...d,id:d?.id||uid(),kind:k,title:title.value.trim(),body:body.value.trim(),options:o,seconds:Number(secs.value),points:k==='quiz'?Number(pts.value):0,correct:Number(correct.value)-1,random:rand.checked};
    if(k==='quiz'&&(v.correct<0||v.correct>=o.length||!Number.isInteger(v.correct)))throw Error('Respuesta correcta inválida');
+   if(!Number.isInteger(v.seconds)||v.seconds<0||v.seconds>900||!Number.isInteger(v.points)||v.points<0||v.points>10000)throw Error('Tiempo o puntos inválidos');
+   if(media){delete v.media_path;delete v.media_kind;delete v.media_name;Object.assign(v,await media.save());}
    await mutate('library',data=>{data.games=data.games.filter(x=>x.id!==v.id);data.games.push(v)});editing=null;draw()
-  }catch(e){notify(e.message)}};
+  }catch(e){notify(e.message)}finally{submit.disabled=false}};
   pane.append(form,node('hr'));
-  for(const g of l.data.games){let c=card(pane), used=history.some(h=>h.game_id===g.id);c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s · '+(used?'Ya lanzada en esta sala':'Pendiente')+(g.random?' · Ruleta':'')));
+  for(const g of l.data.games){let c=card(pane), used=history.some(h=>h.game_id===g.id);c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s · '+(used?'Ya lanzada en esta sala':'Pendiente')+(g.random?' · Ruleta':'')+(g.media_path?' · 🎬 Multimedia':'')+(g.gala?' · 🏆 Gala':'')));
    let b=node('div',null,'buttons');b.append(btn('⚡ Lanzar',()=>launch(g)),btn('Editar',()=>{editing=g.id;draw();pane.scrollIntoView({block:'start'})}),btn('Eliminar',()=>{if(confirm('¿Eliminar esta prueba de la biblioteca?'))return mutate('library',data=>data.games=data.games.filter(x=>x.id!==g.id))},'danger'));c.append(b)}
  }
  async function launch(g){if(getState()?.phase==='open')throw Error('Cierra primero la prueba actual');if(confirm('¿Lanzar '+g.title+' en '+(room==='live'?'la sesión REAL':'el ensayo')+'?')){await control('launch',{...g,game_id:g.id});await refresh(true)}}
@@ -103,6 +106,8 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
   let kind=select([['person','Personas'],['team','Equipos']]),count=input('number',1),title=input('text','El elegido de los Jefes');count.min=1;count.max=100;
   pane.append(field('Sortear',kind),field('Número de seleccionados',count),field('Título del sorteo',title),btn('🎲 Sortear y revelar',async()=>{let arr=kind.value==='person'?w.data.participants.filter(p=>p.active!==false):w.data.teams;let n=Number(count.value);if(!Number.isInteger(n)||n<1||n>arr.length||!title.value.trim())throw Error('Revisa el número de seleccionados');arr=copy(arr);for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}if(confirm('¿Mostrar el resultado en televisión?'))await control('launch',{kind:'draw',title:title.value.trim(),body:arr.slice(0,n).map(x=>x.name).join(' · '),seconds:0,points:0})}));
  }
+ function agenda(){window.NavidadPhase4.schedule({client,room,pane,games:l.data.games,notify});}
+ function gala(){window.NavidadPhase4.gala({pane,people:w.data.participants,teams:w.data.teams,games:l.data.games,history,mutate,launch,control,scores,notify});}
  function missions(){if(window.NavidadPhase3)window.NavidadPhase3.hostMissions({client,room,pane,people:w.data.participants,notify});}
  function hist(){pane.append(node('h3','Historial de pruebas'),msg('Los ensayos y la cena tienen historiales independientes.'));for(const h of history){let c=card(pane);c.append(node('strong',h.title),msg(new Date(h.started_at).toLocaleString('es-ES')+' · '+(h.closed_at?'Finalizada':'Abierta')),msg(h.results?'Votos por opción: '+h.results.join(' · '):''))}
  pane.append(node('h3','Registro de puntos'));for(const e of [...w.data.ledger].reverse()){let c=card(pane);c.append(node('strong',(e.delta>0?'+':'')+e.delta+' · '+(e.target==='person'?personName(e.target_id):teamName(e.target_id))),msg(e.reason+' · '+new Date(e.at).toLocaleString('es-ES')));c.append(btn('Compensar movimiento',()=>{if(!confirm('¿Añadir un movimiento de compensación?'))return;return mutate(room,d=>{if(d.ledger.some(x=>x.reversal_of===e.id))throw Error('Este movimiento ya fue compensado');d.ledger.push({...e,id:uid(),delta:-e.delta,reason:'Compensación: '+e.reason,at:new Date().toISOString(),reversal_of:e.id})})}))}}
