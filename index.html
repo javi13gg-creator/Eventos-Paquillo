@@ -1008,10 +1008,23 @@ cal();
 function escBirthday(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 window.syncPaquilloBirthdays=function(rows){
  const byName=new Map((rows||[]).map(m=>[m.display_name,m]));
+ // Los nuevos miembros pueden tener cuenta antes de confirmar su cumpleaños.
+ // Incorporar solo fechas reales, sin generar cumpleaños ficticios.
+ for(let i=PEOPLE.length-1;i>=0;i--)if(PEOPLE[i].fromDirectory)PEOPLE.splice(i,1);
+ const usedSlugs=new Set(PEOPLE.map(p=>p.s));
+ for(const m of byName.values()){
+  if(!m.display_name||!m.birthday||PEOPLE.some(p=>p.n===m.display_name))continue;
+  const d=new Date(m.birthday+'T12:00:00');if(Number.isNaN(d.getTime()))continue;
+  let slug=String(m.display_name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'miembro';
+  const base=slug;let n=2;while(usedSlugs.has(slug))slug=base+'-'+n++;
+  usedSlugs.add(slug);
+  PEOPLE.push({n:m.display_name,d:d.getDate(),m:d.getMonth()+1,y:d.getFullYear()>=1901?d.getFullYear():null,s:slug,i:m.avatar_url||'icon.svg',fromDirectory:true});
+ }
  PEOPLE.forEach(p=>{const m=byName.get(p.n);if(!m)return;
   if(m.birthday){const d=new Date(m.birthday+'T12:00:00');if(!Number.isNaN(d.getTime())){p.d=d.getDate();p.m=d.getMonth()+1;p.y=d.getFullYear()>=1901&&!(p.n==='Rubén'&&d.getFullYear()===2000)?d.getFullYear():null;}}
   if(Object.prototype.hasOwnProperty.call(m,'avatar_url'))p.i=m.avatar_url||PAQUILLO_ORIGINAL_AVATARS[p.n]||p.i;
  });
+ window.PaquilloPeople=PEOPLE.map(p=>({n:p.n,i:p.i}));
  Object.keys(bday).forEach(k=>delete bday[k]);
  Object.keys(window.PaquilloBirthdayLookup).forEach(k=>delete window.PaquilloBirthdayLookup[k]);
  PEOPLE.forEach(p=>{const k=p.m+'-'+p.d;(bday[k]=bday[k]||[]).push(p);(window.PaquilloBirthdayLookup[k]=window.PaquilloBirthdayLookup[k]||[]).push(p)});
@@ -1028,7 +1041,7 @@ showTab(location.hash.slice(1));
 </script>
 
 <script src="paquillo-admin-push.js?v=2"></script>
-<script src="paquillo-avatar-admin.js?v=32"></script>
+<script src="paquillo-avatar-admin.js?v=33"></script>
 <script>
 (()=>{
  // CONFIGURACIÓN: sustituye estos dos valores por los de tu proyecto Supabase.
@@ -1037,7 +1050,7 @@ showTab(location.hash.slice(1));
  const configured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('PEGA_AQUI') && !SUPABASE_PUBLISHABLE_KEY.includes('PEGA_AQUI');
  const $id=id=>document.getElementById(id);
  const SESSION='paquillo_current_user_v2';
- const people=PEOPLE.map(p=>p.n);
+ const people=[...new Set([...PEOPLE.map(p=>p.n),'Lydia'])];
  const names=$id('memberNames');
  names.innerHTML=people.map(n=>'<option value="'+n.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></option>').join('');
  const slugFor = name => { const p=PEOPLE.find(x=>x.n===name); return p ? p.s : ''; };
@@ -2093,7 +2106,6 @@ showTab(location.hash.slice(1));
      }:null;
    }
    $id('logoutBtn').onclick=async()=>{closeSettings();await client.auth.signOut();location.reload();};
-   showBirthday(username);
  }
  async function loadProfile(user){
    const {data,error}=await client.from('user_profiles').select('username,role').eq('user_id',user.id).single();
@@ -2177,6 +2189,7 @@ showTab(location.hash.slice(1));
    initNavidadLive();
    window.PaquilloStickers?.mount({client,user,role:profile.role,items:STK});
    try{await getActiveMembers();}catch(err){console.warn('No se pudieron sincronizar los perfiles para cumpleaños',err);}
+   showBirthday(profile.username);
    paquiAuthBootstrapping=false;
    window.dispatchEvent(new Event('paqui-world-ready'));
    try{await loadEventsFromDatabase();}catch(err){console.error('No se pudieron cargar los planes de Supabase',err);}
@@ -2303,9 +2316,9 @@ showTab(location.hash.slice(1));
    ]);
    if(error||profileError){target.innerHTML='<p class="login-error">No se pudieron cargar las estadísticas. Comprueba las políticas RLS y que el perfil de Javi tenga rol admin.</p>';return}
    const usernameById=Object.fromEntries((profiles||[]).map(p=>[p.user_id,p.username]));
-   const stats={};people.forEach(n=>stats[n]={count:0,last:null});
+   const accountNames=[...new Set((profiles||[]).map(p=>p.username).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));const stats=Object.create(null);accountNames.forEach(n=>stats[n]={count:0,last:null});
    (data||[]).forEach(row=>{const n=usernameById[row.user_id];if(!n||!stats[n])return;stats[n].count++;if(!stats[n].last)stats[n].last=formatActivityDate(row.created_at);});
-   const rows=people.map(n=>'<tr><td><b>'+n+'</b></td><td>'+stats[n].count+'</td><td>'+(stats[n].last||'—')+'</td></tr>').join('');
+   const rows=accountNames.map(n=>'<tr><td><b>'+esc(n)+'</b></td><td>'+stats[n].count+'</td><td>'+(stats[n].last||'—')+'</td></tr>').join('');
    const total=(data||[]).length;
    target.innerHTML='<div class="admin-top"><div><b>📊 Actividad de los miembros</b><p class="admin-note">'+total+' registros de actividad acumulados entre todos los dispositivos. Se registra al entrar, volver a la pestaña o interactuar, con un máximo de una escritura cada 2 minutos.</p></div><button class="btn" type="button" id="refreshStats">Actualizar</button></div><div style="overflow-x:auto"><table class="admin-table"><thead><tr><th>Usuario</th><th>Registros</th><th>Última actividad</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="admin-note">Los datos se consultan en Supabase. Esta sección solo se muestra a la cuenta de Javi.</p>';
    $id('refreshStats').onclick=renderAdmin;
@@ -2718,13 +2731,13 @@ showTab(location.hash.slice(1));
    if(own){
      $id('birthdayTitle').textContent='🎂 ¡Feliz cumpleaños, '+own.n+'!';
      $id('birthdayIntro').textContent='Hoy la fiesta va por ti. ¡Que tengas un día enorme! 🥳';
-     $id('birthdayPeople').innerHTML='<div class="birthday-person"><img src="'+own.i+'" alt=""><div><b>'+own.n+'</b><br><span>¡Hoy es tu día!</span></div></div>';
+     $id('birthdayPeople').innerHTML='<div class="birthday-person"><img src="'+escBirthday(own.i)+'" alt=""><div><b>'+escBirthday(own.n)+'</b><br><span>¡Hoy es tu día!</span></div></div>';
      const others=todayPeople.filter(p=>p.n!==username);
-     if(others.length)$id('birthdayPeople').innerHTML+='<p>Y también cumplen hoy: '+others.map(p=>p.n).join(', ')+'</p>';
+     if(others.length)$id('birthdayPeople').innerHTML+='<p>Y también cumplen hoy: '+others.map(p=>escBirthday(p.n)).join(', ')+'</p>';
    }else{
      $id('birthdayTitle').textContent='🎉 Hoy cumple '+todayPeople.map(p=>p.n).join(' y ');
      $id('birthdayIntro').textContent='¡Acuérdate de felicitarle! Que no se diga que en Paquillo Events se nos pasa una fecha.';
-     $id('birthdayPeople').innerHTML=todayPeople.map(p=>'<div class="birthday-person"><img src="'+p.i+'" alt=""><div><b>'+p.n+'</b><br><span>¡Hoy es su cumpleaños!</span></div></div>').join('');
+     $id('birthdayPeople').innerHTML=todayPeople.map(p=>'<div class="birthday-person"><img src="'+escBirthday(p.i)+'" alt=""><div><b>'+escBirthday(p.n)+'</b><br><span>¡Hoy es su cumpleaños!</span></div></div>').join('');
    }
    $id('birthdayGate').hidden=false;
    const close=()=>{$id('birthdayGate').hidden=true};
@@ -2759,7 +2772,7 @@ showTab(location.hash.slice(1));
 <script src="paquillo-burgos-map.js?v=26"></script>
 <script src="paquillo-world-daily.js?v=2"></script>
 <script src="paquillo-life-preview.js?v=31"></script>
-<script src="paquillo-world.js?v=53"></script>
+<script src="paquillo-world.js?v=54"></script>
 <script src="paquillo-duel-inbox.js?v=1"></script>
 <script>
 (()=>{
