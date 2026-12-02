@@ -120,3 +120,25 @@ No requiere migración nueva; utiliza los datos de las fases 1–4. En una insta
 6. Confirmar que ensayo y cena siguen separados y que el anuncio público permanece cerrado hasta la apertura explícita.
 
 **Pendiente:** especificación completa y reglas exactas de los diez juegos de JB (no accesibles en esta revisión); avatares en ruletas, identidad gráfica definitiva y pruebas reales del concurso. No se han inventado reglas de los juegos originales. Verificación de fase 5 limitada a código publicado y sintaxis JS.
+
+## Fase 6 · Juegos oficiales de Jorge
+
+Ejecutar una vez [phase6.sql](phase6.sql) en el SQL Editor del proyecto Supabase, tras las fases anteriores. Comprobar `select public.nav6_ready();` (true). La migración no abre la cena real ni reinicia puntos. Recargar la central (Ctrl+F5). Los controles anteriores siguen disponibles si la migración no está instalada.
+
+- Inicio: reloj persistente, pausa/reanudación, intervalos fijos (5, 10, 15, 20, 30, 45 min), personalizados o sorpresa. La TV o central de JJ debe permanecer abierta y visible; no hay servicio cron ni push. Al finalizar un juego oficial se inicia otra cuenta atrás.
+- En directo > Juegos oficiales JJ: diez juegos, selección aleatoria sin repetición por vuelta, elección directa, repetir, excluir, reactivar, ordenar, marcar completados. El servidor serializa los lanzamientos. Para la cena real, abrir acceso y pulsar Comenzar la Navidad. La agenda anterior es incompatible con el temporizador oficial activo.
+- Preparar juegos > Preparar juegos JJ: instrucciones, banco de 106 preguntas y 56 acciones, imágenes privadas y cumpleaños opcionales. La preparación es por sala; se pueden copiar imágenes del ensayo a la sesión real. Las grabaciones no se suben al servidor.
+- Puntos y premios > Repartir puntos rápidos: selección de asistentes, por equipo o todos, +1/+2/+3/+5/+10, -1, cantidad personalizada y compensación del último reparto rápido.
+- Juegos: 01 cronómetro y marcas; 02 selección 0/1/2 y ajuste del total asignado a cada asistente; 03 selección y mímica; 04 contador de objetivo y reinicio; 05 acción privada y cronómetro; 06 cuatro equipos y cuadro de semifinales/final; 07 preguntas aleatorias sin repetir, tiempo y registro manual; 08 carga múltiple, orden, respuesta privada, seis efectos de revelación y mandos; 09 proximidad por día/quincena/mes contiguo, unidades simbólicas ajustables; 10 micrófono, inversión real de muestras por canal e imitación. Las puntuaciones y penalizaciones de JJ siguen separadas.
+- La TV mantiene la autenticación de los Jefes por seguridad; los jugadores de pruebas interactivas usan sus cuentas Paquillo. Aviso sonoro/visual desde TV, sin push. Activar sonido y probar antes. El audio del juego 10 se reproduce en el dispositivo que graba (conectar a altavoz si se desea) y se pierde al recargar la página. Obtener consentimiento para grabar. Los archivos de imágenes son privados; solo se proyecta la imagen seleccionada, no su respuesta.
+- Logo aprobado incorporado como WebP optimizado dentro de SVG (112 px), en anuncio, cabecera, alertas y favicon. Se puede sustituir por el original de mayor resolución sin cambiar la estructura.
+
+### Ensayo de aceptación
+1. Abrir sala ensayo y TV ensayo desde En directo; verificar la cuenta atrás (intervalo de prueba de 10 segundos), pausa, reinicio y lanzamiento único con ambos dispositivos conectados.
+2. Excluir un juego, lanzar ruleta y finalizar; comprobar que no sale de nuevo en la misma vuelta, salvo repetición manual.
+3. Probar cronómetro, Satisfaction (repetir guardado sin duplicar), relevos y puntos rápidos. Comprobar los casos de cumpleaños de octubre y los meses diciembre/enero.
+4. Subir una imagen de prueba; comprobar todos los efectos, pausa, avance y que la respuesta nunca aparece en la TV. Probar micrófono y reproducción invertida en el navegador definitivo.
+5. Cerrar acceso real y comprobar que el reloj de la cena queda pausado; ninguna prueba de ensayo altera datos de la cena.
+6. No abrir el evento real hasta el día de la cena. La TV y central deben mantener conexión a internet.
+
+Validado en esta entrega: sintaxis JS, 106 preguntas únicas, 56 acciones y ocho casos de la función cumpleaños. Pendiente de ejecución: migración Supabase y pruebas reales entre dispositivos, incluyendo Canvas, MediaRecorder y audio. Pendientes adicionales de especificación: enlace TV sin autenticación, push (descartado por decisión posterior), sincronización remota de grabaciones, modo sin conexión, banco independiente de retos sorpresa y gala manual ampliada; las votaciones/gala y retos de biblioteca de fases anteriores se mantienen.
