@@ -78,7 +78,7 @@ async function init(){
  if(!m.data)return fail('Tu cuenta no tiene acceso al grupo.');
  const h=await client.rpc('navidad_is_host');host=!h.error&&h.data===true;
  $('who').textContent=mode==='tv'?'Modo televisión':host&&mode==='host'?'Modo Jefes':'Modo participante';
- if(mode!=='play'&&!host)return fail('Este modo está reservado a los Jefes.');
+ if(!host)return fail('Los Jefes están preparando algo especial para el 19 de diciembre. De momento, el acceso es exclusivamente privado.');
  $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';if(mode==='host')setupHost();
  await sync();
  client.channel('navidad_estado_'+mode).on('postgres_changes',{event:'UPDATE',schema:'public',table:'navidad_state',filter:'id=eq.1'},()=>sync()).subscribe(status=>{if(status==='SUBSCRIBED')sync();else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')conn('Reconectando · consulta de respaldo activa')});
