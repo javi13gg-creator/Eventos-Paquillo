@@ -95,3 +95,28 @@ Mecánicas específicas de los diez juegos de JB (reglas completas pendientes de
 5. Conservar material privado y no compartir enlaces firmados fuera de las cuentas/dispositivos autorizados.
 
 Pendientes: pruebas reales de navegador/SQL fase 4, definición completa de los diez juegos de JB, reglas específicas de puntuación y contenido de esos juegos, personalización final y ensayo general. No se presupone que los juegos genéricos sean los diez juegos originales.
+
+## Fase 5 · Central organizada, extras y presentación
+
+No requiere migración nueva; utiliza los datos de las fases 1–4. En una instalación ya operativa, recargar la web para obtener los nuevos archivos.
+
+### Organización
+- Inicio: resumen de asistentes, equipos, pruebas y progreso, más accesos a cinco zonas.
+- En directo: mandos de TV, monitor privado de la ronda, pruebas pendientes, ruletas/sorpresas y misiones.
+- Preparar juegos: biblioteca con búsqueda y filtro por tipo, formulario plegable para crear/editar, multimedia y agenda.
+- Participantes: importación, asistencia, búsqueda y equipos.
+- Puntos y premios: movimientos y clasificaciones plegables, penalizaciones independientes, gala y gran final.
+- Configuración: cambiar sala, abrir/cerrar acceso desde sesión real, copiar equipos del ensayo, exportar e historial plegable.
+- Al lanzar desde biblioteca se vuelve al control del directo si el servidor confirmó la acción. El monitor privado de TV y respuestas está debajo del panel.
+- Las penalizaciones independientes se guardan en la sala (clave opcional penalties del JSON de workspace). Registrar, marcar cumplida, cancelar o anunciar en TV; no se modifica la clasificación. Los ajustes negativos de puntos existentes siguen disponibles como movimientos explícitos de puntos.
+- La TV muestra un podio con datos reales de clasificación y empates, y una presentación animada de seleccionados en sorteos y proclamaciones. El sorteo se realiza antes de la animación; no es una simulación de sorteo ni usa resultados ficticios. El cartel de alerta precede a la animación.
+
+### Pruebas recomendadas
+1. Abrir la central de ensayo. Verificar inicio y navegación por las cinco zonas en móvil y ordenador.
+2. Crear una prueba en biblioteca; buscarla y filtrar por tipo. Editar y guardar; comprobar que el segundo Jefe recibe el cambio. Si otro Jefe modifica la biblioteca mientras se edita, actualizar antes de guardar.
+3. Lanzar desde biblioteca y verificar retorno a En directo. Abrir TV, probar cierre, repetición y vuelta a espera. Consultar respuestas privadas en monitor.
+4. Registrar una penalización independiente, marcarla cumplida y confirmar que las puntuaciones no cambian.
+5. Mostrar clasificación con empates y probar sorteo y gran final en TV. Comprobar que la animación no se repite por cada consulta periódica.
+6. Confirmar que ensayo y cena siguen separados y que el anuncio público permanece cerrado hasta la apertura explícita.
+
+**Pendiente:** especificación completa y reglas exactas de los diez juegos de JB (no accesibles en esta revisión); avatares en ruletas, identidad gráfica definitiva y pruebas reales del concurso. No se han inventado reglas de los juegos originales. Verificación de fase 5 limitada a código publicado y sintaxis JS.
