@@ -11,11 +11,11 @@
 <section class="panel stack" id="controls" hidden></section>
 </main><div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="central.js?v=6"></script>
+<script src="central.js?v=6.2"></script>
 <script src="phase3.js?v=3"></script>
 <script src="phase4.js?v=4"></script>
-<script src="jj-banks.js?v=6"></script>
-<script src="jj-games.js?v=6"></script>
+<script src="jj-banks.js?v=6.2"></script>
+<script src="jj-games.js?v=6.2"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -103,14 +103,23 @@ async function init(){
  if(!access.data||(!host&&mode!=='play'))return fail('Los Jefes están preparando algo especial para el 19 de diciembre. De momento, el acceso es exclusivamente privado.');
  const p3=await client.rpc('nav3_ready');phase3=!p3.error&&p3.data===true;
  const p4=await client.rpc('nav4_ready');phase4=!p4.error&&p4.data===true&&!!window.NavidadPhase4;
- const p6=await client.rpc('nav6_ready');phase6=phase4&&!p6.error&&p6.data===true&&!!window.NavidadJJ&&!!window.JJBanks;
+ const p6=await client.rpc('nav6_ready');
+ let phase6Reason='';
+ phase6=phase4&&!p6.error&&p6.data===true&&!!window.NavidadJJ&&!!window.JJBanks;
+ if(!phase4)phase6Reason='Falta activar o cargar la fase 4 (multimedia y agenda). Comprueba nav4_ready() y recarga.';
+ else if(p6.error||p6.data!==true)phase6Reason='Supabase no confirma la fase 6. Ejecuta phase6.sql y comprueba SELECT public.nav6_ready();'+(p6.error?' · '+p6.error.message:'');
+ else if(!window.NavidadJJ||!window.JJBanks)phase6Reason='No se han cargado los archivos JavaScript de los juegos. Recarga con Ctrl+F5 y comprueba la conexión.';
+ if(phase6&&host&&mode==='host'){
+  const [catalog,session]=await Promise.all([client.from('nav6_catalog').select('id').order('position'),client.from('nav6_session').select('room').eq('room',room).maybeSingle()]);
+  if(catalog.error||session.error||catalog.data?.length!==10||!session.data){phase6=false;phase6Reason='La fase 6 existe, pero no se pueden leer sus diez juegos o la sala. Revisa las migraciones y permisos de JJ.'+(catalog.error||session.error?' · '+(catalog.error||session.error).message:'');}
+ }
  if(phase6&&host&&mode==='tv')jjProjection=window.NavidadJJ.tvProject({client,mode,stage});
  if(phase4&&host&&['host','tv'].includes(mode))mediaUpdate=window.NavidadPhase4.mediaScreen({client,mode,notify:say});
  $('who').textContent+=(room==='rehearsal'?' · ENSAYO':' · SESIÓN REAL');
  $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';
  for(const a of $('modes').querySelectorAll('a'))a.href+= '&room='+room;
  await sync();
- if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
+ if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6,phase6Reason});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
  if(phase4&&host&&['host','tv'].includes(mode))window.NavidadPhase4.runner({client,room,onLaunch:sync,notify:say});
  if(phase6&&host&&['host','tv'].includes(mode))window.NavidadJJ.watch({client,room,mode,onSync:sync,notify:say});
  client.channel('nav2_estado_'+mode+'_'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_state',filter:'room=eq.'+room},()=>sync()).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_gate'},()=>sync()).subscribe(status=>{if(status==='SUBSCRIBED')sync();else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')conn('Reconectando · consulta de respaldo activa')});
