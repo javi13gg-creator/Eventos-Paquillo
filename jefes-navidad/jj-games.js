@@ -29,13 +29,13 @@ function audioPanel(parent,notify){
 function button(t,f,notify,cls){let n=E('button',t,cls);n.type='button';n.onclick=async()=>{if(n.disabled)return;n.disabled=true;try{await f()}catch(e){notify(e.message||String(e))}finally{n.disabled=false}};return n}
 function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section='official'}){
  const root=E('section',null,'stack jj-section');pane.append(root);
- let s=null,cat=[],signature='',loading=false,working=false,selected=null;
+ let s=null,cat=[],signature='',loading=false,working=false,selected=null;root.append(E('p','Cargando los diez juegos oficiales…','central-note'));
  const B=(t,f,c)=>button(t,f,notify,c), card=(p)=>{let x=E('div',null,'central-item');p.append(x);return x}, fold=(p,t,open=false)=>{let d=E('details',null,'central-fold');d.open=open;let c=E('div',null,'stack');d.append(E('summary',t),c);p.append(d);return c};
  const people=()=>getWorkspace().participants.filter(p=>p.active!==false), teams=()=>getWorkspace().teams;
  const participant=(v)=>sel([['','Selecciona participante'],...people().map(p=>[p.id,p.name])],v);
  const name=id=>people().find(p=>p.id===id)?.name||'Participante';
  const active=()=>s?.active_round? s.private_data.runs?.[s.active_round]||{}:{};
- async function refresh(force=false){if(loading||working||!root.isConnected)return;loading=true;try{const [session,items]=await Promise.all([read(client,room),cat.length?cat:client.from('nav6_catalog').select('*').order('position').then(ck)]);s=session;cat=items;const sig=String(s.revision);if(force||sig!==signature){signature=sig;if(force||!root.contains(document.activeElement)||document.activeElement?.tagName==='BUTTON')draw();else notify('JJ: hay cambios sincronizados; pulsa Actualizar si los necesitas.')}updateClock()}catch(e){notify(e.message)}finally{loading=false}}
+ async function refresh(force=false){if(loading||working||!root.isConnected)return;loading=true;try{const [session,items]=await Promise.all([read(client,room),cat.length?cat:client.from('nav6_catalog').select('*').order('position').then(ck)]);if(!session||!Array.isArray(items)||items.length!==10)throw Error('El catálogo o la sala están incompletos. Comprueba phase6.sql.');s=session;cat=items;const sig=String(s.revision);if(force||sig!==signature){signature=sig;if(force||!root.contains(document.activeElement)||document.activeElement?.tagName==='BUTTON')draw();else notify('JJ: hay cambios sincronizados; pulsa Actualizar si los necesitas.')}updateClock()}catch(e){if(!s||!cat.length){root.replaceChildren(E('p','No se ha podido cargar el catálogo: '+e.message,'central-note'),B('↻ Reintentar',()=>refresh(true),'primary'))}else notify(e.message)}finally{loading=false}}
  async function act(a,p={}){if(working)throw Error('Operación en curso');working=true;try{await rpc(client,room,a,p);notify('✓ Guardado')}finally{working=false;await refresh(true)}}
  async function save(change,redraw=true){if(working)throw Error('Operación en curso');working=true;try{let fresh=await read(client,room),d=copy(fresh.private_data);if(s?.active_round!==fresh.active_round)throw Error('El juego activo ha cambiado; actualiza');change(d,fresh);await rpc(client,room,'save',{revision:fresh.revision,data:d});notify('✓ Datos guardados')}finally{working=false;await refresh(redraw)}}
  const runSave=(f,redraw=true)=>save((d,q)=>{if(!q.active_round||q.status!=='playing')throw Error('No hay juego oficial activo');d.runs??={};d.runs[q.active_round]??={};f(d.runs[q.active_round],d)},redraw);
@@ -97,7 +97,7 @@ function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section=
  if(section==='timer'){timer(root);return}if(section==='quick'){root.append(E('h2','⭐ Reparto rápido'));quick(root);return}
  root.append(E('h2',section==='prepare'?'🎮 Preparar juegos oficiales':'👑 Juegos oficiales de JJ'));
  if(section!=='prepare')timer(root);
- if(s.status==='playing'&&section!=='prepare'){const c=card(root);gamePanel(c,s.active_game);return}
+ if(s.status==='playing'&&section!=='prepare'){root.append(B('📚 Consultar los diez juegos / preparación',()=>go('preparejj')));const c=card(root);gamePanel(c,s.active_game);return}
  if(selected){const g=cat.find(x=>x.id===selected);if(g){root.append(B('← Volver al catálogo',()=>{selected=null;draw()}),E('h3',g.title),E('p',s.private_data.instructions?.[selected]||g.instructions));if(section!=='prepare')root.append(B('Lanzar este juego',()=>manual(selected),'primary'));editInstructions(root,selected);prepare(root,selected);return}}
  listGames(root)}
  refresh(true);const interval=setInterval(()=>{if(!root.isConnected){clearInterval(interval);return}updateClock();if(!document.hidden)refresh()},2000);
