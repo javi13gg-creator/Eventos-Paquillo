@@ -8,15 +8,15 @@
 <div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a></div>
 <section class="panel stack" id="stage" aria-live="polite"><h2>Conectando con Paquillo…</h2><p class="muted">Recuperando tu sesión.</p></section>
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
-<section class="panel stack" id="controls" hidden><div class="eyebrow">Solo organizadores</div><h2>Panel de los Jefes</h2><p class="muted">Las pruebas se publican únicamente al lanzarlas. Los borradores de esta pantalla no se muestran a los demás.</p>
-<form class="stack" id="form"><label>Tipo de prueba<select id="kind"><option value="vote">Votación / encuesta</option><option value="challenge">Prueba presencial</option><option value="announcement">Aviso sorpresa</option></select></label><label>Título<input id="title" maxlength="200" required placeholder="Nombre de la prueba"></label><label>Instrucciones<textarea id="body" maxlength="2000" placeholder="¿Qué tiene que hacer el grupo?"></textarea></label><label id="optslabel">Opciones (una por línea, de 2 a 12)<textarea id="opts" placeholder="Opción A&#10;Opción B"></textarea></label><label>Tiempo límite (0 = sin límite)<input id="seconds" type="number" min="0" max="900" value="60" required></label><div class="buttons"><button class="primary" id="launch" type="submit">⚡ Lanzar ahora</button><button id="save" type="button">Guardar en mi ruleta</button></div></form>
-<div class="buttons"><button id="random">🎲 Lanzar sorpresa aleatoria</button><button id="close" class="danger">Cerrar / revelar</button><button id="repeat">🔔 Repetir aviso</button><button id="idle">Volver a espera</button></div><div id="drafts" class="stack"></div><p class="muted">La ruleta de borradores es privada de este navegador (no compartida entre dispositivos). El cierre revela solo los totales, nunca los votos individuales.</p></section>
+<section class="panel stack" id="controls" hidden></section>
 </main><div id="alert" class="alert" hidden><div><div class="crown">⚡</div><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="central.js?v=2"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const mode=['play','tv','host'].includes(new URLSearchParams(location.search).get('mode'))?new URLSearchParams(location.search).get('mode'):'play';
+const room=new URLSearchParams(location.search).get('room')==='rehearsal'?'rehearsal':new URLSearchParams(location.search).get('room')==='live'?'live':mode==='host'||mode==='tv'?'rehearsal':'live';
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,alertTimer=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
 document.body.classList.toggle('tv',mode==='tv');
@@ -36,13 +36,17 @@ function render(){
  $('hero').classList.toggle('compact',active);
  stage.replaceChildren();
  if(!active){stage.append(el('div','✦ LA NOCHE ES VUESTRA ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p',mode==='tv'?'Cuando suene la señal, estad atentos a esta pantalla.':'Deja que los Jefes hagan de las suyas. Vuelve aquí cuando anuncien una prueba.','muted')); }
- else{
- const voting=state.kind==='vote',closed=state.phase==='closed';
- stage.append(el('div',closed?'RESULTADOS':voting?'VOTACIÓN EN DIRECTO':state.kind==='challenge'?'PRUEBA SORPRESA':'AVISO DE LOS JEFES','tag'),el('h2',state.title),el('p',state.body,'question'));
+ else if(state.phase==='ranking'){
+ stage.append(el('div','🏆 CLASIFICACIÓN','tag'),el('h2','Clasificación de los Jefes'));
+ const wrap=el('div',undefined,'options');
+ (state.ranking||[]).forEach((p,i)=>{const b=el('div',undefined,'choice');b.append(el('b',(i+1)+'. '+p.name+' · '+p.points+' pts'));wrap.append(b)});stage.append(wrap);
+ }else{
+ const voting=['vote','quiz'].includes(state.kind),closed=state.phase==='closed';
+ stage.append(el('div',closed?'RESULTADOS':voting?(state.kind==='quiz'?'QUIZ EN DIRECTO':'VOTACIÓN EN DIRECTO'):state.kind==='draw'?'SORTEO DE LOS JEFES':state.kind==='challenge'?'PRUEBA SORPRESA':'AVISO DE LOS JEFES','tag'),el('h2',state.title),el('p',state.body,'question'));
  if(!closed&&state.deadline){const t=el('div','','timer');t.id='timer';stage.append(t)}
  if(voting){const wrap=el('div',undefined,'options'+(state.options.length>6?' many':''));
  state.options.forEach((v,i)=>{let b;
- if(closed){b=el('div',undefined,'choice');const count=Number(state.results?.[i]||0);const fill=el('div',undefined,'fill');fill.style.width=(state.vote_count?100*count/state.vote_count:0)+'%';b.append(fill,el('b',v+' · '+count+' voto'+(count===1?'':'s')))}
+ if(closed){b=el('div',undefined,'choice');const count=Number(state.results?.[i]||0);const fill=el('div',undefined,'fill');fill.style.width=(state.vote_count?100*count/state.vote_count:0)+'%';b.append(fill,el('b',(state.kind==='quiz'&&state.correct===i?'✓ ':'')+v+' · '+count+' voto'+(count===1?'':'s')))}
  else if(mode==='play'){b=el('button',v,'choice'+(own===i?' selected':''));b.disabled=busy||!ownReady||own!==null||expired();b.onclick=()=>vote(i)}
  else b=el('div',v,'choice');wrap.append(b)});
  stage.append(wrap,el('p',state.vote_count+' voto'+(state.vote_count===1?'':'s')+' recibido'+(state.vote_count===1?'':'s'),'hint muted'));
@@ -52,24 +56,20 @@ function render(){
  }
  clock();updateButtons();
 }
-function updateButtons(){if(mode!=='host'||!host)return;const open=state?.phase==='open';$('launch').disabled=busy||!state||open;$('random').disabled=busy||!state||open||!drafts.length;$('close').disabled=busy||!open;$('repeat').disabled=busy||!open;$('idle').disabled=busy||!state||open||state.phase==='idle'}
+function updateButtons(){}
 async function sync(){
  if(syncing){queued=true;return}syncing=true;
  try{
- const {data,error}=await client.from('navidad_state').select('*').eq('id',1).single();if(error)throw error;
- if(!data)throw Error('No hay sesión');
- if(mode==='play'&&(ownRound!==data.round_id||!ownReady)){own=null;ownRound=data.round_id;ownReady=false;if(data.round_id&&data.kind==='vote'){const v=await client.from('navidad_votes').select('choice').eq('round_id',data.round_id).eq('user_id',user.id).maybeSingle();if(v.error)throw v.error;own=v.data?.choice??null}ownReady=true}
+ const {data,error}=await client.from('nav2_state').select('*').eq('room',room).maybeSingle();if(error)throw error;
+ if(!data){state=null;ownReady=false;fail('La sesión está cerrada o no está disponible.');return;}
+ if(mode==='play'&&(ownRound!==data.round_id||!ownReady)){own=null;ownRound=data.round_id;ownReady=false;if(data.round_id&&['vote','quiz'].includes(data.kind)){const v=await client.rpc('nav2_my_vote',{p_room:room,p_round:data.round_id});if(v.error)throw v.error;own=v.data??null}ownReady=true}
  if(!initial&&data.alert_id&&lastAlert!==data.alert_id&&data.phase==='open')reveal();
  lastAlert=data.alert_id;initial=false;state=data;render();conn('● Sesión conectada');
- }catch(e){conn('Sin sincronizar · '+e.message);if(!state)fail('La sesión de Navidad todavía no está disponible. Si eres organizador, comprueba la instalación SQL.');else{ownReady=false;render();}}
+ }catch(e){conn('Sin sincronizar · '+e.message);if(!host||!state){state=null;ownReady=false;fail('La sesión de Navidad no está disponible o se ha cerrado.');}else{ownReady=false;render();}}
  finally{syncing=false;if(queued){queued=false;sync()}}
 }
-async function vote(i){if(busy||!ownReady||own!==null||expired())return;busy=true;render();try{const {error}=await client.rpc('navidad_vote',{p_round:state.round_id,p_choice:i});if(error)throw error;own=i;say('✓ Voto registrado')}catch(e){ownReady=false;say(e.message)}finally{busy=false;await sync();render()}}
-async function control(action,payload={}){if(busy)return false;busy=true;updateButtons();let ok=false;try{const {error}=await client.rpc('navidad_control',{p_action:action,p_payload:payload});if(error)throw error;say('✓ Acción aplicada');ok=true}catch(e){say(e.message)}finally{busy=false;await sync();updateButtons()}return ok}
-function getDraft(){const d={kind:$('kind').value,title:$('title').value.trim(),body:$('body').value.trim(),options:$('opts').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),seconds:Number($('seconds').value)};if(!d.title||d.title.length>200||d.body.length>2000||!Number.isInteger(d.seconds)||d.seconds<0||d.seconds>900||d.kind==='vote'&&(d.options.length<2||d.options.length>12||d.options.some(o=>o.length>120)))throw Error('Revisa el título, las opciones y el tiempo.');return d}
-function showDrafts(){const n=$('drafts');n.replaceChildren(el('p','Ruleta privada · '+drafts.length+' pruebas pendientes','muted'));drafts.forEach((d,i)=>{const row=el('div',undefined,'buttons');row.append(el('span',d.title));const b=el('button','Eliminar');b.onclick=()=>{drafts.splice(i,1);store()};row.append(b);n.append(row)});updateButtons()}
-function store(){try{localStorage.setItem('navidad_drafts_'+user.id,JSON.stringify(drafts));showDrafts()}catch(e){say('No se ha podido guardar el borrador en este navegador')}}
-function setupHost(){$('controls').hidden=false;try{drafts=JSON.parse(localStorage.getItem('navidad_drafts_'+user.id)||'[]');if(!Array.isArray(drafts))drafts=[]}catch(e){drafts=[]}showDrafts();$('kind').onchange=()=>$('optslabel').hidden=$('kind').value!=='vote';$('form').onsubmit=async e=>{e.preventDefault();try{const d=getDraft();if(confirm('¿Lanzar esta prueba a toda la sala?'))await control('launch',d)}catch(e){say(e.message)}};$('save').onclick=()=>{try{drafts.push(getDraft());store();say('Prueba guardada en la ruleta de este dispositivo')}catch(e){say(e.message)}};$('random').onclick=async()=>{if(!drafts.length)return;const i=Math.floor(Math.random()*drafts.length);if(confirm('¿Lanzar una prueba aleatoria a toda la sala?')&&await control('launch',drafts[i])){drafts.splice(i,1);store()}};$('close').onclick=()=>{if(confirm('¿Cerrar la prueba y revelar los resultados?'))control('close')};$('repeat').onclick=()=>control('repeat_alert');$('idle').onclick=()=>control('idle');}
+async function vote(i){if(busy||!ownReady||own!==null||expired())return;busy=true;render();try{const {error}=await client.rpc('nav2_vote',{p_room:room,p_round:state.round_id,p_choice:i});if(error)throw error;own=i;say('✓ Voto registrado')}catch(e){ownReady=false;say(e.message)}finally{busy=false;await sync();render()}}
+async function control(action,payload={}){if(busy)return false;busy=true;updateButtons();let ok=false;try{const {error}=await client.rpc('nav2_control',{p_room:room,p_action:action,p_payload:payload});if(error)throw error;say('✓ Acción aplicada');ok=true}catch(e){say(e.message)}finally{busy=false;await sync();updateButtons()}return ok}
 async function init(){
  if(!window.supabase)return fail('No se pudo cargar la conexión. Comprueba Internet.');
  client=window.supabase.createClient('https://uljwhumngqrkdwqixuqq.supabase.co','sb_publishable_2JmZ2drUB2TbuY09ZDkZrQ_r4tLLUve');
@@ -78,10 +78,15 @@ async function init(){
  if(!m.data)return fail('Tu cuenta no tiene acceso al grupo.');
  const h=await client.rpc('navidad_is_host');host=!h.error&&h.data===true;
  $('who').textContent=mode==='tv'?'Modo televisión':host&&mode==='host'?'Modo Jefes':'Modo participante';
- if(!host)return fail('Los Jefes están preparando algo especial para el 19 de diciembre. De momento, el acceso es exclusivamente privado.');
- $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';if(mode==='host')setupHost();
+ const access=await client.rpc('nav2_can_play',{p_room:room});
+ if(access.error){if(!host)return fail('Los Jefes están preparando una sorpresa.');return fail('Ejecuta phase2.sql en Supabase para activar la Central de los Jefes.');}
+ if(!access.data||(!host&&mode!=='play'))return fail('Los Jefes están preparando algo especial para el 19 de diciembre. De momento, el acceso es exclusivamente privado.');
+ $('who').textContent+=(room==='rehearsal'?' · ENSAYO':' · SESIÓN REAL');
+ $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';
+ for(const a of $('modes').querySelectorAll('a'))a.href+= '&room='+room;
  await sync();
- client.channel('navidad_estado_'+mode).on('postgres_changes',{event:'UPDATE',schema:'public',table:'navidad_state',filter:'id=eq.1'},()=>sync()).subscribe(status=>{if(status==='SUBSCRIBED')sync();else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')conn('Reconectando · consulta de respaldo activa')});
+ if(mode==='host'&&host)await window.NavidadCentral({client,room,control,notify:say,getState:()=>state});
+ client.channel('nav2_estado_'+mode+'_'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_state',filter:'room=eq.'+room},()=>sync()).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_gate'},()=>sync()).subscribe(status=>{if(status==='SUBSCRIBED')sync();else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')conn('Reconectando · consulta de respaldo activa')});
  setInterval(()=>{if(!document.hidden)sync()},4000);setInterval(clock,250);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
  client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')location.replace('../')});
 }
