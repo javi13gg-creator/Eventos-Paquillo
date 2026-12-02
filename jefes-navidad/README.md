@@ -67,3 +67,31 @@ Mecánicas específicas de los diez juegos de JB (reglas completas pendientes de
 5. Comprobar separación ensayo/real, permisos de una cuenta normal mientras el evento sigue cerrado y reconexión de la TV.
 
 **Pendiente:** reglas exactas de los diez juegos del documento de JB, carga privada de imágenes/audio/vídeo, automatización de horarios y gala final específica. Las mecánicas de esta fase son genéricas y no sustituyen las reglas de JB. Pruebas reales de SQL y dispositivos no realizadas por el asistente.
+
+## Fase 4 · Multimedia, agenda y gala
+
+**Activación:** ejecutar [phase4.sql](phase4.sql) después de phase3.sql. Migración aditiva para esta versión; crea un bucket privado exclusivo, tablas y funciones adicionales. No abre la sesión real. La interfaz mantiene los tipos de juego anteriores si todavía falta esta migración.
+
+### Multimedia
+- En Biblioteca, editar o crear cualquier prueba y adjuntar una foto, audio o vídeo. Formatos JPEG/PNG/WebP/GIF, MP3/WAV/M4A/OGG y MP4/WebM según MIME del navegador; máximo 25 MiB por archivo (también sujeto al límite global de Supabase). Para clips largos, comprimir antes de subirlos.
+- Los archivos se guardan en el bucket privado `navidad-media`, no en GitHub. Solo las cuentas Jefe pueden subir y generar enlaces temporales de lectura. Las políticas restrictivas impiden que una política permisiva anterior de otro módulo abra este bucket. Los participantes no reciben los archivos ni sus rutas.
+- La TV muestra imagen o controles de reproducción al lanzar la prueba; los Jefes tienen vista previa de la ronda. El audio/vídeo intenta arrancar al terminar el cartel de alerta, pero si el navegador bloquea autoplay se pulsa Reproducir en el dispositivo de la TV. Al cerrar la ronda se pausa; se puede repetir manualmente.
+- Quitar un adjunto de la biblioteca no borra el objeto de Storage: puede estar referenciado por una ronda o una programación. Revisar el espacio ocupado antes de la cena y limpiar objetos sin referencias solo de forma manual.
+
+### Agenda
+- Nueva pestaña Agenda. Seleccionar una prueba guardada, fecha y hora (zona local del dispositivo) y programar. Se guarda una copia de la configuración de esa prueba en el momento de programarla; si se modifica después, cancelar y volver a programar.
+- Armado/desarmado independiente de ensayo y sesión real. El servidor comprueba la hora, bloquea la sala y lanza como máximo una sorpresa pendiente cuando está en espera. Si hay una prueba o resultados en pantalla, espera a que el Jefe vuelva a espera.
+- Hace falta mantener abierta y visible la TV o la central de la sala con cuenta Jefe y conexión. No hay un proceso en segundo plano ni cron; no se garantiza una hora exacta. La consulta se repite aproximadamente cada 4 segundos. No abre el acceso del grupo. Cerrar el acceso real desarma la agenda real. Revisar las pruebas vencidas antes de volver a armarla.
+
+### Gala
+- Crear categoría con 2–12 nominados (personas, equipos o nombres escritos). Guardar, abrir votación y cerrar como en la Biblioteca. Los ganadores y empates se calculan a partir de los votos registrados y se pueden proclamar en la TV mediante un aviso.
+- Gran final: proclamar primeros de la clasificación individual o por equipos, mostrando todos los empatados. No se asignan puntos automáticamente en las categorías de gala.
+
+### Comprobaciones antes de la cena
+1. Ejecutar SQL. `select public.nav4_ready();` debe devolver true. Revisar que `nav2_gate.is_live` sigue false si estaba cerrado, y que las agendas nuevas empiezan desarmadas.
+2. En modo ensayo, adjuntar una foto pequeña, lanzar una prueba y comprobar imagen en TV. Repetir con un audio y un vídeo cortos. Verificar reproducción, pausa, recarga y cambio de prueba. Verificar que un usuario ordinario no puede listar/descargar objetos del bucket privado.
+3. Crear una prueba programada a unos minutos vista, armar agenda de ensayo y dejar TV en espera. Verificar que se ejecuta una sola vez, que una prueba activa impide el lanzamiento, y que cancelar/desarmar funciona.
+4. Crear categoría de gala, votar desde las dos cuentas de Jefe, cerrar y comprobar proclamación, incluidos empate y cero votos. Verificar que no se mezclan las puntuaciones de ensayo con las reales.
+5. Conservar material privado y no compartir enlaces firmados fuera de las cuentas/dispositivos autorizados.
+
+Pendientes: pruebas reales de navegador/SQL fase 4, definición completa de los diez juegos de JB, reglas específicas de puntuación y contenido de esos juegos, personalización final y ensayo general. No se presupone que los juegos genéricos sean los diez juegos originales.
