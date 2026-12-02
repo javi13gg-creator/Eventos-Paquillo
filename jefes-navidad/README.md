@@ -49,3 +49,21 @@ Solo Javi y JB pueden acceder al ensayo, central, TV, biblioteca e historial, au
 
 ### Alcance pendiente
 Mecánicas específicas de los diez juegos de JB (reglas completas pendientes de recuperar), medios multimedia, misiones individuales, respuestas de texto, pulsadores competitivos, gala y premios, programación horaria automática, escudos ilustrados, integración de puntuación XP (no prevista por defecto). No hay prueba real de navegador ni de SQL ejecutado desde aquí. No se activa automáticamente el día 19.
+
+## Fase 3 · Interacción avanzada y presentación
+
+**Activar:** ejecutar [phase3.sql](phase3.sql) después de phase2.sql. La migración es aditiva e idempotente para esta versión; amplía los tipos de ronda, crea tablas de respuestas/misiones, RPC, RLS y un disparador del temporizador. No abre la sesión real. La interfaz detecta la migración: si falta, siguen disponibles los juegos de fase 2.
+
+- Respuesta escrita: una respuesta de hasta 300 caracteres por cuenta. Los Jefes leen las respuestas en su panel, cierran la ronda y pueden mostrar una respuesta elegida sin nombre en la televisión. Puntuación manual.
+- Pulsador competitivo: se acepta una sola pulsación por ronda, mediante bloqueo transaccional del estado. Gana la primera solicitud aceptada por el servidor, no el reloj local; la latencia de red puede influir. Se revela al cerrar la ronda. Los Jefes asignan puntos manualmente.
+- Misiones secretas: pestaña Misiones; importar antes los participantes. Destinatario con cuenta vinculada. En ensayo solo se permiten las cuentas de los dos Jefes; en la sesión real, cada jugador ve exclusivamente sus propias misiones cuando está abierta. El jugador puede marcar completada y los Jefes completar o cancelar; no otorga puntos automáticamente. No se envían push.
+- TV: estética de gala, lema original, cartel de alerta, animación de transición, progreso del temporizador (inicio registrado en servidor), sonidos al lanzar y al cerrar, resultados de pulsador, respuestas y clasificación. Activar sonido al principio.
+
+### Pruebas de aceptación de fase 3
+1. Ejecutar SQL, confirmar `select public.nav3_ready();` (true) y comprobar que el evento real permanece cerrado.
+2. En la central de ensayo crear una prueba escrita y una de pulsador. Abrir la TV del mismo ensayo y dos móviles con cuentas distintas de Jefe. Escribir simultáneamente, comprobar recuperación de la respuesta al recargar, cerrar y revelar una sola respuesta. Comprobar que la TV no muestra nombres ni contenido antes de la selección.
+3. Lanzar pulsador y pulsar desde los dos móviles a la vez. Comprobar que solo se registra una pulsación y que el nombre sale al cerrar. Probar expiración y repetición de voto. Verificar que se puede asignar puntos manualmente.
+4. Asignar misión a uno de los Jefes, comprobar que el otro modo participante no recibe la misión. Marcar completada y verificar el estado en la central. En modo Jefe se permite ver todas las misiones de la sala.
+5. Comprobar separación ensayo/real, permisos de una cuenta normal mientras el evento sigue cerrado y reconexión de la TV.
+
+**Pendiente:** reglas exactas de los diez juegos del documento de JB, carga privada de imágenes/audio/vídeo, automatización de horarios y gala final específica. Las mecánicas de esta fase son genéricas y no sustituyen las reglas de JB. Pruebas reales de SQL y dispositivos no realizadas por el asistente.
