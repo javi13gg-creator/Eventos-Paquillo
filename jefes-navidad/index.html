@@ -23,13 +23,13 @@ const mode=['play','tv','host'].includes(new URLSearchParams(location.search).ge
 const room=new URLSearchParams(location.search).get('room')==='rehearsal'?'rehearsal':new URLSearchParams(location.search).get('room')==='live'?'live':mode==='host'||mode==='tv'?'rehearsal':'live';
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,alertTimer=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
-let rtStatus='conectando',lastSyncAt=0,wakeLock=null,wakeRequested=false,syncTimer=null;
+let rtStatus='conectando',lastSyncAt=0,syncError='',wakeLock=null,wakeRequested=false,syncTimer=null;
 let phase6=false,jjProjection=null,phase4=false,mediaUpdate=null,phase3=false,textDraft='',renderKey='',timerStart=null,lastPhase='',hostRefresh=null,tvRenderSignature='';
 document.body.classList.toggle('tv',mode==='tv');document.body.classList.toggle('host-mode',mode==='host');
 if(mode==='host'){const controls=$('controls');stage.before(controls);controls.before($('message'));controls.before($('connection'));}
 const say=t=>$('message').textContent=t||'';
 function conn(t){connection=t;$('connection').textContent=t}
-function showSyncStatus(){if(mode!=='tv')return;const age=lastSyncAt?Math.floor((Date.now()-lastSyncAt)/1000):null;const transport=rtStatus==='SUBSCRIBED'?'Tiempo real + respaldo':'Consulta automática';conn((age===null||age>8?'⚠️ ':'● ')+transport+' · '+(room==='rehearsal'?'ENSAYO':'SESIÓN REAL')+' · '+(age===null?'Esperando conexión':age>8?'Última conexión hace '+age+' s':'Sincronizado '+new Date(lastSyncAt).toLocaleTimeString('es-ES')))}
+function showSyncStatus(){if(mode!=='tv')return;const age=lastSyncAt?Math.floor((Date.now()-lastSyncAt)/1000):null;const transport=rtStatus==='SUBSCRIBED'?'Tiempo real + respaldo':'Consulta automática';conn((syncError||age===null||age>8?'⚠️ ':'● ')+transport+' · '+(room==='rehearsal'?'ENSAYO':'SESIÓN REAL')+' · '+(syncError?'Reconectando: '+syncError:age===null?'Esperando conexión':age>8?'Última conexión hace '+age+' s':'Sincronizado '+new Date(lastSyncAt).toLocaleTimeString('es-ES')))}
 async function keepScreenAwake(){if(!wakeRequested||mode!=='tv'||document.hidden||!navigator.wakeLock)return;try{if(!wakeLock||wakeLock.released)wakeLock=await navigator.wakeLock.request('screen')}catch(_){} }
 $('tvSync').onclick=()=>sync();
 function fail(t){tvRenderSignature='';stage.replaceChildren(el('h2','No se puede entrar'),el('p',t,'muted'));const a=el('a','Volver a Paquillo Events','action');a.href='../';stage.append(a)}
@@ -85,11 +85,11 @@ async function sync(){
  const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),7000);
  try{
  const {data,error}=await client.from('nav2_state').select('*').eq('room',room).abortSignal(controller.signal).maybeSingle();if(error)throw error;
- if(!data){lastSyncAt=0;state=null;ownReady=false;if(mediaUpdate)mediaUpdate(null);if(jjProjection)jjProjection(null);fail('La sesión está cerrada o no está disponible.');return;}
+ if(!data){syncError='Sesión no disponible';lastSyncAt=0;state=null;ownReady=false;if(mediaUpdate)mediaUpdate(null);if(jjProjection)jjProjection(null);fail('La sesión está cerrada o no está disponible.');return;}
  if(mode==='play'&&(ownRound!==data.round_id||!ownReady)){if(ownRound!==data.round_id)textDraft='';own=null;ownRound=data.round_id;ownReady=false;if(data.round_id&&['vote','quiz'].includes(data.kind)){const v=await client.rpc('nav2_my_vote',{p_room:room,p_round:data.round_id});if(v.error)throw v.error;own=v.data??null}else if(phase3&&data.round_id&&['text','buzzer'].includes(data.kind)){const v=await client.rpc('nav3_my_answer',{p_room:room,p_round:data.round_id});if(v.error)throw v.error;own=v.data??null}ownReady=true}
  if(!initial&&data.alert_id&&lastAlert!==data.alert_id&&data.phase==='open')reveal(data);
- if(state?.round_id!==data.round_id)timerStart=Date.now();if(mode==='tv'&&lastPhase==='open'&&data.phase==='closed')chime();lastPhase=data.phase;lastAlert=data.alert_id;initial=false;state=data;render();lastSyncAt=Date.now();if(mode==='tv')showSyncStatus();else conn('● Sesión conectada');if(hostRefresh)hostRefresh();if(mediaUpdate)mediaUpdate(state);
- }catch(e){conn('Sin sincronizar · '+(e.message||'Conexión interrumpida')+' · reintentando automáticamente');if(!host||!state){state=null;ownReady=false;fail('La sesión de Navidad no está disponible o se ha cerrado.');}else{ownReady=false;}}
+ if(state?.round_id!==data.round_id)timerStart=Date.now();if(mode==='tv'&&lastPhase==='open'&&data.phase==='closed')chime();lastPhase=data.phase;lastAlert=data.alert_id;initial=false;state=data;render();syncError='';lastSyncAt=Date.now();if(mode==='tv')showSyncStatus();else conn('● Sesión conectada');if(hostRefresh)hostRefresh();if(mediaUpdate)mediaUpdate(state);
+ }catch(e){syncError=e.message||'Conexión interrumpida';conn('Sin sincronizar · '+syncError+' · reintentando automáticamente');if(!host||!state){state=null;ownReady=false;fail('La sesión de Navidad no está disponible o se ha cerrado.');}else{ownReady=false;}}
  finally{clearTimeout(timeout);syncing=false;if(queued){queued=false;sync()}}
 }
 async function vote(i){if(busy||!ownReady||own!==null||expired())return;busy=true;render();try{const {error}=await client.rpc('nav2_vote',{p_room:room,p_round:state.round_id,p_choice:i});if(error)throw error;own=i;say('✓ Voto registrado')}catch(e){ownReady=false;say(e.message)}finally{busy=false;await sync();render()}}
