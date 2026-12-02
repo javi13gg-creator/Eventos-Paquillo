@@ -3,6 +3,19 @@ begin;
 -- Ampliar el catálogo sin alterar rondas existentes.
 alter table public.nav2_rounds drop constraint if exists nav2_rounds_kind_check;
 alter table public.nav2_rounds add constraint nav2_rounds_kind_check check(kind in ('vote','quiz','challenge','announcement','draw','text','buzzer'));
+-- Fecha de inicio real para la barra de progreso también tras reconectar.
+alter table public.nav2_state add column if not exists started_at timestamptz;
+create or replace function public.nav3_set_started() returns trigger
+language plpgsql set search_path='' as $
+begin
+ if new.round_id is distinct from old.round_id then
+   new.started_at:=case when new.round_id is null then null else clock_timestamp() end;
+ end if;
+ return new;
+end; $;
+drop trigger if exists nav3_started on public.nav2_state;
+create trigger nav3_started before update on public.nav2_state for each row execute function public.nav3_set_started();
+update public.nav2_state s set started_at=r.started_at from public.nav2_rounds r where s.round_id=r.id and s.started_at is null;
 create table if not exists public.nav3_answers(
  round_id uuid not null references public.nav2_rounds(id) on delete cascade,
  user_id uuid not null references auth.users(id) on delete cascade,
