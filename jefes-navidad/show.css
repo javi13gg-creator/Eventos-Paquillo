@@ -106,3 +106,35 @@ audio.media-player{background:transparent}
 .tv .show-awaiting .draw-orbit,.tv .show-awaiting .draw-name,.tv .show-awaiting .winner-crown,.tv .show-awaiting .show-winner .winner-name{animation-play-state:paused}
 .tv .draw-name{animation-delay:1.15s}
 @media(prefers-reduced-motion:reduce){.tv .draw-name{animation:none}}
+
+/* Fase 6 · identidad, ruleta y mandos de JJ */
+.jj-brand-logo{width:clamp(82px,13vw,160px);height:auto;object-fit:contain;filter:drop-shadow(0 6px 12px #0007);display:block;margin:0 auto .65rem}
+.jj-alert-logo{width:clamp(100px,17vw,210px);height:auto;object-fit:contain;filter:drop-shadow(0 6px 18px #0009)}
+.tv .jj-brand-logo{width:clamp(84px,11vw,160px)}
+.jj-section label{display:grid;gap:.3rem}
+.jj-clock{font-size:clamp(1.7rem,5vw,3rem);line-height:1.12;color:#ffdf92;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.jj-catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.8rem}
+.jj-catalog .central-item{align-content:start}
+.jj-check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:.4rem}
+.jj-section label.jj-check{display:flex;align-items:center;gap:.55rem;border:1px solid #b8975755;border-radius:10px;padding:.65rem;background:#1a3025}
+.jj-check input{width:auto;accent-color:#e8c981}
+.jj-points{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.jj-points button{font-size:1.2rem}
+.progress-track{height:9px;border-radius:9px;background:#ffffff16;overflow:hidden}
+.progress-track>div{height:100%;background:linear-gradient(90deg,#c49342,#ffdf92);transition:width .25s linear;border-radius:inherit}
+.jj-tv-countdown{text-align:center}
+.tv .jj-tv-countdown .jj-clock,.tv .jj-projection .jj-clock{font-size:clamp(3rem,12vw,9rem)}
+.jj-projection{text-align:center;min-width:0;margin-top:1rem}
+.jj-projection .question{white-space:pre-line}
+.jj-bracket{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.jj-reveal-canvas{display:block;width:auto;max-width:100%;max-height:52vh;object-fit:contain;margin:auto;border:2px solid #c49342;border-radius:16px;background:#13251c}
+.jj-wheel-box{display:grid;justify-items:center;gap:.6rem;position:relative}
+.jj-wheel{position:relative;display:grid;place-items:center;width:min(44vh,72vw,460px);aspect-ratio:1;border:8px solid #e8c981;border-radius:50%;box-shadow:0 0 0 5px #452b19,0 12px 40px #0008;animation:jjSpin 4.8s cubic-bezier(.12,.65,.16,1) forwards}
+.jj-wheel:after{content:'JJ';display:grid;place-items:center;position:absolute;inset:40%;border-radius:50%;background:#102219;color:#ffdf92;border:2px solid #e8c981;font-weight:900}
+.jj-wheel-label{position:absolute;font-size:clamp(.9rem,3vh,1.8rem);font-weight:950;color:#fff4dc;text-shadow:0 2px 3px #000;transform-origin:center}
+.jj-wheel-pointer{position:absolute;top:2.5rem;color:#ffe8a6;z-index:2;font-size:2rem;text-shadow:0 2px 6px #000}
+.jj-spinning> :not(.jj-wheel-box){display:none!important}
+.tv .show-awaiting .jj-wheel{animation-play-state:paused}
+@keyframes jjSpin{from{transform:rotate(0)}to{transform:rotate(var(--spin-end,1800deg))}}
+@media(prefers-reduced-motion:reduce){.jj-wheel{animation-duration:.01s}}
+@media(max-width:480px){.jj-bracket{grid-template-columns:1fr}.jj-catalog{grid-template-columns:1fr}.jj-clock{font-size:1.7rem}}
