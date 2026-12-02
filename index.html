@@ -2129,44 +2129,41 @@ showTab(location.hash.slice(1));
  async function initNavidadLive(){
    if(navidadLiveStarted||!client||!currentAuthUser)return;
    navidadLiveStarted=true;
-   const card=$id('paquiNavidadCard'), status=$id('paquiNavidadStatus');
+   const card=$id('paquiNavidadCard'),status=$id('paquiNavidadStatus'),access=$id('paquiNavidadPrivate'),menu=$id('paquiNavidadMenu');
    if(card)card.hidden=false;
    const lastUser=currentAuthUser.id;
-   // Sin autorización confirmada solo existe el anuncio, no se consulta la sesión.
-   let allowed=false;
-   try{
-     const {data,error}=await client.rpc('navidad_is_host');
-     allowed=!error&&data===true&&currentAuthUser?.id===lastUser;
-   }catch(_){}
-   if(!allowed)return;
-   const access=$id('paquiNavidadPrivate'),menu=$id('paquiNavidadMenu');
-   if(access){access.hidden=false;access.style.display='block';}
-   if(menu){menu.hidden=false;menu.style.display='flex';}
-   let seen=null, syncing=false;
-   const toast=document.createElement('aside');
-   toast.id='paquiNavidadLive';toast.hidden=true;toast.setAttribute('role','status');
+   let host=false,seen=null,syncing=false;
+   try{const r=await client.rpc('navidad_is_host');host=!r.error&&r.data===true;}catch(_){}
+   if(currentAuthUser?.id!==lastUser)return;
+   if(host){if(access){access.hidden=false;access.style.display='block';}if(menu){menu.hidden=false;menu.style.display='flex';}}
+   const join=document.createElement('a');join.href='jefes-navidad/?mode=play&room=live';join.textContent='🎄 ¡Que empiece la Navidad! →';join.hidden=true;
+   join.style.cssText='display:none;background:linear-gradient(135deg,#fff1bc,#e9bd60,#bd8232);color:#291c12;padding:.85rem 1.15rem;border-radius:14px;font-weight:900;text-decoration:none';
+   if(card)card.append(join);
+   const toast=document.createElement('aside');toast.hidden=true;toast.id='paquiNavidadLive';toast.setAttribute('role','status');
    toast.style.cssText='position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,480px);z-index:8500;padding:1rem;background:#193b2b;color:#fff4d8;border:2px solid #f4d18c;border-radius:17px;box-shadow:0 8px 28px #0006;display:none';
    const label=document.createElement('strong');label.textContent='⚡ ¡Nueva orden de los Jefes!';
    const detail=document.createElement('p');detail.style.margin='.35rem 0 .75rem';
-   const link=document.createElement('a');link.href='jefes-navidad/?mode=host';link.textContent='👑 Tomar el mando →';link.style.cssText='display:inline-block;background:#f7d78d;color:#291c12;padding:.6rem .8rem;border-radius:9px;font-weight:900;text-decoration:none';
-   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Cerrar';dismiss.style.cssText='margin-left:.5rem;padding:.5rem;border-radius:9px';dismiss.onclick=()=>{toast.hidden=true;toast.style.display='none'};
+   const link=document.createElement('a');link.href='jefes-navidad/?mode=play&room=live';link.textContent='Participar ahora →';link.style.cssText='display:inline-block;background:#f7d78d;color:#291c12;padding:.6rem .8rem;border-radius:9px;font-weight:900;text-decoration:none';
+   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Cerrar';dismiss.style.cssText='margin-left:.5rem;padding:.5rem;border-radius:9px';
+   const hide=()=>{toast.hidden=true;toast.style.display='none'};dismiss.onclick=hide;
    toast.append(label,detail,link,dismiss);document.body.append(toast);
-   const hide=()=>{toast.hidden=true;toast.style.display='none'};
+   const setJoin=open=>{join.hidden=!open;join.style.display=open?'inline-flex':'none';if(!open){hide();seen=null;}};
    async function refresh(){
-     if(syncing||document.hidden||currentAuthUser?.id!==lastUser)return;
-     syncing=true;
+     if(syncing||document.hidden||currentAuthUser?.id!==lastUser)return;syncing=true;
      try{
-       const {data,error}=await client.from('navidad_state').select('phase,title,alert_id').eq('id',1).maybeSingle();
-       if(error||!data){if(status)status.textContent='Acceso exclusivo · Los Jefes';hide();return;}
-       if(status)status.textContent=data.phase==='open'?'🔴 EN DIRECTO · '+data.title:data.phase==='closed'?'Última prueba finalizada.':'Acceso exclusivo · Los Jefes';
-       if(data.phase==='open'&&data.alert_id&&seen!==data.alert_id){
-         seen=data.alert_id;detail.textContent=data.title;toast.hidden=false;toast.style.display='block';
-       }else if(data.phase!=='open')hide();
-     }catch(_){hide();}
+       const g=await client.from('nav2_gate').select('is_live').eq('id',1).maybeSingle();
+       const open=!g.error&&g.data?.is_live===true;setJoin(open);
+       if(status&&host)status.textContent=open?'🔴 Evento abierto al grupo':'Acceso exclusivo · Los Jefes';
+       if(!open)return;
+       const {data,error}=await client.from('nav2_state').select('phase,title,alert_id').eq('room','live').maybeSingle();
+       if(error||!data){hide();return;}
+       if(data.phase==='open'&&data.alert_id&&seen!==data.alert_id){seen=data.alert_id;detail.textContent=data.title;toast.hidden=false;toast.style.display='block';}
+       else if(data.phase!=='open')hide();
+     }catch(_){setJoin(false);}
      finally{syncing=false;}
    }
    refresh();
-   client.channel('paqui_navidad_live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'navidad_state',filter:'id=eq.1'},refresh).subscribe(s=>{if(s==='SUBSCRIBED')refresh()});
+   client.channel('paqui_nav2_live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_gate'},refresh).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_state',filter:'room=eq.live'},refresh).subscribe(s=>{if(s==='SUBSCRIBED')refresh()});
    setInterval(refresh,5000);
    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
  }
