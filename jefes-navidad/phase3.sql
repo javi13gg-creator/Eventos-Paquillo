@@ -6,13 +6,13 @@ alter table public.nav2_rounds add constraint nav2_rounds_kind_check check(kind 
 -- Fecha de inicio real para la barra de progreso también tras reconectar.
 alter table public.nav2_state add column if not exists started_at timestamptz;
 create or replace function public.nav3_set_started() returns trigger
-language plpgsql set search_path='' as $$
+language plpgsql set search_path='' as $nav3_1$
 begin
  if new.round_id is distinct from old.round_id then
    new.started_at:=case when new.round_id is null then null else clock_timestamp() end;
  end if;
  return new;
-end; $$;
+end; $nav3_1$;
 drop trigger if exists nav3_started on public.nav2_state;
 create trigger nav3_started before update on public.nav2_state for each row execute function public.nav3_set_started();
 update public.nav2_state s set started_at=r.started_at from public.nav2_rounds r where s.round_id=r.id and s.started_at is null;
@@ -41,7 +41,7 @@ drop policy if exists nav3_missions_read on public.nav3_missions;
 create policy nav3_missions_read on public.nav3_missions for select to authenticated using(public.navidad_is_host() or (recipient=auth.uid() and public.nav2_can_play(room)));
 
 create or replace function public.nav3_my_answer(p_room text,p_round uuid) returns jsonb
-language plpgsql security definer set search_path='' as $$
+language plpgsql security definer set search_path='' as $nav3_2$
 declare a jsonb;
 begin
  if not public.nav2_can_play(p_room) then raise exception 'Acceso cerrado'; end if;
@@ -49,9 +49,9 @@ begin
  from public.nav3_answers v join public.nav2_state s on s.round_id=v.round_id
  where s.room=p_room and v.round_id=p_round and v.user_id=auth.uid();
  return a;
-end; $$;
+end; $nav3_2$;
 create or replace function public.nav3_submit(p_room text,p_round uuid,p_answer text default '') returns jsonb
-language plpgsql security definer set search_path='' as $$
+language plpgsql security definer set search_path='' as $nav3_3$
 declare s public.nav2_state%rowtype; n text; a text; ts timestamptz;
 begin
  perform 1 from public.nav2_gate where id=1 for share;
@@ -68,10 +68,10 @@ begin
  if not found then raise exception 'Ya has respondido'; end if;
  update public.nav2_state set vote_count=vote_count+1,updated_at=now() where room=p_room;
  return jsonb_build_object('answer',a,'received_at',ts);
-end; $$;
+end; $nav3_3$;
 
 create or replace function public.nav3_control(p_room text,p_action text,p_payload jsonb default '{}'::jsonb) returns void
-language plpgsql security definer set search_path='' as $$
+language plpgsql security definer set search_path='' as $nav3_4$
 declare s public.nav2_state%rowtype; rid uuid; k text; t text; b text; secs integer; result jsonb;
 begin
  if not public.navidad_is_host() then raise exception 'Solo los Jefes'; end if;
@@ -103,9 +103,9 @@ begin
    update public.nav2_rounds set results=result where id=s.round_id;
  else raise exception 'Acción desconocida';
  end if;
-end; $$;
+end; $nav3_4$;
 create or replace function public.nav3_mission(p_room text,p_recipient uuid,p_title text,p_body text) returns uuid
-language plpgsql security definer set search_path='' as $$
+language plpgsql security definer set search_path='' as $nav3_5$
 declare rid uuid;
 begin
  if not public.navidad_is_host() then raise exception 'Solo los Jefes'; end if;
@@ -114,9 +114,9 @@ begin
  if p_room='rehearsal' and not exists(select 1 from public.navidad_hosts h where h.user_id=p_recipient) then raise exception 'En ensayo solo pueden recibir misiones los Jefes'; end if;
  insert into public.nav3_missions(room,recipient,title,body) values(p_room,p_recipient,trim(p_title),trim(p_body)) returning id into rid;
  return rid;
-end; $$;
+end; $nav3_5$;
 create or replace function public.nav3_mission_status(p_id uuid,p_status text) returns void
-language plpgsql security definer set search_path='' as $$
+language plpgsql security definer set search_path='' as $nav3_6$
 declare m public.nav3_missions%rowtype;
 begin
  perform 1 from public.nav2_gate where id=1 for share;
@@ -125,13 +125,13 @@ begin
  if p_status not in ('completed','cancelled') or p_status is null or m.status<>'assigned' then raise exception 'Estado inválido'; end if;
  if not public.navidad_is_host() and not (m.recipient=auth.uid() and public.nav2_can_play(m.room) and p_status='completed') then raise exception 'Acceso cerrado'; end if;
  update public.nav3_missions set status=p_status,completed_at=now() where id=p_id;
-end; $$;
-create or replace function public.nav3_ready() returns boolean language sql stable set search_path='' as $$select true$$;
+end; $nav3_6$;
+create or replace function public.nav3_ready() returns boolean language sql stable set search_path='' as $nav3_7$select true$nav3_7$;
 revoke all on function public.nav3_my_answer(text,uuid),public.nav3_submit(text,uuid,text),public.nav3_control(text,text,jsonb),public.nav3_mission(text,uuid,text,text),public.nav3_mission_status(uuid,text),public.nav3_ready() from public,anon;
 grant execute on function public.nav3_my_answer(text,uuid),public.nav3_submit(text,uuid,text),public.nav3_control(text,text,jsonb),public.nav3_mission(text,uuid,text,text),public.nav3_mission_status(uuid,text),public.nav3_ready() to authenticated;
-do $$ begin
+do $nav3_8$ begin
  if exists(select 1 from pg_publication where pubname='supabase_realtime') and not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='nav3_missions') then
    alter publication supabase_realtime add table public.nav3_missions;
  end if;
-end $$;
+end $nav3_8$;
 commit;
