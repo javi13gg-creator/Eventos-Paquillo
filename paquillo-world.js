@@ -61,7 +61,8 @@ const latestApprovedCutout=m=>{
 };
 const memberPhoto=m=>m?(state.previewCharacters?(latestApprovedCutout(m)||state.profiles.get(m.auth_user_id)?.character_image_url||window.PaquilloWorldCharacters?.imageFor(m.display_name)||m.avatar_url||memberDefaultPhoto(m)):(m.avatar_url||memberDefaultPhoto(m)||state.profiles.get(m.auth_user_id)?.character_image_url||'')):'';
 const hasStoredCharacter=m=>!!state.profiles.get(m?.auth_user_id)?.character_image_url;
-const memberImage=(m,alt,cls)=>image(memberPhoto(m),alt,cls,memberDefaultPhoto(m));
+const memberImage=(m,alt,cls)=>image(memberPhoto(m)||'icon.svg',alt,cls,memberDefaultPhoto(m)||'icon.svg');
+const hasCustomCharacter=m=>hasStoredCharacter(m)||!!window.PaquilloWorldCharacters?.approvedNames?.some(n=>normalizePersonName(n)===normalizePersonName(m?.display_name));
 function toWeb(){closeModal();location.hash='proximos';}
 function screenTitle(title,sub){return '<div class="pw-panel-head"><h2>'+title+'</h2><p>'+sub+'</p></div>';}
 function nav(){return '<nav class="pw-bottom-nav" aria-label="Secciones de Paquillo World">'+
@@ -141,7 +142,7 @@ function peopleView(){
  const items=state.ranked.slice(page*size,(page+1)*size);
  return '<section class="pw-screen pw-panel pw-paged-screen pw-people-screen" data-pw-screen="people">'+
  screenTitle('👥 PERSONAJES',state.previewCharacters?'Los 24 Paquillos con sus personajes 3D':'Fotos reales de perfil y cumpleaños')+
- '<div class="pw-avatar-mode"><span>🎭 24/24 · Todos en 3D</span><button type="button" data-pw-avatar-toggle>'+(state.previewCharacters?'📷 Ver fotos':'🎨 Ver personajes')+'</button></div>'+
+ '<div class="pw-avatar-mode"><span>🎭 '+state.members.filter(hasCustomCharacter).length+'/'+state.members.length+' · Personajes personalizados</span><button type="button" data-pw-avatar-toggle>'+(state.previewCharacters?'📷 Ver fotos':'🎨 Ver personajes')+'</button></div>'+
  '<div class="pw-person-grid">'+items.map((m,i)=>'<button type="button" data-pw-member="'+(page*size+i)+'" class="pw-person-card"><div class="pw-person-art">'+
  (memberPhoto(m)?memberImage(m,'Retrato de '+m.display_name,''):'<span class="pw-initial">'+esc(nameInitial(m.display_name))+'</span>')+
  '</div><span class="pw-person-copy"><b>'+esc(m.display_name)+'</b><small>NIVEL '+level(m.xp)+' · '+points(m.xp)+' XP</small></span></button>').join('')+'</div>'+
@@ -415,7 +416,7 @@ function showMember(idx){
  const m=state.ranked[idx];if(!m)return;
  modal('<div class="pw-modal-icon">👑</div><h2>'+esc(m.display_name)+'</h2>'+
  (memberPhoto(m)?memberImage(m,m.display_name,''):'<div class="pw-modal-icon">🦸</div>')+
- '<p><b>⭐ Nivel '+level(m.xp)+'</b> · '+points(m.xp)+' XP</p><p>'+(window.PaquilloWorldCharacters?.approvedNames?.some(name=>normalizePersonName(name)===normalizePersonName(m.display_name))?'Personaje 3D aprobado y disponible en Paquillo World.':hasStoredCharacter(m)?'Personaje personalizado vinculado desde Supabase.':window.PaquilloWorldCharacters?.has(m.display_name)?'Personaje 3D disponible en Paquillo World.':'Personaje de Paquillo World disponible.')+'</p>');
+ '<p><b>⭐ Nivel '+level(m.xp)+'</b> · '+points(m.xp)+' XP</p><p>'+(window.PaquilloWorldCharacters?.approvedNames?.some(name=>normalizePersonName(name)===normalizePersonName(m.display_name))?'Personaje 3D aprobado y disponible en Paquillo World.':hasStoredCharacter(m)?'Personaje personalizado vinculado desde Supabase.':window.PaquilloWorldCharacters?.has(m.display_name)?'Personaje 3D disponible en Paquillo World.':'Personaje personalizado pendiente de crear.')+'</p>');
 }
 /* Trivial de 10 preguntas: fechas de group_members + cultura general.
    Las respuestas y puntos son locales; nunca se acreditan XP. */
