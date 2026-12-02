@@ -4,18 +4,32 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
  const node=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
  const btn=(text,fn,cls)=>{let b=node('button',text,cls);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){notify(e.message||String(e))}finally{b.disabled=false}};return b};
  const uid=()=>crypto.randomUUID(), copy=x=>JSON.parse(JSON.stringify(x));
- let w=null,l=null,history=[],gate=false,tab='games',editing=null,loading=false,saving=false,signature='';
+ let w=null,l=null,history=[],gate=false,tab='home',editing=null,loading=false,saving=false,signature='',gameFilter='',gameSearch='';
  root.hidden=false;root.replaceChildren();
  const style=node('style');style.textContent='.central-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}.central-tabs button.active{background:#e8c981;color:#20170c}.central-list{display:grid;gap:.55rem}.central-item{padding:.8rem;border:1px solid #b897574d;border-radius:12px;background:#102219;display:grid;gap:.55rem}.central-item .buttons>*{min-width:0}.central-item img{width:42px;height:42px;border-radius:50%;object-fit:cover}.central-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.central-row strong{flex:1}.central-number{font-variant-numeric:tabular-nums;color:#ffdf92;font-weight:900}.central-form{display:grid;gap:.7rem}.central-form label{display:grid;gap:.25rem}.central-note{border-left:3px solid #e8c981;padding:.65rem;background:#25382b}.central-scroll{max-height:420px;overflow:auto}.central-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}.central-metrics div{background:#102219;padding:.7rem;border-radius:10px;text-align:center}.central-metrics strong{display:block;color:#ffdf92;font-size:1.5rem}.central-section h3{margin:.5rem 0}.central-section hr{border:0;border-top:1px solid #b897574d;margin:1rem 0}';
  root.append(style,node('div','CENTRAL DE OPERACIONES · '+(room==='live'?'SESIÓN REAL':'ENSAYO PRIVADO'),'eyebrow'),node('h2','👑 Central de los Jefes'));
  const metrics=node('div',null,'central-metrics'), gateBox=node('div',null,'central-note'), tabs=node('div',null,'central-tabs'), pane=node('div',null,'central-section stack'), actions=node('div',null,'buttons');
- root.append(metrics,gateBox,actions,tabs,pane);
+ root.append(metrics,gateBox,tabs,actions,pane);actions.classList.add('central-live-actions');
  const nav=(m,r)=>'?mode='+m+'&room='+r;
  function anchor(label,href){let a=node('a',label,'action');a.href=href;return a}
- const a=anchor('📺 Abrir televisión',nav('tv',room));a.target='_blank';a.rel='noopener';actions.append(a,anchor('📱 Probar móvil',nav('play',room)),anchor(room==='live'?'🧪 Ir a ensayo':'🎄 Ir a sesión real',nav('host',room==='live'?'rehearsal':'live')));
- actions.append(btn('Cerrar / revelar',()=>control('close'),'danger'),btn('Repetir aviso',()=>control('repeat_alert')),btn('Pantalla de espera',()=>control('idle')));
- const tabsDef=[['games','🎮 Biblioteca'],['people','👥 Participantes'],['teams','🛡️ Equipos'],['score','🏆 Puntos'],['surprise','🎁 Sorpresas'],['history','📜 Historial'],['settings','⚙️ Ajustes'],...(phase3?[['missions','🤫 Misiones']]:[]),...(phase4?[['agenda','⏰ Agenda'],['gala','🏆 Gala']]:[])];
- for(const [id,title] of tabsDef){const b=btn(title,()=>{tab=id;editing=null;draw()});b.dataset.tab=id;tabs.append(b)}
+ const a=anchor('📺 Abrir televisión',nav('tv',room));a.target='_blank';a.rel='noopener';
+ const mobile=anchor('📱 Probar móvil',nav('play',room));mobile.target='_blank';mobile.rel='noopener';
+ const switchRoom=anchor(room==='live'?'🧪 Cambiar a ensayo':'🎄 Cambiar a sesión real',nav('host',room==='live'?'rehearsal':'live'));
+ const closeRound=btn('Cerrar / revelar',()=>control('close'),'danger'),repeatAlert=btn('Repetir aviso',()=>control('repeat_alert')),idleRound=btn('Pantalla de espera',()=>control('idle'));
+ const monitor=node('div',null,'central-live-monitor');actions.append(monitor,a,mobile,closeRound,repeatAlert,idleRound);
+ function liveStatus(){let s=getState();let label=s?.phase==='open'?'🔴 Prueba activa':s?.phase==='closed'?'Resultados':s?.phase==='ranking'?'Clasificación':'En espera';monitor.textContent=label+(s?.title?' · '+s.title:'');closeRound.disabled=s?.phase!=='open';repeatAlert.disabled=s?.phase!=='open';idleRound.disabled=!s||s.phase==='idle'||s.phase==='open'}
+ const groups=[
+ {id:'direct',icon:'📺',title:'En directo',desc:'Control del espectáculo y lanzamiento rápido',items:[['direct','Control TV'],['surprise','Ruletas y sorpresas'],...(phase3?[['missions','Misiones secretas']]:[])]},
+ {id:'prepare',icon:'🎮',title:'Preparar juegos',desc:'Biblioteca, material y agenda',items:[['games','Biblioteca de pruebas'],...(phase4?[['agenda','Agenda automática']]:[])]},
+ {id:'group',icon:'👥',title:'Participantes',desc:'Asistentes y equipos',items:[['people','Asistencia'],['teams','Equipos']]},
+ {id:'results',icon:'🏆',title:'Puntos y premios',desc:'Clasificación, retos y gala',items:[['score','Puntos y clasificación'],['penalties','Penalizaciones independientes'],...(phase4?[['gala','Gala y gran final']]:[])]},
+ {id:'admin',icon:'⚙️',title:'Configuración',desc:'Sala, historial y exportación',items:[['settings','Configuración de la sala'],['history','Historial y registros']]}
+ ];
+ function go(id){if(id===tab)return;if(pane.querySelector('form[data-dirty="1"]')&&!confirm('Hay cambios sin guardar. ¿Salir de esta sección?'))return;tab=id;editing=null;draw();root.scrollIntoView({block:'start',behavior:'smooth'})}
+ function navButton(id,title){const b=btn(title,()=>go(id));b.dataset.tab=id;b.setAttribute('aria-current',tab===id?'page':'false');return b}
+ const homeBtn=navButton('home','⌂ Inicio');tabs.append(homeBtn);
+ for(const g of groups){const b=navButton(g.items[0][0],g.icon+' '+g.title);b.dataset.group=g.id;tabs.append(b)}
+ const subnav=node('div',null,'central-subnav');tabs.after(subnav);
  function msg(t){return node('p',t,'muted')}
  function field(label,element){const n=node('label',label);n.append(element);return n}
  function input(type,value='',placeholder=''){let i=node('input');i.type=type;i.value=value;i.placeholder=placeholder;return i}
@@ -33,7 +47,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
    const nw=wr.data.find(x=>x.room===room),nl=wr.data.find(x=>x.room==='library');if(!nw||!nl)throw Error('Falta la migración fase 2');
    const sig=JSON.stringify([nw.revision,nl.revision,hr.data.map(x=>[x.id,x.closed_at,x.results]),gr.data.is_live]);
    w=nw;l=nl;history=hr.data;gate=gr.data.is_live;
-   if(force||sig!==signature){signature=sig;summary();if(!pane.contains(document.activeElement)||force)draw();else notify('Hay cambios de otro Jefe. Pulsa Actualizar para verlos.')}
+   if(force||sig!==signature){signature=sig;summary();if(force||(!pane.contains(document.activeElement)&&!pane.querySelector('form[data-dirty="1"]')))draw();else notify('Hay cambios de otro Jefe. Pulsa Actualizar para verlos.')}
   }catch(e){notify(e.message)}finally{loading=false}
  }
  async function mutate(which,fn){
@@ -45,12 +59,40 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
  function summary(){
   metrics.replaceChildren();for(const [v,t] of [[w.data.participants.filter(p=>p.active!==false).length,'Asistentes'],[w.data.teams.length,'Equipos'],[l.data.games.length,'Pruebas']]){let n=node('div');n.append(node('strong',v),node('span',t));metrics.append(n)}
   gateBox.replaceChildren(node('strong',gate?'🔴 Evento abierto al grupo':'🔒 Evento cerrado al grupo'),msg(room==='rehearsal'?'Los resultados de ensayo no afectan a la cena. Biblioteca compartida.':'Los participantes solo entran cuando abrís el evento.'));
-  if(room==='live')gateBox.append(btn(gate?'Cerrar acceso del grupo':'Abrir acceso del grupo',async()=>{if(confirm(gate?'¿Cerrar el acceso al grupo ahora?':'¿Abrir el evento para todos los Paquillos?')){await control(gate?'disable':'enable');await refresh(true)}},gate?'danger':'primary'));
+  
  }
  function draw(){
-  if(!w||!l)return;tabs.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));pane.replaceChildren();
-  pane.append(btn('↻ Actualizar datos',()=>refresh(true)));
-  ({games:games,people:people,teams:teams,score:score,surprise:surprise,history:hist,settings:settings,missions:missions,agenda:agenda,gala:gala}[tab])();
+  if(!w||!l)return;
+  const g=groups.find(g=>g.items.some(([id])=>id===tab));tabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.tab===tab||b.dataset.group===g?.id;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false')});
+  subnav.replaceChildren();subnav.hidden=!g;if(g)for(const [id,title] of g.items){const b=navButton(id,title);b.classList.toggle('active',id===tab);subnav.append(b)}
+  actions.hidden=tab!=='direct';liveStatus();pane.replaceChildren();
+  if(tab!=='home'){const head=node('div',null,'central-panehead');head.append(node('span',g?.title+' / '+(g?.items.find(x=>x[0]===tab)?.[1]||''),'muted'),btn('↻ Actualizar',()=>{if(!pane.querySelector('form[data-dirty="1"]')||confirm('¿Descartar cambios sin guardar y actualizar?'))return refresh(true)}));pane.append(head)}
+  ({home:home,direct:direct,games:games,people:people,teams:teams,score:score,penalties:penalties,surprise:surprise,history:hist,settings:settings,missions:missions,agenda:agenda,gala:gala}[tab])();
+  pane.querySelectorAll('form').forEach(f=>{f.addEventListener('input',()=>{f.dataset.dirty='1'})});
+ }
+ function home(){
+  pane.append(node('h3','¿Qué quieres hacer?'),msg('Cada zona contiene únicamente las herramientas relacionadas. El ensayo y la sesión real siguen separados.'));
+  const grid=node('div',null,'central-homegrid');for(const g of groups){let c=btn('',()=>go(g.items[0][0]));c.className='central-homecard';c.append(node('span',g.icon,'central-homeicon'),node('strong',g.title),node('small',g.desc,'muted'),node('span',g.items.length+' apartados →','central-linktext'));grid.append(c)}pane.append(grid);
+  const recent=node('div',null,'central-item');recent.append(node('strong','Estado de esta sala'),msg(history.filter(h=>h.closed_at).length+' pruebas finalizadas · '+l.data.games.filter(x=>!history.some(h=>h.game_id===x.id)).length+' pruebas de biblioteca sin lanzar'),btn('Ir al control en directo',()=>go('direct'),'primary'));pane.append(recent)
+ }
+ function direct(){
+  pane.append(node('h3','Control del directo'),msg('Usa los mandos de arriba para cerrar, repetir la señal o volver a espera. El monitor privado de TV y respuestas está justo debajo de la central.'));
+  const preview=btn('Ver monitor y respuestas ↓',()=>document.getElementById('stage').scrollIntoView({behavior:'smooth',block:'start'}));pane.append(preview);
+  const next=l.data.games.filter(g=>!history.some(h=>h.game_id===g.id));
+  pane.append(node('h3','Pruebas pendientes'),msg(next.length+' sin lanzar en esta sala'));
+  if(!next.length)pane.append(msg('No hay pruebas pendientes. Crea una desde Preparar juegos.'));
+  for(const g of next){const c=card(pane);c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s'),btn('⚡ Lanzar ahora',()=>launch(g),'primary'))}
+  pane.append(btn('Ir a biblioteca',()=>go('games')));
+ }
+ function penalties(){
+  pane.append(node('h3','Penalizaciones independientes'),msg('Registra retos o sanciones sin modificar la clasificación. Los Jefes deciden si se proyectan y cuándo se completan.'));
+  const kind=select([['person','Persona'],['team','Equipo']]),target=select([]),reason=node('textarea');reason.placeholder='Reto o motivo de la penalización';reason.maxLength=500;
+  function targets(){target.replaceChildren();for(const p of (kind.value==='person'?w.data.participants.filter(x=>x.active!==false):w.data.teams)){target.append(new Option(p.name,p.id))}}kind.onchange=targets;targets();
+  pane.append(field('Destinatario',kind),target,field('Penalización',reason),btn('Registrar penalización',()=>{const p=(kind.value==='person'?w.data.participants:w.data.teams).find(x=>x.id===target.value),text=reason.value.trim();if(!p||!text||text.length>500)throw Error('Indica destinatario y penalización');return mutate(room,d=>{d.penalties??=[];d.penalties.push({id:uid(),target:kind.value,target_id:p.id,name:p.name,reason:text,status:'pending',at:new Date().toISOString()})})},'primary'));
+  const list=w.data.penalties||[];pane.append(node('h3','Registro de penalizaciones'));
+  if(!list.length)pane.append(msg('Todavía no hay penalizaciones.'));
+  for(const p of [...list].reverse()){const c=card(pane);c.append(node('strong',p.name),node('p',p.reason),msg(({pending:'Pendiente',completed:'Cumplida',cancelled:'Cancelada'})[p.status]||p.status));
+   if(p.status==='pending'){c.append(btn('📺 Anunciar en TV',()=>{if(confirm('¿Mostrar esta penalización a todo el grupo?'))return control('launch',{kind:'announcement',title:'Orden de los Jefes · '+p.name,body:p.reason,seconds:0,points:0})}),btn('Marcar cumplida',()=>mutate(room,d=>d.penalties.find(x=>x.id===p.id).status='completed')),btn('Cancelar',()=>mutate(room,d=>d.penalties.find(x=>x.id===p.id).status='cancelled'),'danger'))}}
  }
  function games(){
   pane.append(node('h3','Biblioteca compartida'),msg('Preparad aquí las pruebas sin publicarlas. Se comparten entre JB y Javi y pueden usarse en cualquiera de las dos salas. Las pruebas escritas y pulsadores se puntúan manualmente.'));
@@ -63,9 +105,10 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
   function toggle(){of.hidden=!['vote','quiz'].includes(kind.value);cf.hidden=pf.hidden=kind.value!=='quiz'}kind.onchange=toggle;toggle();
   form.append(field('Tipo',kind),field('Título',title),field('Instrucciones',body),of,cf,pf,field('Segundos (0 = sin límite)',secs),rl);
   const media=phase4?window.NavidadPhase4.editMedia({client,game:d,notify}):null;if(media)form.append(media.element);
+  const editorRevision=l.revision;
   const submit=node('button',d?'Guardar cambios':'Guardar nueva prueba','primary');submit.type='submit';form.append(submit);
   if(d)form.append(btn('Cancelar edición',()=>{editing=null;draw()}));
-  form.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{const o=opts.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),k=kind.value;
+  form.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{if(l.revision!==editorRevision)throw Error('Otro Jefe ha cambiado la biblioteca. Actualiza antes de guardar.');const o=opts.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),k=kind.value;
    if(!title.value.trim()||title.value.length>200||body.value.length>2000||(['vote','quiz'].includes(k)&&(o.length<2||o.length>12||o.some(x=>x.length>120))))throw Error('Revisa título y opciones');
    const v={...d,id:d?.id||uid(),kind:k,title:title.value.trim(),body:body.value.trim(),options:o,seconds:Number(secs.value),points:k==='quiz'?Number(pts.value):0,correct:Number(correct.value)-1,random:rand.checked};
    if(k==='quiz'&&(v.correct<0||v.correct>=o.length||!Number.isInteger(v.correct)))throw Error('Respuesta correcta inválida');
@@ -73,9 +116,12 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
    if(media){delete v.media_path;delete v.media_kind;delete v.media_name;Object.assign(v,await media.save());}
    await mutate('library',data=>{data.games=data.games.filter(x=>x.id!==v.id);data.games.push(v)});editing=null;draw()
   }catch(e){notify(e.message)}finally{submit.disabled=false}};
-  pane.append(form,node('hr'));
-  for(const g of l.data.games){let c=card(pane), used=history.some(h=>h.game_id===g.id);c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s · '+(used?'Ya lanzada en esta sala':'Pendiente')+(g.random?' · Ruleta':'')+(g.media_path?' · 🎬 Multimedia':'')+(g.gala?' · 🏆 Gala':'')));
+  const editor=node('details',null,'central-fold');editor.open=!!d;editor.append(node('summary',d?'✎ Editar prueba · '+d.title:'＋ Crear una nueva prueba'),form);pane.append(editor,node('hr'));
+  const filters=node('div',null,'central-library-filter');const search=input('search',gameSearch,'Buscar por nombre…');const typeFilter=select([['','Todos los tipos'],['vote','Votación'],['quiz','Quiz'],['challenge','Presencial'],['announcement','Aviso'],['text','Escrita'],['buzzer','Pulsador']]);typeFilter.value=gameFilter;filters.append(search,typeFilter);pane.append(filters);const list=node('div',null,'central-list');pane.append(list);
+  function filterList(){const term=gameSearch.toLocaleLowerCase('es');let visible=0;for(const c of list.children){const show=(!gameFilter||c.dataset.kind===gameFilter)&&(!term||c.dataset.title.includes(term));c.hidden=!show;if(show)visible++}empty.hidden=visible!==0}
+  for(const g of l.data.games){let c=card(list), used=history.some(h=>h.game_id===g.id);c.dataset.kind=g.kind;c.dataset.title=g.title.toLocaleLowerCase('es');c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s · '+(used?'Ya lanzada en esta sala':'Pendiente')+(g.random?' · Ruleta':'')+(g.media_path?' · 🎬 Multimedia':'')+(g.gala?' · 🏆 Gala':'')));
    let b=node('div',null,'buttons');b.append(btn('⚡ Lanzar',()=>launch(g)),btn('Editar',()=>{editing=g.id;draw();pane.scrollIntoView({block:'start'})}),btn('Eliminar',()=>{if(confirm('¿Eliminar esta prueba de la biblioteca?'))return mutate('library',data=>data.games=data.games.filter(x=>x.id!==g.id))},'danger'));c.append(b)}
+  const empty=msg('No hay pruebas que coincidan.');pane.append(empty);search.oninput=()=>{gameSearch=search.value;filterList()};typeFilter.onchange=()=>{gameFilter=typeFilter.value;filterList()};filterList();
  }
  async function launch(g){if(getState()?.phase==='open')throw Error('Cierra primero la prueba actual');if(confirm('¿Lanzar '+g.title+' en '+(room==='live'?'la sesión REAL':'el ensayo')+'?')){await control('launch',{...g,game_id:g.id});await refresh(true)}}
  function people(){
@@ -111,8 +157,8 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
  function missions(){if(window.NavidadPhase3)window.NavidadPhase3.hostMissions({client,room,pane,people:w.data.participants,notify});}
  function hist(){pane.append(node('h3','Historial de pruebas'),msg('Los ensayos y la cena tienen historiales independientes.'));for(const h of history){let c=card(pane);c.append(node('strong',h.title),msg(new Date(h.started_at).toLocaleString('es-ES')+' · '+(h.closed_at?'Finalizada':'Abierta')),msg(h.results?'Votos por opción: '+h.results.join(' · '):''))}
  pane.append(node('h3','Registro de puntos'));for(const e of [...w.data.ledger].reverse()){let c=card(pane);c.append(node('strong',(e.delta>0?'+':'')+e.delta+' · '+(e.target==='person'?personName(e.target_id):teamName(e.target_id))),msg(e.reason+' · '+new Date(e.at).toLocaleString('es-ES')));c.append(btn('Compensar movimiento',()=>{if(!confirm('¿Añadir un movimiento de compensación?'))return;return mutate(room,d=>{if(d.ledger.some(x=>x.reversal_of===e.id))throw Error('Este movimiento ya fue compensado');d.ledger.push({...e,id:uid(),delta:-e.delta,reason:'Compensación: '+e.reason,at:new Date().toISOString(),reversal_of:e.id})})}))}}
- function settings(){pane.append(node('h3','Configuración de la noche'),msg('El acceso se abre únicamente desde la sesión real. La biblioteca es común; equipos, asistentes, puntos e historial son independientes.'));if(room==='live')pane.append(btn('Copiar asistentes y equipos del ensayo',async()=>{if(w.data.ledger.length||history.length)throw Error('La sesión real ya tiene actividad');if(!confirm('¿Sustituir asistentes y equipos de la sesión real por los del ensayo?'))return;let r=await client.from('nav2_workspace').select('data').eq('room','rehearsal').single();if(r.error)throw r.error;await mutate(room,d=>{d.participants=copy(r.data.participants);d.teams=copy(r.data.teams)})}));pane.append(btn('Exportar datos de esta sala (JSON)',()=>{let blob=new Blob([JSON.stringify({room,workspace:w.data,history},null,2)],{type:'application/json'}),a=node('a');a.href=URL.createObjectURL(blob);a.download='jefes-'+room+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}))}
+ function settings(){pane.append(node('h3','Configuración de la noche'),msg('El acceso se abre únicamente desde la sesión real. La biblioteca es común; equipos, asistentes, puntos e historial son independientes.'),switchRoom);if(room==='live')pane.append(btn(gate?'Cerrar acceso del grupo':'Abrir acceso del grupo',async()=>{if(confirm(gate?'¿Cerrar el acceso al grupo ahora?':'¿Abrir el evento para todos los Paquillos?')){await control(gate?'disable':'enable');await refresh(true)}},gate?'danger':'primary'));if(room==='live')pane.append(btn('Copiar asistentes y equipos del ensayo',async()=>{if(w.data.ledger.length||history.length)throw Error('La sesión real ya tiene actividad');if(!confirm('¿Sustituir asistentes y equipos de la sesión real por los del ensayo?'))return;let r=await client.from('nav2_workspace').select('data').eq('room','rehearsal').single();if(r.error)throw r.error;await mutate(room,d=>{d.participants=copy(r.data.participants);d.teams=copy(r.data.teams)})}));pane.append(btn('Exportar datos de esta sala (JSON)',()=>{let blob=new Blob([JSON.stringify({room,workspace:w.data,history},null,2)],{type:'application/json'}),a=node('a');a.href=URL.createObjectURL(blob);a.download='jefes-'+room+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}))}
  await refresh(true);
  client.channel('nav2_central_'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_workspace'},()=>refresh()).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_gate'},()=>refresh()).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_state',filter:'room=eq.'+room},()=>refresh()).subscribe();
- setInterval(()=>{if(!document.hidden)refresh()},7000);
+ setInterval(()=>{if(!document.hidden)refresh()},7000);setInterval(()=>{if(!document.hidden&&tab==='direct')liveStatus()},700);
 };
