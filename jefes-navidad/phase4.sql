@@ -3,7 +3,20 @@
 begin;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('navidad-media','navidad-media',false,26214400,array['image/jpeg','image/png','image/webp','image/gif','audio/mpeg','audio/mp4','audio/wav','audio/x-wav','audio/ogg','audio/webm','video/mp4','video/webm'])
-on conflict(id) do nothing;
+on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+-- Restrictivos: una política permisiva anterior de otro módulo no puede abrir este bucket.
+drop policy if exists nav4_media_restrict on storage.objects;
+create policy nav4_media_restrict on storage.objects as restrictive for all to authenticated
+using(case when bucket_id='navidad-media' then public.navidad_is_host() else true end)
+with check(case when bucket_id='navidad-media' then public.navidad_is_host() else true end);
+drop policy if exists nav4_media_anon on storage.objects;
+create policy nav4_media_anon on storage.objects as restrictive for all to anon
+using(bucket_id<>'navidad-media') with check(bucket_id<>'navidad-media');
+drop policy if exists nav4_media_no_update on storage.objects;
+create policy nav4_media_no_update on storage.objects as restrictive for update to authenticated
+using(bucket_id<>'navidad-media') with check(bucket_id<>'navidad-media');
+drop policy if exists nav4_media_no_delete on storage.objects;
+create policy nav4_media_no_delete on storage.objects as restrictive for delete to authenticated using(bucket_id<>'navidad-media');
 drop policy if exists nav4_media_select on storage.objects;
 create policy nav4_media_select on storage.objects for select to authenticated
 using(bucket_id='navidad-media' and public.navidad_is_host());
@@ -27,6 +40,15 @@ create table if not exists public.nav4_armed(
  armed boolean not null default false
 );
 insert into public.nav4_armed(room) values('rehearsal'),('live') on conflict do nothing;
+create or replace function public.nav4_disarm_on_close() returns trigger
+language plpgsql security definer set search_path='' as $nav4_disarm$
+begin
+ if old.is_live and not new.is_live then update public.nav4_armed set armed=false where room='live'; end if;
+ return new;
+end; $nav4_disarm$;
+drop trigger if exists nav4_disarm_on_close on public.nav2_gate;
+create trigger nav4_disarm_on_close after update of is_live on public.nav2_gate for each row execute function public.nav4_disarm_on_close();
+revoke all on function public.nav4_disarm_on_close() from public,anon,authenticated;
 alter table public.nav4_round_media enable row level security;
 alter table public.nav4_schedule enable row level security;
 alter table public.nav4_armed enable row level security;
@@ -98,6 +120,8 @@ declare s public.nav2_state%rowtype; q public.nav4_schedule%rowtype; live_open b
 begin
  if not public.navidad_is_host() then raise exception 'Solo los Jefes'; end if;
  if p_room is null or p_room not in ('rehearsal','live') then return false; end if;
+ -- Evitar bloquear la sala cuando la agenda está desarmada; se vuelve a verificar bajo bloqueo.
+ if not exists(select 1 from public.nav4_armed where room=p_room and armed) then return false; end if;
  -- Una sola ejecución por sala, aunque haya varios Jefes/TV conectados.
  select is_live into live_open from public.nav2_gate where id=1 for update;
  if p_room='live' and not live_open then return false; end if;
