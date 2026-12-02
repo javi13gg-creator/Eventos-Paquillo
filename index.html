@@ -616,6 +616,7 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
         <button type="button" class="menu-link" role="tab" data-t="gastos">Gastos y caja común <span>›</span></button>
       </section>
       <section class="menu-group"><h3>🎉 Entretenimiento</h3>
+        <a class="menu-link" href="jefes-navidad/" style="display:flex;text-decoration:none;color:inherit;justify-content:space-between">👑 Los Jefes de la Navidad <span>›</span></a>
         <button type="button" class="menu-link" role="tab" data-t="juegos">🍺 Juegos de beber <span>›</span></button>
         <button type="button" class="menu-link" role="tab" data-t="stickers">Stickers <span>›</span></button>
         <button type="button" class="menu-link" role="tab" data-t="horno">Ideas y recuerdos <span>›</span></button>
@@ -660,6 +661,12 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 </div>
 </header>
 
+<section id="paquiNavidadCard" hidden aria-label="Los Jefes de la Navidad" style="margin:1rem 0;padding:1.15rem;border-radius:20px;background:linear-gradient(130deg,#112f25,#243e2a 65%,#632635);border:1px solid #d5b66a;color:#fff4d8;box-shadow:0 6px 20px #0002">
+  <small style="letter-spacing:.13em;color:#e8c981;font-weight:800">19 DE DICIEMBRE · EVENTO ESPECIAL</small>
+  <h2 style="margin:.45rem 0;color:#ffe1a0">👑 Los Jefes de la Navidad</h2>
+  <p id="paquiNavidadStatus" style="margin:.4rem 0 .85rem">Una noche. Muchos retos. Ninguna pista.</p>
+  <a href="jefes-navidad/" style="display:inline-block;background:#f7d78d;color:#291c12;padding:.65rem 1rem;border-radius:12px;font-weight:900;text-decoration:none">Entrar al concurso →</a>
+</section>
 <section id="paquiSocial" class="paqui-social" aria-label="Tu comunidad, resumen y pendientes"></section>
 <section class="paqui-home-calendar" aria-label="Calendario de planes y cumpleaños">
 <div class="c"><h2>Calendario</h2>
@@ -2114,6 +2121,42 @@ showTab(location.hash.slice(1));
    window.addEventListener('focus',()=>recordUserActivity());
    window.addEventListener('pageshow',()=>recordUserActivity());
  }
+ // Navidad: solo estado compartido; no push, no acceso a papeletas.
+ let navidadLiveStarted=false;
+ function initNavidadLive(){
+   if(navidadLiveStarted||!client||!currentAuthUser)return;
+   navidadLiveStarted=true;
+   const card=$id('paquiNavidadCard'), status=$id('paquiNavidadStatus');
+   if(card)card.hidden=false;
+   let seen=null, syncing=false, ready=false, lastUser=currentAuthUser.id;
+   const toast=document.createElement('aside');
+   toast.id='paquiNavidadLive';toast.hidden=true;toast.setAttribute('role','status');
+   toast.style.cssText='position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,480px);z-index:8500;padding:1rem;background:#193b2b;color:#fff4d8;border:2px solid #f4d18c;border-radius:17px;box-shadow:0 8px 28px #0006;display:none';
+   const label=document.createElement('strong');label.textContent='⚡ ¡Nueva orden de los Jefes!';
+   const detail=document.createElement('p');detail.style.margin='.35rem 0 .75rem';
+   const link=document.createElement('a');link.href='jefes-navidad/';link.textContent='Participar ahora →';link.style.cssText='display:inline-block;background:#f7d78d;color:#291c12;padding:.6rem .8rem;border-radius:9px;font-weight:900;text-decoration:none';
+   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Cerrar';dismiss.style.cssText='margin-left:.5rem;padding:.5rem;border-radius:9px';dismiss.onclick=()=>{toast.hidden=true;toast.style.display='none'};
+   toast.append(label,detail,link,dismiss);document.body.append(toast);
+   const hide=()=>{toast.hidden=true;toast.style.display='none'};
+   async function refresh(){
+     if(syncing||document.hidden||currentAuthUser?.id!==lastUser)return;
+     syncing=true;
+     try{
+       const {data,error}=await client.from('navidad_state').select('phase,title,alert_id').eq('id',1).maybeSingle();
+       if(error||!data){if(status)status.textContent='Una noche. Muchos retos. Ninguna pista.';hide();return;}
+       ready=true;
+       if(status)status.textContent=data.phase==='open'?'🔴 EN DIRECTO · '+data.title:data.phase==='closed'?'Última prueba finalizada.':'Una noche. Muchos retos. Ninguna pista.';
+       if(data.phase==='open'&&data.alert_id&&seen!==data.alert_id){
+         seen=data.alert_id;detail.textContent=data.title;toast.hidden=false;toast.style.display='block';
+       }else if(data.phase!=='open')hide();
+     }catch(_){hide();}
+     finally{syncing=false;}
+   }
+   refresh();
+   client.channel('paqui_navidad_live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'navidad_state',filter:'id=eq.1'},refresh).subscribe(s=>{if(s==='SUBSCRIBED')refresh()});
+   setInterval(refresh,ready?5000:12000);
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+ }
  async function enter(user,profile,recordAccess=true){
    currentProfile=profile;
    localStorage.setItem(SESSION,profile.username);
@@ -2121,6 +2164,7 @@ showTab(location.hash.slice(1));
    await recordUserActivity(true);
    initUserActivityTracking();
    addUserTools(profile.username,profile.role);
+   initNavidadLive();
    window.PaquilloStickers?.mount({client,user,role:profile.role,items:STK});
    try{await getActiveMembers();}catch(err){console.warn('No se pudieron sincronizar los perfiles para cumpleaños',err);}
    paquiAuthBootstrapping=false;
