@@ -1053,7 +1053,7 @@ showTab(location.hash.slice(1));
  const people=[...new Set([...PEOPLE.map(p=>p.n),'Lydia'])];
  const names=$id('memberNames');
  names.innerHTML=people.map(n=>'<option value="'+n.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></option>').join('');
- const slugFor = name => { const p=PEOPLE.find(x=>x.n===name); return p ? p.s : ''; };
+ const slugFor = name => { const p=PEOPLE.find(x=>!x.fromDirectory&&x.n===name); return p ? p.s : ''; };
  const paquiUsernameSlug = name => String(name||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  const emailFor = name => (slugFor(name)||paquiUsernameSlug(name))+'@paquillo-events.com';
  const loginGate=$id('loginGate');
