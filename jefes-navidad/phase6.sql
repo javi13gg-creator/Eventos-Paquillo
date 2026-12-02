@@ -49,7 +49,7 @@ revoke all on function public.nav6_timer_reset(text) from public,anon,authentica
 
 create or replace function public.nav6_control(p_room text,p_action text,p jsonb default '{}') returns boolean
 language plpgsql security definer set search_path='' as $jj_control$
-declare s public.nav6_session%rowtype; t public.nav2_state%rowtype; g public.nav6_catalog%rowtype; opened boolean; gid text; n integer; lo integer; hi integer; ord text[]; done text[];
+declare s public.nav6_session%rowtype; t public.nav2_state%rowtype; g public.nav6_catalog%rowtype; opened boolean; gid text; n integer; lo integer; hi integer; ord text[]; done text[]; candidates text[];
 begin
  if not public.navidad_is_host() then raise exception 'Solo JJ'; end if;
  if p_room is null or p_room not in ('rehearsal','live') then raise exception 'Sala inválida'; end if;
@@ -79,12 +79,18 @@ begin
   if p_action='tick' and (s.status<>'running' or s.deadline>clock_timestamp() or t.phase<>'idle' or (p_room='live' and not opened)) then return false; end if;
   if s.status='playing' or t.phase='open' then raise exception 'Finaliza el juego actual'; end if;
   if p_room='live' and not opened then raise exception 'Evento cerrado'; end if;
+  if p_room='live' and s.status in ('stopped','finished') then raise exception 'Pulsa Comenzar la Navidad primero'; end if;
   gid:=nullif(p->>'id',''); done:=s.completed;
   if gid is null then
-   select id into gid from public.nav6_catalog where not(id=any(s.excluded)) and not(id=any(done)) order by random() limit 1;
+   select array_agg(x order by pos) into candidates from unnest(s.game_order) with ordinality as q(x,pos) where not(x=any(s.excluded)) and not(x=any(done));
+   select x into gid from unnest(candidates) x order by random() limit 1;
    if gid is null then
-    select id into gid from public.nav6_catalog where not(id=any(s.excluded)) order by random() limit 1;
-    if gid is null then raise exception 'No hay juegos activos'; end if;
+    select array_agg(x order by pos) into candidates from unnest(s.game_order) with ordinality as q(x,pos) where not(x=any(s.excluded));
+    select x into gid from unnest(candidates) x order by random() limit 1;
+    if gid is null then
+     if p_action='tick' then update public.nav6_session set status='paused',remaining=0,deadline=null,revision=revision+1 where room=p_room;return false;end if;
+     raise exception 'No hay juegos activos';
+    end if;
     done:='{}'; s.cycle:=s.cycle+1;
    end if;
   end if;
@@ -94,7 +100,7 @@ begin
   select * into t from public.nav2_state where room=p_room;
   update public.nav4_armed set armed=false where room=p_room;
   update public.nav6_session set status='playing',active_game=gid,active_round=t.round_id,completed=done,cycle=s.cycle,deadline=null,remaining=null,revision=revision+1 where room=p_room;
-  update public.nav2_state set jj_show=jsonb_build_object('type','official','id',gid,'roulette',p_action='tick' or nullif(p->>'id','') is null,'at',clock_timestamp()) where room=p_room;
+  update public.nav2_state set jj_show=jsonb_build_object('type','official','id',gid,'roulette',p_action='tick' or nullif(p->>'id','') is null,'candidates',coalesce(candidates,array[gid]),'at',clock_timestamp()) where room=p_room;
  elsif p_action='finish' then
   if s.status<>'playing' then raise exception 'No hay juego oficial activo'; end if;
   if t.round_id is distinct from s.active_round then
@@ -134,6 +140,22 @@ begin
 end; $jj_clear$;
 drop trigger if exists nav6_clear_show on public.nav2_state;
 create trigger nav6_clear_show before update on public.nav2_state for each row execute function public.nav6_clear_show();
+-- Impedir que la agenda antigua interrumpa el temporizador oficial.
+create or replace function public.nav6_guard_agenda() returns trigger language plpgsql security definer set search_path='' as $jj_agenda$
+begin
+ if new.armed and exists(select 1 from public.nav6_session where room=new.room and status in ('running','paused','playing')) then raise exception 'Detén la celebración oficial antes de armar la agenda'; end if;
+ return new;
+end; $jj_agenda$;
+drop trigger if exists nav6_guard_agenda on public.nav4_armed;
+create trigger nav6_guard_agenda before update of armed on public.nav4_armed for each row execute function public.nav6_guard_agenda();
+create or replace function public.nav6_pause_closed() returns trigger language plpgsql security definer set search_path='' as $jj_gate$
+begin
+ if old.is_live and not new.is_live then update public.nav6_session set status='paused',remaining=greatest(0,ceil(extract(epoch from deadline-clock_timestamp()))::integer),deadline=null,revision=revision+1 where room='live' and status='running'; end if;
+ return new;
+end; $jj_gate$;
+drop trigger if exists nav6_pause_closed on public.nav2_gate;
+create trigger nav6_pause_closed after update of is_live on public.nav2_gate for each row execute function public.nav6_pause_closed();
+revoke all on function public.nav6_guard_agenda(),public.nav6_pause_closed() from public,anon,authenticated;
 create or replace function public.nav6_ready() returns boolean language sql stable set search_path='' as $jj_ready$select true$jj_ready$;
 revoke all on function public.nav6_control(text,text,jsonb),public.nav6_ready() from public,anon;
 grant execute on function public.nav6_control(text,text,jsonb),public.nav6_ready() to authenticated;
