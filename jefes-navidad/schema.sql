@@ -1,4 +1,4 @@
--- LOS JEFES DE LA NAVIDAD · fase 1
+-- LOS JEFES DE LA NAVIDAD · fase 1 privada (Javi y JB)
 -- Ejecutar en SQL Editor de Supabase. No modifica tablas de Paquillo.
 begin;
 create table if not exists public.navidad_hosts (
@@ -51,9 +51,9 @@ $$;
 revoke all on function public.navidad_member(),public.navidad_is_host() from public,anon;
 grant execute on function public.navidad_member(),public.navidad_is_host() to authenticated;
 drop policy if exists navidad_state_read on public.navidad_state;
-create policy navidad_state_read on public.navidad_state for select to authenticated using (public.navidad_member());
+create policy navidad_state_read on public.navidad_state for select to authenticated using (public.navidad_is_host());
 drop policy if exists navidad_own_vote on public.navidad_votes;
-create policy navidad_own_vote on public.navidad_votes for select to authenticated using (public.navidad_member() and user_id=auth.uid());
+create policy navidad_own_vote on public.navidad_votes for select to authenticated using (public.navidad_is_host() and user_id=auth.uid());
 
 create or replace function public.navidad_control(p_action text,p_payload jsonb default '{}'::jsonb) returns void
 language plpgsql security definer set search_path='' as $$
@@ -97,7 +97,7 @@ create or replace function public.navidad_vote(p_round uuid,p_choice integer) re
 language plpgsql security definer set search_path='' as $$
 declare s public.navidad_state%rowtype;
 begin
- if not public.navidad_member() then raise exception 'Acceso reservado a Paquillos'; end if;
+ if not public.navidad_is_host() then raise exception 'Acceso reservado a los Jefes'; end if;
  select * into s from public.navidad_state where id=1 for update;
  if s.phase<>'open' or s.kind<>'vote' or s.round_id is distinct from p_round or (s.deadline is not null and clock_timestamp()>=s.deadline) then raise exception 'Votación cerrada'; end if;
  if p_choice is null or p_choice<0 or p_choice>=jsonb_array_length(s.options) then raise exception 'Opción no válida'; end if;
@@ -116,4 +116,6 @@ end $$;
 commit;
 -- Después, identificar las dos cuentas reales (no asumir nombres de usuario):
 -- select user_id,username,role from public.user_profiles order by username;
--- insert into public.navidad_hosts(user_id) values ('UUID_JAVI'),('UUID_JORGE') on conflict do nothing;
+-- insert into public.navidad_hosts(user_id) values ('UUID_JAVI'),('UUID_JB') on conflict do nothing;
+-- Verificar que la lista contiene exclusivamente ambas cuentas:
+-- select h.user_id,p.username from public.navidad_hosts h join public.user_profiles p on p.user_id=h.user_id;
