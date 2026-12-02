@@ -101,3 +101,8 @@ audio.media-player{background:transparent}
 @keyframes drawOrbit{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 @keyframes winnerReveal{from{transform:scale(.88);opacity:0}to{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.podium-col,.draw-orbit,.draw-name,.winner-crown,.show-winner .winner-name{animation:none}}
+
+/* No consumir las animaciones mientras el aviso cubre la pantalla. */
+.tv .show-awaiting .draw-orbit,.tv .show-awaiting .draw-name,.tv .show-awaiting .winner-crown,.tv .show-awaiting .show-winner .winner-name{animation-play-state:paused}
+.tv .draw-name{animation-delay:1.15s}
+@media(prefers-reduced-motion:reduce){.tv .draw-name{animation:none}}
