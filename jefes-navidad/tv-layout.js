@@ -5,16 +5,16 @@ function mount(stage){
  if(!document.body.classList.contains('tv')||document.getElementById('tv-content'))return;
  const main=document.querySelector('main'),hero=document.getElementById('hero'),connection=document.getElementById('connection'),message=document.getElementById('message');
  const make=(tag,id,parent)=>{const el=document.createElement(tag);el.id=id;if(parent)parent.append(el);return el};
- const content=make('div','tv-content');main.prepend(content);
+ const content=make('div','tv-content');main.prepend(content);main.prepend(hero);
  const stageViewport=make('div','tv-stage-viewport',content);stageViewport.dataset.tvFit='';stageViewport.append(stage);
  const legacy=make('div','tv-legacy-viewport',content);legacy.dataset.tvFit='';
  const special=make('div','tv-special-viewport',content);special.dataset.tvFit='';
- const side=make('aside','tv-side',main);side.dataset.tvFit='';
- const inner=make('div','tv-side-inner',side);inner.append(hero);
+ const side=make('aside','tv-side',main);
+ const inner=make('div','tv-side-inner',side);
  make('div','tv-countdown-slot',inner);make('div','tv-dj-slot',inner);
  const foot=make('footer','tv-footer',main);foot.append(connection,message);
  document.body.classList.add('tv-fixed');
- const viewports=[stageViewport,legacy,special,side],observed=new Set();let frame=0;
+ const viewports=[stageViewport,legacy,special],observed=new Set();let frame=0;
  function schedule(){if(!frame)frame=requestAnimationFrame(fit)}
  const ro=window.ResizeObserver?new ResizeObserver(schedule):null;
  function fit(){
