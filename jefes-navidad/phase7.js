@@ -1,0 +1,85 @@
+/* JJ · Mesa de sonido y vídeo, privada y separada de las rondas. */
+window.NavidadPhase7=(()=>{
+'use strict';
+const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
+const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
+const tones=[['classic','🔔 Señal clásica JJ'],['fanfare','👑 Fanfarria'],['bells','🎄 Campanillas'],['alarm','🚨 Alarma'],['drum','🥁 Redoble'],['mystery','🕵️ Misterio'],['success','🏆 Victoria'],['silence','🔇 Sin sonido']];
+const official=['Sopla o fracasa','Satisfaction Challenge','Teléfono escacharrado: mímica','¡Que no coincidan!','Frío, caliente… ¡y ridículo!','Relevos de piedra, papel o tijera','Prohibido decir la verdad','El juego de las manchitas','¿Pero tú cuándo naciste?','Navidad al revés'];
+const allowed={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/wav':'wav','audio/x-wav':'wav','audio/ogg':'ogg','audio/webm':'webm','video/mp4':'mp4','video/webm':'webm'};
+const field=(s,x)=>{const n=E('label',s);n.append(x);return n};
+const sel=(a,v)=>{const n=E('select');for(const [id,t] of a)n.append(new Option(t,id));if(v!=null)n.value=v;return n};
+const inp=(type,placeholder='')=>{let n=E('input');n.type=type;n.placeholder=placeholder;return n};
+const button=(t,fn,report,c)=>{let b=E('button',t,c);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){report(e.message||String(e),true)}finally{b.disabled=false}};return b};
+function normalize(source,value){
+ const u=new URL(String(value).trim());if(u.protocol!=='https:'||u.username||u.password)throw Error('Usa un enlace HTTPS válido sin credenciales');
+ if(source==='direct')return u.href;
+ if(source==='youtube'){let id='';if(u.hostname==='youtu.be')id=u.pathname.split('/')[1];else if(['youtube.com','www.youtube.com','m.youtube.com','www.youtube-nocookie.com'].includes(u.hostname)){id=u.searchParams.get('v')||u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/)?.[1]||''}if(!/^[A-Za-z0-9_-]{11}$/.test(id))throw Error('Enlace de vídeo YouTube no reconocido');return id}
+ if(source==='spotify'){if(u.hostname!=='open.spotify.com')throw Error('Usa un enlace de open.spotify.com');const m=u.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]{22})\/?$/);if(!m)throw Error('Enlace Spotify no reconocido');return m[1]+'/'+m[2]}
+ throw Error('Origen inválido');
+}
+const cmd=async(client,room,action,value='')=>ck(await client.rpc('nav7_command',{p_room:room,p_action:action,p_value:value}));
+function mount({client,room,pane,games=[],notify,section='desk'}){
+ const root=E('section',null,'stack jj-section');pane.append(root);let assets=[],rules=[];
+ const status=E('p','Cargando mesa de sonido…','central-note');root.append(status);
+ const report=(t,error=false)=>{status.textContent=t;status.classList.toggle('jj-media-error',error);notify(t)};
+ const B=(t,f,c)=>button(t,f,report,c);
+ const soundOptions=()=>[...tones,...assets.filter(a=>a.kind==='audio'&&['storage','direct'].includes(a.source)).map(a=>['asset:'+a.id,'🎵 '+a.title])];
+ const send=async(a,v)=>{await cmd(client,room,a,v);report('✓ Orden enviada a TV · '+(room==='live'?'SESIÓN REAL':'ENSAYO')+'.')};
+ async function load(){const [a,r]=await Promise.all([client.from('nav7_assets').select('*').order('title'),client.from('nav7_rules').select('*').eq('room',room)]);assets=ck(a)||[];rules=ck(r)||[]}
+ function draw(){
+  root.replaceChildren(E('h3',section==='desk'?'🔊 Mesa de sonido y vídeo':'🎬 Biblioteca y avisos de pruebas'),status);
+  if(section==='desk'){
+   root.append(E('p','Envía efectos o multimedia a la TV de esta sala sin cerrar ni cambiar la prueba activa.','muted'));
+   const sound=sel(soundOptions(),'classic');root.append(field('Tono / audio breve',sound));
+   const b=E('div',null,'buttons');b.append(B('🔊 Lanzar sonido a la TV',()=>send('sound',sound.value),'primary'),B('🔇 Detener sonido',()=>send('stop_sound')));root.append(b);
+   const pads=E('div',null,'jj-sound-pads');for(const [v,t] of tones.filter(x=>x[0]!=='silence'))pads.append(B(t,()=>send('sound',v)));root.append(pads);
+   root.append(E('h3','🎬 Lanzar vídeo o canción'));
+   const media=sel([['','Selecciona un archivo o enlace'],...assets.map(a=>[a.id,(a.kind==='video'?'🎬 ':'🎵 ')+a.title])]);
+   root.append(media,B('▶ Reproducir en TV',()=>{if(!media.value)throw Error('Selecciona multimedia');return send('play',media.value)},'primary'),B('⏹ Detener / cerrar reproductor',()=>send('stop'),'danger'));
+   if(!assets.length)root.append(E('p','Añade archivos en Preparar juegos → Sonidos y multimedia.','muted'));
+   root.append(E('p','En YouTube y Spotify puede ser necesario pulsar reproducir en el PC. MP3/MP4 propios son la opción recomendada.','muted'),B('↻ Actualizar biblioteca',async()=>{await load();draw();report('✓ Biblioteca actualizada')}));
+   return;
+  }
+  root.append(E('p','Los archivos subidos a Supabase son privados. Los enlaces externos conservan los permisos de su proveedor. Biblioteca común; reglas independientes por sala.','muted'));
+  const box=E('div',null,'central-item'),title=inp('text','Ej. Canción oficial de JJ'),kind=sel([['audio','Audio / canción'],['video','Vídeo']]),source=sel([['storage','Subir archivo privado'],['direct','URL directa HTTPS (MP3, MP4…)'],['youtube','Vídeo YouTube'],['spotify','Spotify (reproductor integrado)']]),file=inp('file'),url=inp('url','https://…');title.maxLength=120;file.accept=Object.keys(allowed).join(',');
+  const f=field('Archivo (máximo 25 MiB)',file),u=field('Enlace',url);
+  const adjust=()=>{f.hidden=source.value!=='storage';u.hidden=source.value==='storage';if(source.value==='youtube')kind.value='video';if(source.value==='spotify')kind.value='audio';kind.disabled=['youtube','spotify'].includes(source.value)};source.onchange=adjust;adjust();
+  box.append(E('strong','➕ Añadir a la biblioteca'),field('Nombre',title),field('Tipo',kind),field('Origen',source),f,u,B('Guardar multimedia',async()=>{
+   const t=title.value.trim();if(!t)throw Error('Introduce un nombre');let locator;
+   if(source.value==='storage'){const x=file.files[0];if(!x||!allowed[x.type]||!x.size||x.size>26214400||x.type.split('/')[0]!==kind.value)throw Error('Selecciona un archivo del tipo indicado de hasta 25 MiB');locator=crypto.randomUUID()+'.'+allowed[x.type];report('Subiendo archivo privado…');ck(await client.storage.from('navidad-media').upload(locator,x,{contentType:x.type,upsert:false}))}else locator=normalize(source.value,url.value);
+   ck(await client.rpc('nav7_asset_add',{p_title:t,p_kind:kind.value,p_source:source.value,p_locator:locator}));await load();draw();report('✓ Multimedia guardada');
+  },'primary'));root.append(box);
+  const lib=E('details',null,'central-fold');lib.append(E('summary','Biblioteca · '+assets.length+' archivos'));for(const a of assets){let c=E('div',null,'central-item');c.append(E('strong',(a.kind==='video'?'🎬 ':'🎵 ')+a.title),E('small',({storage:'Archivo privado',direct:'Enlace directo',youtube:'YouTube',spotify:'Spotify'})[a.source],'muted'),B('▶ Probar en TV',()=>send('play',a.id)));lib.append(c)}root.append(lib);
+  const rb=E('div',null,'central-item');rb.append(E('h3','🔔 Personalizar avisos y multimedia por juego'));
+  const keys=[['default','Tono general'],...['challenge','draw','vote','quiz','announcement','text','buzzer'].map((x,i)=>['kind:'+x,['Tipo: prueba','Tipo: sorteo','Tipo: votación','Tipo: quiz','Tipo: anuncio','Tipo: texto','Tipo: pulsador'][i]]),...official.map((t,i)=>['jj-'+String(i+1).padStart(2,'0'),'Juego '+(i+1)+' · '+t]),...games.map(g=>[g.id,'Biblioteca · '+g.title])];
+  const game=sel(keys),tone=sel(soundOptions()),media=sel([['','Sin reproducción automática'],...assets.map(a=>[a.id,a.title])]);
+  const hint=E('p','','muted');function pick(){const r=rules.find(x=>x.game_key===game.value);tone.value=r?.tone||'classic';media.value=r?.media_id||'';hint.textContent=r?'Regla guardada para esta sala.':'Sin regla específica: se aplica la del tipo o la general.'}game.onchange=pick;pick();
+  rb.append(field('Prueba o tipo',game),hint,field('Sonido de aviso',tone),field('Vídeo / canción al comenzar (opcional)',media),B('Guardar regla',async()=>{ck(await client.rpc('nav7_rule',{p_room:room,p_key:game.value,p_tone:tone.value,p_media:media.value||null}));await load();pick();report('✓ Regla guardada')},'primary'),B('🔊 Probar este tono en TV',()=>send('sound',tone.value)),E('p','El tono se dispara al lanzar o repetir el aviso. El multimedia asignado se abre tras la presentación y se detiene al cerrar la prueba.','muted'));root.append(rb);
+ }
+ load().then(()=>{if(!root.isConnected)return;status.textContent='Biblioteca y reglas disponibles · '+(room==='live'?'SESIÓN REAL':'ENSAYO');draw()}).catch(e=>{report(e.message,true);root.append(B('Reintentar',async()=>{await load();draw()}))});
+}
+const patterns={classic:[523,659,784,1047,784,1047],fanfare:[392,523,659,784,1047,1047],bells:[1047,784,880,659,784,1047],alarm:[660,880,660,880,660,880],drum:[110,110,147,110,147,196],mystery:[261,277,311,277,220,196],success:[523,659,784,1047,1319]};
+function output({client,room,getAudio,notify}){
+ const box=E('section',null,'panel stack jj-media-output');box.hidden=true;document.getElementById('stage').after(box);
+ const soundPlayer=E('audio');soundPlayer.controls=true;soundPlayer.hidden=true;box.before(soundPlayer);
+ let soundId=null,mediaId=null,initialized=false,busy=false,seq=0,soundSeq=0,player=null,toneNodes=[],mediaTimer=null,soundTimer=null;
+ function stopTone(){soundSeq++;clearTimeout(soundTimer);for(const n of toneNodes){try{n.stop()}catch(_){}}toneNodes=[];soundPlayer.pause();soundPlayer.removeAttribute('src');soundPlayer.load();soundPlayer.hidden=true}
+ function playTone(t){const ac=getAudio();if(!ac||ac.state!=='running'){notify('🔊 Activa el sonido de la TV para escuchar los avisos.');return}const notes=patterns[t]||patterns.classic;notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),start=ac.currentTime+i*(t==='drum'?.09:.18);o.type=t==='alarm'?'square':t==='drum'?'sine':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.001,start);g.gain.exponentialRampToValueAtTime(t==='alarm'?.09:.19,start+.018);g.gain.exponentialRampToValueAtTime(.001,start+.21);o.connect(g);g.connect(ac.destination);o.start(start);o.stop(start+.23);toneNodes.push(o)})}
+ async function urlFor(a){if(a.source==='storage')return ck(await client.storage.from('navidad-media').createSignedUrl(a.locator,3600)).signedUrl;if(a.source==='direct')return normalize('direct',a.locator);throw Error('Origen no reproducible directamente')}
+ async function tone(d){stopTone();if(!d||d.tone==='silence')return;if(d.tone){playTone(d.tone);return}const token=soundSeq;try{let u=await urlFor(d);if(token!==soundSeq)return;soundPlayer.src=u;soundPlayer.hidden=false;soundPlayer.volume=.85;await soundPlayer.play();if(token===soundSeq){soundPlayer.hidden=true;soundTimer=setTimeout(()=>{if(token===soundSeq)stopTone()},20000)}}catch(e){if(token===soundSeq){soundPlayer.hidden=false;notify('Pulsa reproducir en el audio de aviso si el navegador lo bloquea.')}}}
+ function stopMedia(){seq++;clearTimeout(mediaTimer);if(player){if(typeof player.pause==='function'){player.pause();player.removeAttribute('src');player.load()}else player.remove()}player=null;box.replaceChildren();box.hidden=true;document.body.classList.remove('jj-media-playing')}
+ async function show(a,token){try{
+  if(token!==seq)return;
+  const title=E('h2',a.title),hint=E('p','','muted');let p;
+  if(['youtube','spotify'].includes(a.source)){p=E('iframe',null,'jj-media-frame');p.title=a.title;p.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';p.allowFullscreen=true;p.referrerPolicy='strict-origin-when-cross-origin';if(a.source==='youtube'){if(!/^[A-Za-z0-9_-]{11}$/.test(a.locator))throw Error('Vídeo inválido');p.src='https://www.youtube-nocookie.com/embed/'+a.locator+'?autoplay=1&playsinline=1'}else{if(!/^(track|album|playlist|episode)\/[A-Za-z0-9]{22}$/.test(a.locator))throw Error('Spotify inválido');p.src='https://open.spotify.com/embed/'+a.locator;p.classList.add('jj-spotify-frame')}hint.textContent='Si no comienza solo, pulsa reproducir en el reproductor. El proveedor puede limitar la reproducción.'}
+  else{let u=await urlFor(a);if(token!==seq)return;p=E(a.kind==='video'?'video':'audio',null,'jj-media-player');p.controls=true;p.preload='auto';p.src=u;if(a.kind==='video')p.playsInline=true;p.addEventListener('error',()=>{if(token===seq)hint.textContent='No se puede cargar el archivo. Comprueba el formato, enlace y permisos.'});p.addEventListener('ended',()=>{if(token===seq)hint.textContent='Reproducción finalizada.'});hint.textContent='Reproducción solicitada desde JJ.'}
+  if(token!==seq)return;player=p;box.replaceChildren(E('div','🎬 MULTIMEDIA DE JJ','eyebrow'),title,p,hint);box.hidden=false;document.body.classList.add('jj-media-playing');
+  if(typeof p.play==='function'){try{await p.play();if(token===seq)hint.textContent='Reproduciendo desde la TV.'}catch(e){if(token===seq)hint.textContent='Pulsa ▶ en el reproductor de la TV: el navegador ha bloqueado la reproducción automática.'}}
+ }catch(e){if(token===seq){box.replaceChildren(E('h2','Multimedia no disponible'),E('p',e.message,'muted'));box.hidden=false;notify(e.message)}}}
+ async function poll(){if(busy)return;busy=true;const c=new AbortController(),timeout=setTimeout(()=>c.abort(),6500);try{const d=ck(await client.from('nav7_output').select('*').eq('room',room).abortSignal(c.signal).single());if(!initialized){initialized=true;soundId=d.sound_id;if(d.sound_at&&Date.now()-Date.parse(d.sound_at)<5000&&d.sound)tone(d.sound)}else if(d.sound_id!==soundId){soundId=d.sound_id;if(d.sound?.tone==='silence'||Date.now()-Date.parse(d.sound_at)<15000)tone(d.sound)}
+  if(d.media_id!==mediaId){mediaId=d.media_id;stopMedia();if(d.media){const token=seq;const delay=d.auto_round?Math.max(0,9500-(Date.now()-Date.parse(d.media_at))):0;mediaTimer=setTimeout(()=>show(d.media,token),delay)}}
+ }catch(e){notify('Mesa de sonido: '+e.message)}finally{clearTimeout(timeout);busy=false}}
+ const timer=setInterval(poll,1000);window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});poll();return {poll,stop:()=>{clearInterval(timer);stopMedia();stopTone()}};
+}
+return {mount,output,normalize};
+})();
