@@ -26,7 +26,7 @@ window.NavidadPhase4=(()=>{
  }
  function mediaScreen({client,mode,notify}){
   if(!['tv','host'].includes(mode))return ()=>{};
-  const stage=document.getElementById('stage'),box=el('section',null,'panel media-screen stack');box.hidden=true;stage.after(box);
+  const stage=document.getElementById('stage'),box=el('section',null,'panel media-screen stack');box.hidden=true;const slot=mode==='tv'&&document.getElementById('tv-legacy-viewport');if(slot)slot.append(box);else stage.after(box);
   let desired=null,loaded=null,seq=0,player=null,loading=false,phase='idle';
   function reset(){seq++;loading=false;if(player&&typeof player.pause==='function'){player.pause();player.removeAttribute('src');player.load()}player=null;box.replaceChildren();box.hidden=true;document.body.classList.remove('media-active');loaded=null;}
   async function update(state){
