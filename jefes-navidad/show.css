@@ -151,3 +151,16 @@ audio.media-player{background:transparent}
 .jj-media-frame{width:min(100%,1100px);aspect-ratio:16/9;max-height:64vh;border:0;border-radius:12px}
 .jj-spotify-frame{height:352px;max-height:38vh;aspect-ratio:auto}
 .jj-sound-player{position:fixed;bottom:1rem;left:1rem;z-index:6;max-width:90vw}
+
+/* DJ Spotify persistente · Fase 7.1 */
+.jj-dj-host{border-color:#45b97877!important}
+.jj-dj-host label{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.jj-dj-host input[type="checkbox"]{width:auto;accent-color:#1ed760}
+.jj-dj-tv{width:min(100%,760px);justify-self:center;gap:.45rem!important;text-align:center;padding:clamp(.65rem,1.3vw,1.2rem)!important}
+.jj-dj-tv .eyebrow{color:#69d98c;font-size:.8rem}
+.jj-dj-embed{width:100%;min-height:152px;overflow:hidden;border-radius:12px}
+.jj-dj-embed iframe{display:block;width:100%!important;max-width:100%;border:0;border-radius:12px}
+.jj-dj-tv .buttons{justify-content:center}
+.jj-dj-tv button,.jj-dj-tv a{font-size:.85rem;padding:.5rem .75rem;min-height:34px}
+.jj-dj-tv p{margin:0;font-size:.9rem}
+@media(min-height:650px){.tv .jj-dj-tv{margin-top:.65rem}}
