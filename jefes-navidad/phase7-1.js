@@ -66,7 +66,7 @@ function tv({client,room,getState,notify}){
   if(playlist===id)return;playlist=id;const token=++version;ready=false;loading=true;error='';lastWanted=null;lastRev=null;paused=null;
   try{if(controller){controller.destroy();controller=null}slot.replaceChildren();const mount=E('div');slot.append(mount);title.textContent=id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+id;
    const I=await api();if(token!==version||stopped)return;
-   I.createController(mount,{uri:'spotify:playlist:'+id,width:Math.max(280,Math.min(700,Math.round(slot.getBoundingClientRect().width)||500)),height:152},c=>{
+   I.createController(mount,{uri:'spotify:playlist:'+id,width:Math.max(280,Math.round(slot.clientWidth)||500),height:Math.max(152,Math.round(slot.clientHeight)||352)},c=>{
     if(token!==version||stopped){c.destroy();return}controller=c;const connected=()=>{if(token!==version)return;ready=true;loading=false;error='';reconcile()};
     c.addListener('ready',connected);c.addListener('playback_update',e=>{if(token!==version)return;const d=e.data||{};if(typeof d.isPaused==='boolean')paused=d.isPaused;lastPlayingURI=d.playingURI||lastPlayingURI;reconcile()});
     c.addListener('playback_started',()=>{if(token===version){paused=false;reconcile()}});
