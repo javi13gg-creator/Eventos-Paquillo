@@ -88,3 +88,41 @@ body.tv-fixed main,body.tv-fixed.media-active main{display:grid;grid-template-co
 .tv-fixed #stage.stage-live{animation:tvStageIn .35s ease-out}
 @keyframes tvStageIn{from{opacity:.55}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.tv-fixed #stage.stage-live{animation:none}}
+
+/* TV v3 · cabecera panorámica y DJ de gran formato. */
+body.tv-fixed main,body.tv-fixed.media-active main{
+ grid-template-columns:minmax(0,1.52fr) minmax(270px,1fr);
+ grid-template-rows:auto minmax(0,1fr) auto;
+ grid-template-areas:"brand brand" "content side" "footer footer";
+ gap:clamp(7px,.8vw,16px);
+}
+.tv-fixed #hero,.tv-fixed #hero.compact{
+ grid-area:brand;display:grid;grid-template-columns:clamp(42px,8vh,102px) minmax(0,1fr) minmax(0,clamp(155px,21vw,370px));
+ grid-template-rows:auto auto;column-gap:clamp(10px,1.3vw,26px);row-gap:2px;
+ align-items:center;text-align:center;padding:clamp(5px,.65vh,12px) clamp(10px,1.2vw,24px);
+ background:linear-gradient(100deg,#15291e,#243a2c 46%,#311822);border-color:#d5af6277;
+}
+.tv-fixed #hero .jj-brand-logo{grid-column:1;grid-row:1/3;width:100%;max-width:none;max-height:9vh;object-fit:contain}
+.tv-fixed #hero .eyebrow,.tv-fixed #hero.compact .eyebrow{grid-column:2;grid-row:1;font-size:clamp(9px,.8vw,16px);letter-spacing:.18em}
+.tv-fixed #hero h1,.tv-fixed #hero.compact h1{grid-column:2;grid-row:2;font-size:clamp(22px,min(3.9vw,5.1vh),78px);line-height:1.04;white-space:normal}
+.tv-fixed #hero p{grid-column:3;grid-row:1/3;display:block;font-size:clamp(10px,1vw,20px);line-height:1.35;color:#e8d7af}
+.tv-fixed #tv-side-inner{position:relative;display:flex;flex-direction:column;justify-content:stretch;gap:clamp(5px,.85cqh,13px);width:100%;height:100%;min-height:0}
+.tv-fixed #tv-countdown-slot{flex:0 0 auto;min-height:0}
+.tv-fixed #tv-dj-slot{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.tv-fixed #tv-dj-slot:empty{display:none}
+.tv-fixed #tv-side .panel{padding:clamp(6px,1.1cqh,18px);gap:clamp(3px,.55cqh,8px)!important}
+.tv-fixed .jj-tv-countdown .eyebrow,.tv-fixed .jj-dj-tv .eyebrow{font-size:clamp(10px,min(2.8cqw,2.4cqh),21px)}
+.tv-fixed .jj-tv-countdown .jj-clock{font-size:clamp(28px,min(15cqw,8.5cqh),110px)}
+.tv-fixed .jj-tv-countdown[data-status="playing"] .jj-clock,.tv-fixed .jj-tv-countdown[data-status="stopped"] .jj-clock,.tv-fixed .jj-tv-countdown[data-status="finished"] .jj-clock{font-size:clamp(15px,min(5cqw,4.2cqh),36px)}
+.tv-fixed .jj-tv-countdown .muted,.tv-fixed .jj-dj-tv p{font-size:clamp(10px,min(2.9cqw,2.1cqh),20px);line-height:1.2}
+.tv-fixed .jj-dj-tv{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:hidden}
+.tv-fixed .jj-dj-tv strong{font-size:clamp(14px,min(4.5cqw,3.8cqh),32px)}
+.tv-fixed .jj-dj-embed{flex:1 1 0;min-height:0;height:auto;position:relative;overflow:hidden;border-radius:10px}
+.tv-fixed .jj-dj-embed iframe,.tv-fixed .jj-dj-embed>div{height:100%!important;width:100%!important;max-width:100%;display:block}
+.tv-fixed .jj-dj-tv .buttons{flex:0 0 auto;gap:5px}
+.tv-fixed .jj-dj-tv .buttons>*{flex:1 1 0}
+.tv-fixed .jj-dj-tv button,.tv-fixed .jj-dj-tv a{font-size:clamp(10px,min(2.7cqw,1.9cqh),17px);padding:.35rem .45rem}
+.tv-fixed .jj-dj-tv a{align-self:center}
+@media(max-height:650px){.tv-fixed #hero,.tv-fixed #hero.compact{grid-template-columns:clamp(35px,8vh,60px) minmax(0,1fr);padding:4px 10px}.tv-fixed #hero p{display:none}.tv-fixed .jj-tv-countdown .muted{display:none}.tv-fixed .jj-dj-tv a{display:none}.tv-fixed .jj-tv-countdown .jj-clock{font-size:clamp(25px,7cqh,60px)}}
+@media(max-width:850px) and (orientation:portrait){body.tv-fixed main,body.tv-fixed.media-active main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,1.1fr) auto;grid-template-areas:"brand" "content" "side" "footer"}.tv-fixed #hero,.tv-fixed #hero.compact{grid-template-columns:42px minmax(0,1fr)}.tv-fixed #hero p{display:none}.tv-fixed #hero h1,.tv-fixed #hero.compact h1{font-size:clamp(18px,4vw,36px)}.tv-fixed #tv-side-inner{display:flex;flex-direction:row}.tv-fixed #tv-countdown-slot{flex:0 0 29%}.tv-fixed #tv-dj-slot{flex:1 1 0}}
+@media(max-width:650px) and (orientation:landscape){body.tv-fixed main,body.tv-fixed.media-active main{grid-template-columns:minmax(0,1fr) minmax(185px,43%)}.tv-fixed .jj-dj-tv .eyebrow{font-size:9px}.tv-fixed .jj-dj-tv strong{font-size:12px}}
