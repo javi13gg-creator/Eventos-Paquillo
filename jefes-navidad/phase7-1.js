@@ -41,12 +41,12 @@ function tv({client,room,getState,notify}){
  const box=E('section',null,'panel jj-dj-tv stack');box.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
  const status=E('p','Cargando playlist de Spotify…','muted'),title=E('strong','LosReyesDeLaNavidad'),slot=E('div',null,'jj-dj-embed'),link=E('a','Abrir en Spotify','action');link.target='_blank';link.rel='noopener';
  const report=t=>{status.textContent=t;notify(t)};
- let config=null,lastRead=0,reading=false,controller=null,ready=false,loading=false,playlist=null,version=0,media=false,legacyMedia=false,soundUntil=0,alertUntil=0,lastWanted=null,lastRev=null,lastCommand=0,paused=null,lastPlayingURI='',localStart=false,error='',stopped=false;
+ let config=null,lastRead=0,reading=false,controller=null,ready=false,loading=false,playlist=null,version=0,media=false,legacyMedia=false,privateMedia=false,soundUntil=0,alertUntil=0,lastWanted=null,lastRev=null,lastCommand=0,paused=null,lastPlayingURI='',localStart=false,error='',stopped=false;
  const buttons=E('div',null,'buttons');
  const localPlay=B('▶ Activar música en este PC',async()=>{
   if(!config||!controller||!ready)throw Error('Espera a que cargue Spotify');
   // La llamada al reproductor se realiza directamente dentro del gesto del usuario.
-  const allowed=decision({...config,enabled:true},getState(),media||legacyMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000).play;
+  const allowed=decision({...config,enabled:true},getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000).play;
   const previous=config;if(allowed){config={...config,enabled:true};localStart=true;lastWanted=true;lastCommand=Date.now();controller.resume()}
   try{await set(client,room,'play');await poll()}catch(e){config=previous;localStart=false;lastWanted=null;controller.pause();reconcile();throw e}
  },report,'primary');
@@ -54,7 +54,7 @@ function tv({client,room,getState,notify}){
  box.append(title,status,slot,buttons,link);
  function display(d){if(error){status.textContent=error;return}if(!ready){status.textContent='Cargando Spotify…';return}if(!d.play){status.textContent='⏸ '+d.reason;return}if(paused===false){status.textContent='● Reproduciendo Spotify'+(lastPlayingURI?' · playlist de fondo':'');return}status.textContent=Date.now()-lastCommand>3500?'▶ Pulsa Play en Spotify si no arranca automáticamente.':'Solicitando reproducción…'}
  function reconcile(){
-  if(stopped)return;const d=decision(config,getState(),media||legacyMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);
+  if(stopped)return;const d=decision(config,getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);
   if(!ready||!controller){display(d);return}
   const changed=lastWanted!==d.play||lastRev!==config?.revision;
   if(changed){lastWanted=d.play;lastRev=config?.revision;lastCommand=Date.now();try{if(d.play){if(!localStart&&paused!==false)controller.resume();localStart=false}else{localStart=false;controller.pause()}}catch(e){error='Spotify: '+(e.message||e)}}
@@ -75,7 +75,7 @@ function tv({client,room,getState,notify}){
   }catch(e){if(token===version){loading=false;error=e.message;reconcile()}}
  }
  async function poll(){if(reading||stopped)return;reading=true;try{config=await read(client,room);lastRead=Date.now();if(config.playlist_id!==playlist)ensure(config.playlist_id);reconcile()}catch(e){status.textContent='DJ: '+e.message;reconcile()}finally{reading=false}}
- function activity(a){if(typeof a.media==='boolean')media=a.media;if(typeof a.legacyMedia==='boolean')legacyMedia=a.legacyMedia;if(typeof a.soundMs==='number')soundUntil=a.soundMs>0?Date.now()+a.soundMs:0;if(a.alertMs)alertUntil=Math.max(alertUntil,Date.now()+a.alertMs);reconcile()}
+ function activity(a){if(typeof a.media==='boolean')media=a.media;if(typeof a.legacyMedia==='boolean')legacyMedia=a.legacyMedia;if(typeof a.privateMedia==='boolean')privateMedia=a.privateMedia;if(typeof a.soundMs==='number')soundUntil=a.soundMs>0?Date.now()+a.soundMs:0;if(a.alertMs)alertUntil=Math.max(alertUntil,Date.now()+a.alertMs);reconcile()}
  const t=setInterval(poll,1800),paint=setInterval(reconcile,250);window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});poll();
  return {activity,poll,reconcile,status:()=>Date.now()-lastRead>10000?{}:({playlist_id:playlist,revision:config?.revision??null,dj:error?'error':!ready?'loading':paused===false?'playing':paused===true?'paused':'unconfirmed'}),stop:()=>{stopped=true;clearInterval(t);clearInterval(paint);controller?.pause();controller?.destroy();box.remove()}};
 }
