@@ -28,7 +28,7 @@ grant execute on function public.nav73_allowed() to authenticated;
 
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('nav-private-assets','nav-private-assets',false,52428800,array['audio/mpeg','audio/mp4','audio/wav','audio/x-wav','video/mp4','video/webm','image/jpeg','image/png','image/webp'])
-on conflict(id) do nothing;
+on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 -- Restrictive rules also protect this bucket against broader permissive policies.
 drop policy if exists nav73_private_guard on storage.objects;
 create policy nav73_private_guard on storage.objects as restrictive for all to authenticated
