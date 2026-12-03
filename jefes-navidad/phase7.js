@@ -34,6 +34,18 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
    const b=E('div',null,'buttons');b.append(B('🔊 Lanzar sonido a la TV',()=>send('sound',sound.value),'primary'),B('🔇 Detener sonido',()=>send('stop_sound')));root.append(b);
    const pads=E('div',null,'jj-sound-pads');for(const [v,t] of tones.filter(x=>x[0]!=='silence'))pads.append(B(t,()=>send('sound',v)));root.append(pads);
    root.append(E('h3','🎬 Lanzar vídeo o canción'));
+   if(room==='rehearsal'){
+    const test=E('div',null,'central-item');
+    test.append(E('strong','🎵 Canción de prueba · Spotify'),E('p','Acceso rápido al enlace elegido por JJ. Se guarda en la biblioteca si aún no existe y se envía al PC de ensayo.','muted'));
+    test.append(B('▶ Lanzar canción de prueba a TV',async()=>{
+     const locator='track/6Pp2WnsJXifHKj0k2ea8T5';
+     const found=ck(await client.from('nav7_assets').select('id').eq('source','spotify').eq('locator',locator).limit(1));
+     const id=found?.[0]?.id||ck(await client.rpc('nav7_asset_add',{p_title:'Canción de prueba · Spotify',p_kind:'audio',p_source:'spotify',p_locator:locator}));
+     await send('play',id);await load();draw();
+    },'primary'));
+    root.append(test);
+   }
+
    const media=sel([['','Selecciona un archivo o enlace'],...assets.map(a=>[a.id,(a.kind==='video'?'🎬 ':'🎵 ')+a.title])]);
    root.append(media,B('▶ Reproducir en TV',()=>{if(!media.value)throw Error('Selecciona multimedia');return send('play',media.value)},'primary'),B('⏹ Detener / cerrar reproductor',()=>send('stop'),'danger'));
    if(!assets.length)root.append(E('p','Añade archivos en Preparar juegos → Sonidos y multimedia.','muted'));
