@@ -29,6 +29,7 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
  function draw(){
   root.replaceChildren(E('h3',section==='desk'?'🔊 Mesa de sonido y vídeo':'🎬 Biblioteca y avisos de pruebas'),status);
   if(section==='desk'){
+   if(window.NavidadDJ)window.NavidadDJ.host({client,room,parent:root,notify});
    root.append(E('p','Envía efectos o multimedia a la TV de esta sala sin cerrar ni cambiar la prueba activa.','muted'));
    const sound=sel(soundOptions(),'classic');root.append(field('Tono / audio breve',sound));
    const b=E('div',null,'buttons');b.append(B('🔊 Lanzar sonido a la TV',()=>send('sound',sound.value),'primary'),B('🔇 Detener sonido',()=>send('stop_sound')));root.append(b);
@@ -41,6 +42,12 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
      const locator='track/6Pp2WnsJXifHKj0k2ea8T5';
      const found=ck(await client.from('nav7_assets').select('id').eq('source','spotify').eq('locator',locator).limit(1));
      const id=found?.[0]?.id||ck(await client.rpc('nav7_asset_add',{p_title:'Canción de prueba · Spotify',p_kind:'audio',p_source:'spotify',p_locator:locator}));
+     await send('play',id);await load();draw();
+    },'primary'));
+    test.append(B('🎬 Lanzar vídeo de prueba a TV',async()=>{
+     const locator='tFFTVMovEc0';
+     const found=ck(await client.from('nav7_assets').select('id').eq('source','youtube').eq('locator',locator).limit(1));
+     const id=found?.[0]?.id||ck(await client.rpc('nav7_asset_add',{p_title:'Vídeo de prueba · YouTube',p_kind:'video',p_source:'youtube',p_locator:locator}));
      await send('play',id);await load();draw();
     },'primary'));
     root.append(test);
@@ -71,25 +78,26 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
  load().then(()=>{if(!root.isConnected)return;status.textContent='Biblioteca y reglas disponibles · '+(room==='live'?'SESIÓN REAL':'ENSAYO');draw()}).catch(e=>{report(e.message,true);root.append(B('Reintentar',async()=>{await load();draw()}))});
 }
 const patterns={classic:[523,659,784,1047,784,1047],fanfare:[392,523,659,784,1047,1047],bells:[1047,784,880,659,784,1047],alarm:[660,880,660,880,660,880],drum:[110,110,147,110,147,196],mystery:[261,277,311,277,220,196],success:[523,659,784,1047,1319]};
-function output({client,room,getAudio,notify}){
+function output({client,room,getAudio,notify,onActivity=()=>{}}){
  const box=E('section',null,'panel stack jj-media-output');box.hidden=true;document.getElementById('stage').after(box);
  const soundPlayer=E('audio',null,'jj-sound-player');soundPlayer.controls=true;soundPlayer.hidden=true;box.before(soundPlayer);
  let soundId=null,mediaId=null,initialized=false,busy=false,seq=0,soundSeq=0,player=null,toneNodes=[],mediaTimer=null,soundTimer=null;
- function stopTone(){soundSeq++;clearTimeout(soundTimer);for(const n of toneNodes){try{n.stop()}catch(_){}}toneNodes=[];soundPlayer.pause();soundPlayer.removeAttribute('src');soundPlayer.load();soundPlayer.hidden=true}
+ soundPlayer.addEventListener('ended',()=>stopTone());soundPlayer.addEventListener('play',()=>onActivity({soundMs:22000}));
+ function stopTone(resetActivity=true){if(resetActivity)onActivity({soundMs:0});soundSeq++;clearTimeout(soundTimer);for(const n of toneNodes){try{n.stop()}catch(_){}}toneNodes=[];soundPlayer.pause();soundPlayer.removeAttribute('src');soundPlayer.load();soundPlayer.hidden=true}
  function playTone(t){const ac=getAudio();if(!ac||ac.state!=='running'){notify('🔊 Activa el sonido de la TV para escuchar los avisos.');return}const notes=patterns[t]||patterns.classic;notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),start=ac.currentTime+i*(t==='drum'?.09:.18);o.type=t==='alarm'?'square':t==='drum'?'sine':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.001,start);g.gain.exponentialRampToValueAtTime(t==='alarm'?.09:.19,start+.018);g.gain.exponentialRampToValueAtTime(.001,start+.21);o.connect(g);g.connect(ac.destination);o.start(start);o.stop(start+.23);toneNodes.push(o)})}
  async function urlFor(a){if(a.source==='storage')return ck(await client.storage.from('navidad-media').createSignedUrl(a.locator,3600)).signedUrl;if(a.source==='direct')return normalize('direct',a.locator);throw Error('Origen no reproducible directamente')}
- async function tone(d){stopTone();if(!d||d.tone==='silence')return;if(d.tone){playTone(d.tone);return}const token=soundSeq;try{let u=await urlFor(d);if(token!==soundSeq)return;soundPlayer.src=u;soundPlayer.hidden=false;soundPlayer.volume=.85;await soundPlayer.play();if(token===soundSeq){soundPlayer.hidden=true;soundTimer=setTimeout(()=>{if(token===soundSeq)stopTone()},20000)}}catch(e){if(token===soundSeq){soundPlayer.hidden=false;notify('Pulsa reproducir en el audio de aviso si el navegador lo bloquea.')}}}
- function stopMedia(){seq++;clearTimeout(mediaTimer);if(player){if(typeof player.pause==='function'){player.pause();player.removeAttribute('src');player.load()}else player.remove()}player=null;box.replaceChildren();box.hidden=true;document.body.classList.remove('jj-media-playing')}
+ async function tone(d){stopTone(false);if(!d||d.tone==='silence'){onActivity({soundMs:0});return}onActivity({soundMs:d.tone?2300:22000});if(d.tone){playTone(d.tone);return}const token=soundSeq;try{let u=await urlFor(d);if(token!==soundSeq)return;soundPlayer.src=u;soundPlayer.hidden=false;soundPlayer.volume=.85;await soundPlayer.play();if(token===soundSeq){soundPlayer.hidden=true;soundTimer=setTimeout(()=>{if(token===soundSeq)stopTone()},20000)}}catch(e){if(token===soundSeq){soundPlayer.hidden=false;notify('Pulsa reproducir en el audio de aviso si el navegador lo bloquea.')}}}
+ function stopMedia(resetActivity=true){if(resetActivity)onActivity({media:false});seq++;clearTimeout(mediaTimer);if(player){if(typeof player.pause==='function'){player.pause();player.removeAttribute('src');player.load()}else player.remove()}player=null;box.replaceChildren();box.hidden=true;document.body.classList.remove('jj-media-playing')}
  async function show(a,token){try{
   if(token!==seq)return;
   const title=E('h2',a.title),hint=E('p','','muted');let p;
   if(['youtube','spotify'].includes(a.source)){p=E('iframe',null,'jj-media-frame');p.title=a.title;p.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';p.allowFullscreen=true;p.referrerPolicy='strict-origin-when-cross-origin';if(a.source==='youtube'){if(!/^[A-Za-z0-9_-]{11}$/.test(a.locator))throw Error('Vídeo inválido');p.src='https://www.youtube-nocookie.com/embed/'+a.locator+'?autoplay=1&playsinline=1'}else{if(!/^(track|album|playlist|episode)\/[A-Za-z0-9]{22}$/.test(a.locator))throw Error('Spotify inválido');p.src='https://open.spotify.com/embed/'+a.locator;p.classList.add('jj-spotify-frame')}hint.textContent='Si no comienza solo, pulsa reproducir en el reproductor. El proveedor puede limitar la reproducción.'}
-  else{let u=await urlFor(a);if(token!==seq)return;p=E(a.kind==='video'?'video':'audio',null,'jj-media-player');p.controls=true;p.preload='auto';p.src=u;if(a.kind==='video')p.playsInline=true;p.addEventListener('error',()=>{if(token===seq)hint.textContent='No se puede cargar el archivo. Comprueba el formato, enlace y permisos.'});p.addEventListener('ended',()=>{if(token===seq)hint.textContent='Reproducción finalizada.'});hint.textContent='Reproducción solicitada desde JJ.'}
-  if(token!==seq)return;player=p;box.dataset.kind=a.kind;const close=E('button','⏹ Cerrar reproductor en este PC');close.type='button';close.onclick=stopMedia;box.replaceChildren(E('div','🎬 MULTIMEDIA DE JJ','eyebrow'),title,p,hint,close);box.hidden=false;document.body.classList.add('jj-media-playing');
+  else{let u=await urlFor(a);if(token!==seq)return;p=E(a.kind==='video'?'video':'audio',null,'jj-media-player');p.controls=true;p.preload='auto';p.src=u;if(a.kind==='video')p.playsInline=true;p.addEventListener('error',()=>{if(token===seq)hint.textContent='No se puede cargar el archivo. Comprueba el formato, enlace y permisos.'});p.addEventListener('ended',()=>{if(token===seq)stopMedia()});hint.textContent='Reproducción solicitada desde JJ.'}
+  if(token!==seq)return;player=p;box.dataset.kind=a.kind;const close=E('button','⏹ Cerrar reproductor en este PC');close.type='button';close.onclick=()=>stopMedia();box.replaceChildren(E('div','🎬 MULTIMEDIA DE JJ','eyebrow'),title,p,hint,close);box.hidden=false;document.body.classList.add('jj-media-playing');
   if(typeof p.play==='function'){try{await p.play();if(token===seq)hint.textContent='Reproduciendo desde la TV.'}catch(e){if(token===seq)hint.textContent='Pulsa ▶ en el reproductor de la TV: el navegador ha bloqueado la reproducción automática.'}}
- }catch(e){if(token===seq){box.dataset.kind='audio';const close=E('button','Cerrar aviso');close.onclick=stopMedia;box.replaceChildren(E('h2','Multimedia no disponible'),E('p',e.message,'muted'),close);box.hidden=false;notify(e.message)}}}
+ }catch(e){if(token===seq){box.dataset.kind='audio';const close=E('button','Cerrar aviso');close.onclick=()=>stopMedia();box.replaceChildren(E('h2','Multimedia no disponible'),E('p',e.message,'muted'),close);box.hidden=false;notify(e.message)}}}
  async function poll(){if(busy)return;busy=true;const c=new AbortController(),timeout=setTimeout(()=>c.abort(),6500);try{const d=ck(await client.from('nav7_output').select('*').eq('room',room).abortSignal(c.signal).single());if(!initialized){initialized=true;soundId=d.sound_id;if(d.sound_at&&Date.now()-Date.parse(d.sound_at)<5000&&d.sound)tone(d.sound)}else if(d.sound_id!==soundId){soundId=d.sound_id;if(d.sound?.tone==='silence'||Date.now()-Date.parse(d.sound_at)<15000)tone(d.sound)}
-  if(d.media_id!==mediaId){mediaId=d.media_id;stopMedia();if(d.media){const token=seq;const delay=d.auto_round?Math.max(0,9500-(Date.now()-Date.parse(d.media_at))):0;mediaTimer=setTimeout(()=>show(d.media,token),delay)}}
+  if(d.media_id!==mediaId){mediaId=d.media_id;stopMedia(false);onActivity({media:!!d.media});if(d.media){const token=seq;const delay=d.auto_round?Math.max(0,9500-(Date.now()-Date.parse(d.media_at))):0;mediaTimer=setTimeout(()=>show(d.media,token),delay)}}
  }catch(e){notify('Mesa de sonido: '+e.message)}finally{clearTimeout(timeout);busy=false}}
  const timer=setInterval(poll,1000);window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});poll();return {poll,stop:()=>{clearInterval(timer);stopMedia();stopTone()}};
 }
