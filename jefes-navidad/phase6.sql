@@ -96,7 +96,7 @@ begin
   end if;
   select * into g from public.nav6_catalog where id=gid;
   if not found or gid=any(s.excluded) then raise exception 'Juego no disponible'; end if;
-  perform public.nav4_launch(p_room,jsonb_build_object('kind','challenge','title',g.title,'body',coalesce(s.private_data->'instructions'->>gid,g.instructions),'seconds',0,'points',0,'game_id','jj-'+gid));
+  perform public.nav4_launch(p_room,jsonb_build_object('kind','challenge','title',g.title,'body',coalesce(s.private_data->'instructions'->>gid,g.instructions),'seconds',0,'points',0,'game_id','jj-'||gid));
   select * into t from public.nav2_state where room=p_room;
   update public.nav4_armed set armed=false where room=p_room;
   update public.nav6_session set status='playing',active_game=gid,active_round=t.round_id,completed=done,cycle=s.cycle,deadline=null,remaining=null,revision=revision+1 where room=p_room;
