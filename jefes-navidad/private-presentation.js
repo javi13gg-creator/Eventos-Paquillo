@@ -4,11 +4,11 @@ window.NavidadPrivate=(()=>{
 const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
 const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
 const bucket='nav-private-assets';
-const read=(client,room,screen=false)=>client.rpc('nav73_read',{p_room:room,p_screen:screen}).then(ck);
+const read=async(client,room,screen=false)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),4500);try{return ck(await client.rpc('nav73_read',{p_room:room,p_screen:screen}).abortSignal(c.signal))}finally{clearTimeout(t)}};
 const command=(client,room,a)=>client.rpc('nav73_command',{p_room:room,p_action:a}).then(ck);
 const valid=(s)=>typeof s==='string'?s:'';
 const blank=()=>({intro:'',slides:[''],headline:'',names:'',date:'',time:'',place:'',footer:'',audio:'',video:'',photo:''});
-async function signed(client,path){if(!path)return '';return ck(await client.storage.from(bucket).createSignedUrl(path,3600)).signedUrl}
+async function signed(client,path){if(!path)return '';return ck(await client.storage.from(bucket).createSignedUrl(path,1800)).signedUrl}
 function button(t,fn,report,c){const b=E('button',t,c);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){report(e.message||String(e))}finally{b.disabled=false}};return b}
 function presentation({client,data,preview=false,onClose=()=>{},onActivity=()=>{},getAudio=()=>null,soundEnabled=()=>true}){
  const shell=E('div',null,'nav-presentation');shell.dataset.preview=String(preview);const canvas=E('div',null,'nav-presentation-canvas');shell.append(canvas);document.body.append(shell);
@@ -63,7 +63,7 @@ function host({client,room,user,parent,notify}){
  const preview=button('👁 Vista previa SOLO en este dispositivo',async()=>{if(dirty)await save();view?.close();view=presentation({client,data:current,preview:true})},report);
  const launch=button('▶ Lanzar a TV de esta sala',async()=>{if(dirty)await save();if(!confirm(room==='live'?'¿Lanzar ahora en la televisión de la sesión real?':'¿Lanzar en la televisión de ENSAYO?'))return;await command(client,room,'play');report('✓ Lanzamiento enviado a tu televisión');await poll()},report,'primary');
  const stop=button('⏹ Retirar de TV',async()=>{await command(client,room,'stop');report('✓ Retirada solicitada');await poll()},report,'danger');
- root.append(form,saveButton,preview,launch,stop);
+ const editor=E('details',null,'central-fold');editor.append(E('summary','✎ Editar textos y archivos privados'),form,saveButton);root.append(preview,launch,stop,editor);
  form.hidden=true;for(const b of [saveButton,preview,launch,stop])b.disabled=true;
  async function poll(){if(stopped||polling||!root.isConnected)return;polling=true;try{const d=await read(client,room);if(!d){root.remove();stopped=true;return}if(!loaded){fill(d.draft||blank());loaded=true;form.hidden=false;saveButton.disabled=false;preview.disabled=false}const fresh=d.tv_seen&&Date.now()-Date.parse(d.tv_seen)<10000;status.textContent=(fresh?'🟢 TV de tu cuenta conectada':'⚠️ Abre la TV de esta sala con tu cuenta')+' · '+(d.token?'Presentación lanzada':'Sin publicar')+' · '+(room==='live'?'SESIÓN REAL':'ENSAYO');launch.disabled=!fresh||busy;stop.disabled=!d.token}catch(e){status.textContent='No se pudo consultar la presentación: '+e.message;launch.disabled=true}finally{polling=false}}
  const timer=setInterval(()=>{if(!root.isConnected){stopped=true;clearInterval(timer);return}poll()},2000);poll();
@@ -71,7 +71,7 @@ function host({client,room,user,parent,notify}){
 function tv({client,room,onActivity,getAudio,soundEnabled}){
  let token=null,view=null,busy=false,last=Date.now();
  async function poll(){if(busy)return;busy=true;try{const d=await read(client,room,true);last=Date.now();if(!d||!d.token){view?.close();view=null;token=null;return}if(d.token!==token){view?.close();token=d.token;view=presentation({client,data:d.data||blank(),onActivity,getAudio,soundEnabled})}}catch(_){if(Date.now()-last>10000){view?.close();view=null;token=null}}finally{busy=false}}
- setInterval(poll,1200);poll();return {poll};
+ setInterval(poll,1200);setInterval(()=>{if(view&&Date.now()-last>10000){view.close();view=null;token=null}},1000);client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){view?.close();view=null;token=null}});poll();return {poll};
 }
 return {host,tv};
 })();
