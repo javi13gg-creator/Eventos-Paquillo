@@ -1,0 +1,83 @@
+/* JJ · DJ Spotify persistente. API oficial de embeds, sin OAuth ni credenciales. */
+window.NavidadDJ=(()=>{
+'use strict';
+const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
+const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
+const preset='64TQSQoedKLkFK7GzkTiWu';
+const B=(t,fn,report,c)=>{const b=E('button',t,c);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){report(e.message||String(e))}finally{b.disabled=false}};return b};
+const set=async(client,room,action,value='')=>ck(await client.rpc('nav71_dj_set',{p_room:room,p_action:action,p_value:value}));
+const read=async(client,room)=>{const c=new AbortController(),timeout=setTimeout(()=>c.abort(),6000);try{return ck(await client.from('nav71_dj').select('*').eq('room',room).abortSignal(c.signal).single())}finally{clearTimeout(timeout)}};
+function playlistId(value){let s=String(value||'').trim();if(/^[A-Za-z0-9]{22}$/.test(s))return s;const u=new URL(s);if(u.protocol!=='https:'||u.hostname!=='open.spotify.com'||u.username||u.password)throw Error('Usa un enlace de playlist Spotify');const m=u.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?(?:embed\/)?playlist\/([A-Za-z0-9]{22})\/?$/);if(!m)throw Error('Enlace de playlist no válido');return m[1]}
+function decision(config,state,media,holdUntil,now,fresh){
+ if(!config?.enabled)return {play:false,reason:'Pausada por JJ'};
+ if(!fresh||!state)return {play:false,reason:'Esperando conexión con la sala'};
+ if(media)return {play:false,reason:'Pausa por multimedia especial'};
+ if(config.auto_pause&&(state.phase==='open'||state.phase==='ranking'||now<holdUntil))return {play:false,reason:'Pausa automática por prueba, alerta o gala'};
+ return {play:true,reason:'Música de fondo activada'};
+}
+function host({client,room,parent,notify}){
+ const root=E('section',null,'central-item jj-dj-host');parent.append(root);
+ root.append(E('h3','🎧 DJ Paquillero'),E('p','Playlist persistente en la TV: no se reinicia al cambiar de juego. El botón Pausar deja la música detenida hasta que pulses Reproducir.','muted'));
+ const status=E('p','Comprobando fase 7.1…','central-note');root.append(status);const report=t=>{status.textContent=t;notify(t)};
+ let row=null,editing=false,loading=false;
+ async function refresh(){if(loading||!root.isConnected)return;loading=true;try{row=await read(client,room);paint()}catch(e){status.textContent='DJ: '+e.message}finally{loading=false}}
+ let paint=()=>{};
+ (async()=>{try{const ready=await client.rpc('nav71_ready');if(ready.error||ready.data!==true){status.textContent='Activa phase7-1.sql para habilitar el DJ de fondo.';const link=E('a','📄 Abrir phase7-1.sql','action');link.href='https://raw.githubusercontent.com/javi13gg-creator/Eventos-Paquillo/b7208b1e443e699ff458d8a29a33c4a4658faa85/jefes-navidad/phase7-1.sql';link.target='_blank';link.rel='noopener';root.append(link);return}
+ row=await read(client,room);if(!root.isConnected)return;
+ const name=E('strong','LosReyesDeLaNavidad'),link=E('a','Abrir playlist en Spotify','action');link.target='_blank';link.rel='noopener';
+ const input=E('input');input.type='url';input.placeholder='https://open.spotify.com/playlist/…';input.oninput=()=>editing=true;
+ const auto=E('input');auto.type='checkbox';auto.onchange=async()=>{try{await set(client,room,'auto',String(auto.checked));await refresh()}catch(e){report(e.message);if(row)auto.checked=row.auto_pause}};
+ const label=E('label','Pausar automáticamente durante pruebas y avisos ');label.append(auto);
+ const send=async(a,v)=>{await set(client,room,a,v);await refresh();report(a==='play'?'✓ Orden de reproducción enviada. Comprueba el reproductor en TV.':a==='pause'?'✓ Playlist pausada por JJ':'✓ Configuración guardada')};
+ const buttons=E('div',null,'buttons');buttons.append(B('▶ Activar / reanudar playlist',()=>send('play'),report,'primary'),B('⏸ Pausar playlist',()=>send('pause'),report));
+ root.append(name,link,buttons,label,input,B('Guardar otra playlist',async()=>{await set(client,room,'playlist',playlistId(input.value));editing=false;await refresh();report('✓ Nueva playlist guardada y pausada')},report),E('p','Los vídeos y canciones especiales interrumpen siempre la música de fondo. En la TV pulsa Play de Spotify si el navegador bloquea el arranque automático.','muted'));
+ paint=()=>{name.textContent=row.playlist_id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+row.playlist_id;if(!editing)input.value=link.href;auto.checked=row.auto_pause;status.textContent=(row.enabled?'🟢 Música habilitada':'⏸ Música pausada')+' · '+(row.auto_pause?'Interrupciones automáticas':'Sin pausa automática en juegos')+' · '+(room==='live'?'SESIÓN REAL':'ENSAYO')};
+ paint();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)refresh()},2500);
+ }catch(e){report('DJ: '+e.message)}})();
+}
+let apiPromise=null;
+function api(){if(apiPromise)return apiPromise;apiPromise=new Promise((resolve,reject)=>{const script=E('script');script.src='https://open.spotify.com/embed/iframe-api/v1';script.async=true;let done=false;const timeout=setTimeout(()=>{if(!done){done=true;reject(Error('Spotify no responde. Recarga la TV para reintentar.'))}},18000);window.onSpotifyIframeApiReady=I=>{if(done)return;done=true;clearTimeout(timeout);resolve(I)};script.onerror=()=>{if(done)return;done=true;clearTimeout(timeout);reject(Error('No se pudo cargar Spotify.'))};document.head.append(script)});return apiPromise}
+function tv({client,room,getState,notify}){
+ const box=E('section',null,'panel jj-dj-tv stack');box.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));document.getElementById('stage').after(box);
+ const status=E('p','Cargando playlist de Spotify…','muted'),title=E('strong','LosReyesDeLaNavidad'),slot=E('div',null,'jj-dj-embed'),link=E('a','Abrir en Spotify','action');link.target='_blank';link.rel='noopener';
+ const report=t=>{status.textContent=t;notify(t)};
+ let config=null,lastRead=0,reading=false,controller=null,ready=false,loading=false,playlist=null,version=0,media=false,soundUntil=0,alertUntil=0,lastWanted=null,lastRev=null,lastCommand=0,paused=null,lastPlayingURI='',localStart=false,error='',stopped=false;
+ const buttons=E('div',null,'buttons');
+ const localPlay=B('▶ Activar música en este PC',async()=>{
+  if(!config||!controller||!ready)throw Error('Espera a que cargue Spotify');
+  // La llamada al reproductor se realiza directamente dentro del gesto del usuario.
+  const allowed=decision({...config,enabled:true},getState(),media,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000).play;
+  if(allowed){localStart=true;lastCommand=Date.now();controller.resume()}
+  try{await set(client,room,'play');await poll()}catch(e){localStart=false;controller.pause();throw e}
+ },report,'primary');
+ buttons.append(localPlay,B('⏸ Pausar música',async()=>{localStart=false;controller?.pause();await set(client,room,'pause');await poll()},report));
+ box.append(title,status,slot,buttons,link);
+ function display(d){if(error){status.textContent=error;return}if(!ready){status.textContent='Cargando Spotify…';return}if(!d.play){status.textContent='⏸ '+d.reason;return}if(paused===false){status.textContent='● Reproduciendo Spotify'+(lastPlayingURI?' · playlist de fondo':'');return}status.textContent=Date.now()-lastCommand>3500?'▶ Pulsa Play en Spotify si no arranca automáticamente.':'Solicitando reproducción…'}
+ function reconcile(){
+  if(stopped)return;const d=decision(config,getState(),media,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);
+  if(!ready||!controller){display(d);return}
+  const changed=lastWanted!==d.play||lastRev!==config?.revision;
+  if(changed){lastWanted=d.play;lastRev=config?.revision;lastCommand=Date.now();try{if(d.play){if(!localStart&&paused!==false)controller.resume();localStart=false}else{localStart=false;controller.pause()}}catch(e){error='Spotify: '+(e.message||e)}}
+  // Si alguien pulsa Play en el iframe mientras hay una pausa automática, detenerlo.
+  if(!d.play&&paused===false&&Date.now()-lastCommand>1200){lastCommand=Date.now();try{controller.pause()}catch(_){}}
+  display(d)
+ }
+ async function ensure(id){
+  if(playlist===id)return;playlist=id;const token=++version;ready=false;loading=true;error='';lastWanted=null;lastRev=null;paused=null;
+  try{if(controller){controller.destroy();controller=null}slot.replaceChildren();const mount=E('div');slot.append(mount);title.textContent=id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+id;
+   const I=await api();if(token!==version||stopped)return;
+   I.createController(mount,{uri:'spotify:playlist:'+id,width:Math.max(280,Math.min(700,Math.round(slot.getBoundingClientRect().width)||500)),height:152},c=>{
+    if(token!==version||stopped){c.destroy();return}controller=c;const connected=()=>{if(token!==version)return;ready=true;loading=false;error='';reconcile()};
+    c.addListener('ready',connected);c.addListener('playback_update',e=>{if(token!==version)return;const d=e.data||{};if(typeof d.isPaused==='boolean')paused=d.isPaused;lastPlayingURI=d.playingURI||lastPlayingURI;reconcile()});
+    c.addListener('playback_started',()=>{if(token===version){paused=false;reconcile()}});
+   });
+   setTimeout(()=>{if(token===version&&!ready){loading=false;error='Spotify no ha inicializado el reproductor. Comprueba Internet o pulsa Abrir en Spotify.';reconcile()}},20000)
+  }catch(e){if(token===version){loading=false;error=e.message;reconcile()}}
+ }
+ async function poll(){if(reading||stopped)return;reading=true;try{config=await read(client,room);lastRead=Date.now();if(config.playlist_id!==playlist)ensure(config.playlist_id);reconcile()}catch(e){status.textContent='DJ: '+e.message;reconcile()}finally{reading=false}}
+ function activity(a){if(typeof a.media==='boolean')media=a.media;if(typeof a.soundMs==='number')soundUntil=a.soundMs>0?Date.now()+a.soundMs:0;if(a.alertMs)alertUntil=Math.max(alertUntil,Date.now()+a.alertMs);reconcile()}
+ const t=setInterval(poll,1800),paint=setInterval(reconcile,250);window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});poll();
+ return {activity,poll,reconcile,stop:()=>{stopped=true;clearInterval(t);clearInterval(paint);controller?.pause();controller?.destroy();box.remove()}};
+}
+return {host,tv,decision,playlistId};
+})();
