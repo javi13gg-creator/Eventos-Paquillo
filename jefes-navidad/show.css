@@ -214,3 +214,9 @@ audio.media-player{background:transparent}
 @keyframes navPresentationIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
 @media(max-width:600px) and (orientation:portrait){.nav-presentation-final:has(.nav-presentation-photo){grid-template-columns:1fr;grid-template-rows:minmax(0,28vh) auto}.nav-presentation-photo{max-height:28vh}.nav-presentation-canvas{padding:6vw}}
 @media(prefers-reduced-motion:reduce){.nav-presentation-line,.nav-presentation-final-text{animation:none}}
+
+/* Full-screen poster in private presentations; preserve the entire image. */
+.nav-presentation .nav-presentation-full-image{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;place-content:stretch;gap:0;padding:0;background:#091710}
+.nav-presentation .nav-presentation-poster{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;animation:navPosterReveal .65s ease both}
+@keyframes navPosterReveal{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.nav-presentation .nav-presentation-poster{animation:none}}
