@@ -138,3 +138,16 @@ audio.media-player{background:transparent}
 @keyframes jjSpin{from{transform:rotate(0)}to{transform:rotate(var(--spin-end,1800deg))}}
 @media(prefers-reduced-motion:reduce){.jj-wheel{animation-duration:.01s}}
 @media(max-width:480px){.jj-bracket{grid-template-columns:1fr}.jj-catalog{grid-template-columns:1fr}.jj-clock{font-size:1.7rem}}
+
+/* Fase 7 · mesa de sonido y ventanas multimedia */
+.jj-sound-pads{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.5rem}
+.jj-sound-pads button{min-height:60px;background:#233e2e;border-color:#b8975788;font-weight:800}
+.jj-media-error{color:#ffd2d2;border-left-color:#ed6572!important}
+.tv .jj-media-output{position:fixed;z-index:4;inset:5vh 5vw;max-height:90vh;overflow:auto;background:#102219f7;border:2px solid #d5b66e;box-shadow:0 12px 70px #000b;text-align:center;align-content:center;justify-items:center;padding:clamp(12px,2vw,28px)}
+.tv .jj-media-output[data-kind="audio"]{inset:auto 5vw 3vh;max-height:55vh}
+.jj-media-output h2{margin:.15rem 0;font-size:clamp(1.3rem,3vw,2.4rem)}
+.jj-media-player{display:block;width:min(100%,1100px);max-height:64vh;object-fit:contain}
+.jj-media-output audio{width:min(100%,650px)}
+.jj-media-frame{width:min(100%,1100px);aspect-ratio:16/9;max-height:64vh;border:0;border-radius:12px}
+.jj-spotify-frame{height:352px;max-height:38vh;aspect-ratio:auto}
+.jj-sound-player{position:fixed;bottom:1rem;left:1rem;z-index:6;max-width:90vw}
