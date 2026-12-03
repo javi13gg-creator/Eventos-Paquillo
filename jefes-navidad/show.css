@@ -164,3 +164,21 @@ audio.media-player{background:transparent}
 .jj-dj-tv button,.jj-dj-tv a{font-size:.85rem;padding:.5rem .75rem;min-height:34px}
 .jj-dj-tv p{margin:0;font-size:.9rem}
 @media(min-height:650px){.tv .jj-dj-tv{margin-top:.65rem}}
+
+/* Control rápido de Inicio · solo central privada. */
+.jj-quick-home{padding:clamp(.65rem,1.5vw,1.1rem);background:linear-gradient(145deg,#193a2a,#101f19);border:1px solid #d5b66e;border-radius:16px}
+.jj-quick-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.jj-quick-head h3{margin:0!important;color:#ffe4a0}
+.jj-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.jj-quick-card{min-width:0;align-content:start;gap:.45rem!important;padding:.7rem!important}
+.jj-quick-card:first-child{grid-column:1/-1;border-color:#d5b66e88}
+.jj-quick-card h4{margin:0;font-size:.8rem;color:#c9d6cb;letter-spacing:.04em}
+.jj-quick-value{color:#ffe0a2;font-size:clamp(1rem,2.1vw,1.45rem);line-height:1.2;overflow-wrap:anywhere}
+.jj-quick-card p{font-size:.84rem;line-height:1.3}
+.jj-quick-card select{min-width:0;padding:.6rem;font-size:.85rem}
+.jj-quick-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem!important}
+.jj-quick-actions button{min-width:0!important;padding:.6rem .45rem;font-size:.82rem;line-height:1.2}
+.jj-quick-actions button:first-child:last-child{grid-column:1/-1}
+.jj-quick-emergency{width:100%;font-size:.9rem}
+.jj-quick-home>p.muted{font-size:.78rem}
+@media(max-width:590px){.jj-quick-home{padding:.55rem}.jj-quick-grid{gap:.4rem;grid-template-columns:minmax(0,1fr)}.jj-quick-card{padding:.65rem!important}.jj-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
