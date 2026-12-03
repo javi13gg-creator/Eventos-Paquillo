@@ -22,7 +22,7 @@ function presentation({client,data,preview=false,onClose=()=>{},onActivity=()=>{
   later(()=>{startMusic();next()},2100);
  }
  function startMusic(){if(!audioUrl||dead)return;audio=E('audio');audio.src=audioUrl;audio.preload='auto';audio.volume=.85;shell.append(audio);audio.play().catch(()=>{if(dead)return;const b=button('▶ Activar música',async()=>{await audio.play();b.remove()},()=>{},'nav-presentation-audio');shell.append(b)})}
- function next(){if(stage<slides.length){reset('nav-presentation-slide');canvas.append(E('div',slides[stage++],'nav-presentation-line'));later(next,2200);return}if(videoUrl){playVideo();return}if(preview){reset('nav-presentation-slide');canvas.append(E('div','[Espacio reservado para el vídeo]','nav-presentation-line'));later(final,2200);return}final()}
+ function next(){if(stage<slides.length){reset('nav-presentation-slide');canvas.append(E('div',slides[stage++],'nav-presentation-line'));later(next,3200);return}if(videoUrl){playVideo();return}if(preview){reset('nav-presentation-slide');canvas.append(E('div','[Espacio reservado para el vídeo]','nav-presentation-line'));later(final,3200);return}final()}
  function playVideo(){
   reset('nav-presentation-video');video=E('video');video.src=videoUrl;video.playsInline=true;video.preload='auto';video.controls=true;video.muted=!!audioUrl;canvas.append(video);
   const skip=button('Saltar vídeo',()=>final(),()=>{},'nav-presentation-skip');canvas.append(skip);
@@ -34,13 +34,13 @@ function presentation({client,data,preview=false,onClose=()=>{},onActivity=()=>{
  Promise.all([signed(client,data.audio),signed(client,data.video),signed(client,data.photo)]).then(([a,v,p])=>{if(dead)return;audioUrl=a;videoUrl=v;photo=p;showIntro()}).catch(e=>{if(dead)return;reset('nav-presentation-slide');canvas.append(E('p','No se pudieron cargar los recursos. '+e.message));if(preview)shell.append(button('Cerrar',close,()=>{}))});
  return {close};
 }
-function host({client,room,user,parent,notify}){
+function host({client,room,user,parent,notify,getState=()=>null,phase6=false}){
  const root=E('section',null,'central-item nav-private-host');parent.append(root);
- let current=blank(),view=null,loaded=false,busy=false,dirty=false,stopped=false,polling=false;
+ let current=blank(),view=null,loaded=false,busy=false,dirty=false,stopped=false,polling=false,roundActive=false;
  const status=E('p','Cargando…','muted'),note=E('p','','central-note');note.hidden=true;const form=E('div',null,'stack');
  const report=t=>{note.hidden=!t;note.textContent=t};root.append(E('h3','🔒 Presentación privada'),E('p','Solo tu cuenta puede consultar, editar y lanzar este contenido. La TV debe usar tu sesión.','muted'),status,note);
  const fields={};
- for(const [key,label] of [['intro','Texto de la alerta inicial'],['slides','Escenas rápidas (una línea por escena)'],['headline','Titular final'],['names','Nombres / subtítulo'],['date','Fecha'],['time','Hora'],['place','Lugar'],['footer','Mensaje final']]){
+ for(const [key,label] of [['intro','Texto de la alerta inicial'],['slides','Escenas rápidas (una línea por escena · 3,2 s)'],['headline','Titular final'],['names','Nombres / subtítulo'],['date','Fecha'],['time','Hora'],['place','Lugar'],['footer','Mensaje final']]){
   const el=E(key==='slides'?'textarea':'input');if(key!=='slides')el.type='text';el.maxLength=key==='slides'?1760:220;el.oninput=()=>dirty=true;fields[key]=el;const l=E('label',label);l.append(el);form.append(l);
  }
  const fileFields={};
@@ -61,11 +61,11 @@ function host({client,room,user,parent,notify}){
  }
  const saveButton=button('Guardar presentación privada',save,report,'primary');
  const preview=button('👁 Vista previa SOLO en este dispositivo',async()=>{if(dirty)await save();view?.close();view=presentation({client,data:current,preview:true})},report);
- const launch=button('▶ Lanzar a TV de esta sala',async()=>{if(dirty)await save();if(!confirm(room==='live'?'¿Lanzar ahora en la televisión de la sesión real?':'¿Lanzar en la televisión de ENSAYO?'))return;await command(client,room,'play');report('✓ Lanzamiento enviado a tu televisión');await poll()},report,'primary');
+ const launch=button('▶ Lanzar a TV de esta sala',async()=>{if(roundActive||getState()?.phase==='open')throw Error('Finaliza primero la prueba activa desde Control rápido.');if(dirty)await save();if(!confirm(room==='live'?'¿Lanzar ahora en la televisión de la sesión real?':'¿Lanzar en la televisión de ENSAYO?'))return;await command(client,room,'play');report('✓ Lanzamiento enviado a tu televisión');await poll()},report,'primary');
  const stop=button('⏹ Retirar de TV',async()=>{await command(client,room,'stop');report('✓ Retirada solicitada');await poll()},report,'danger');
- const editor=E('details',null,'central-fold');editor.append(E('summary','✎ Editar textos y archivos privados'),form,saveButton);root.append(preview,launch,stop,editor);
+ const finishLink=E('button','↓ Ir a finalizar la prueba activa');finishLink.type='button';finishLink.hidden=true;finishLink.onclick=()=>parent.querySelector('.jj-quick-home')?.scrollIntoView({behavior:'smooth',block:'start'});const editor=E('details',null,'central-fold');editor.append(E('summary','✎ Editar textos y archivos privados'),form,saveButton);root.append(preview,launch,finishLink,stop,editor);
  form.hidden=true;for(const b of [saveButton,preview,launch,stop])b.disabled=true;
- async function poll(){if(stopped||polling||!root.isConnected)return;polling=true;try{const d=await read(client,room);if(!d){view?.close();root.remove();stopped=true;return}if(!loaded){fill(d.draft||blank());loaded=true;form.hidden=false;saveButton.disabled=false;preview.disabled=false}const fresh=d.tv_seen&&Date.now()-Date.parse(d.tv_seen)<10000;status.textContent=(fresh?'🟢 TV de tu cuenta conectada':'⚠️ Abre la TV de esta sala con tu cuenta')+' · '+(d.token?'Presentación lanzada':'Sin publicar')+' · '+(room==='live'?'SESIÓN REAL':'ENSAYO');launch.disabled=!fresh||busy;stop.disabled=!d.token}catch(e){status.textContent='No se pudo consultar la presentación: '+e.message;launch.disabled=true}finally{polling=false}}
+ async function poll(){if(stopped||polling||!root.isConnected)return;polling=true;try{const d=await read(client,room);if(!d){view?.close();root.remove();stopped=true;return}if(!loaded){fill(d.draft||blank());loaded=true;form.hidden=false;saveButton.disabled=false;preview.disabled=false}const fresh=d.tv_seen&&Date.now()-Date.parse(d.tv_seen)<10000;let official=false;if(phase6){const result=await client.from('nav6_session').select('status').eq('room',room).maybeSingle();if(result.error)throw result.error;official=result.data?.status==='playing'}roundActive=getState()?.phase==='open'||official;status.textContent=(fresh?'🟢 TV de tu cuenta conectada':'⚠️ Abre la TV de esta sala con tu cuenta')+' · '+(d.token?'Presentación lanzada':'Sin publicar')+' · '+(room==='live'?'SESIÓN REAL':'ENSAYO')+(roundActive?' · ⚠️ Finaliza primero la prueba activa':'');launch.disabled=!fresh||busy||roundActive;finishLink.hidden=!roundActive;stop.disabled=!d.token}catch(e){status.textContent='No se pudo consultar la presentación: '+e.message;launch.disabled=true}finally{polling=false}}
  const timer=setInterval(()=>{if(!root.isConnected){root.dispatchEvent(new Event('nav-private-dispose'));return}poll()},2000);const authSub=client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(session?.user&&session.user.id!==user.id)){stopped=true;view?.close();root.remove();clearInterval(timer)}});root.addEventListener('nav-private-dispose',()=>{stopped=true;view?.close();clearInterval(timer);authSub.data.subscription.unsubscribe()},{once:true});poll();
 }
 function tv({client,room,user,onActivity,getAudio,soundEnabled}){
