@@ -1,5 +1,5 @@
 /* Central privada de los Jefes · fase 2 */
-window.NavidadCentral=async function({client,room,control,notify,getState,phase3=false,phase4=false,phase6=false,phase6Reason='',phase7=false,phase7Reason=''}){
+window.NavidadCentral=async function({client,room,control,notify,getState,phase3=false,phase4=false,phase6=false,phase6Reason='',phase7=false,phase7Reason='',privatePresentation=null}){
  const root=document.getElementById('controls'), $=id=>document.getElementById(id);
  const node=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
  const btn=(text,fn,cls)=>{let b=node('button',text,cls);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){notify(e.message||String(e))}finally{b.disabled=false}};return b};
@@ -86,6 +86,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
   const grid=node('div',null,'jj-catalog');for(const [i,title] of officialNames.entries()){const c=card(grid);c.append(node('small','JUEGO '+String(i+1).padStart(2,'0'),'eyebrow'),node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
+  if(privatePresentation)privatePresentation(pane);
   if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,go,notify,phase6,phase7});else if(phase6)jj('timer');
   pane.append(btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'),btn('🎮 Catálogo oficial de los diez juegos',()=>go('official'),'primary'));
   pane.append(node('h3','¿Qué quieres hacer?'),msg('Cada zona contiene únicamente las herramientas relacionadas. El ensayo y la sesión real siguen separados.'));
