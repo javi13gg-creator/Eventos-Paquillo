@@ -86,7 +86,8 @@ window.NavidadCentral=async function({client,room,control,notify,getState,phase3
   const grid=node('div',null,'jj-catalog');for(const [i,title] of officialNames.entries()){const c=card(grid);c.append(node('small','JUEGO '+String(i+1).padStart(2,'0'),'eyebrow'),node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
-  pane.append(btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'),btn('🎮 Catálogo oficial de los diez juegos',()=>go('official'),'primary'));if(phase6)jj('timer');else pane.append(msg('Consulta el catálogo y comprueba su activación en Supabase.'));
+  if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,go,notify,phase6,phase7});else if(phase6)jj('timer');
+  pane.append(btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'),btn('🎮 Catálogo oficial de los diez juegos',()=>go('official'),'primary'));
   pane.append(node('h3','¿Qué quieres hacer?'),msg('Cada zona contiene únicamente las herramientas relacionadas. El ensayo y la sesión real siguen separados.'));
   const grid=node('div',null,'central-homegrid');for(const g of groups){let c=btn('',()=>go(g.items[0][0]));c.className='central-homecard';c.append(node('span',g.icon,'central-homeicon'),node('strong',g.title),node('small',g.desc,'muted'),node('span',g.items.length+' apartados →','central-linktext'));grid.append(c)}pane.append(grid);
   const recent=node('div',null,'central-item');recent.append(node('strong','Estado de esta sala'),msg(history.filter(h=>h.closed_at).length+' pruebas finalizadas · '+l.data.games.filter(x=>!history.some(h=>h.game_id===x.id)).length+' pruebas de biblioteca sin lanzar'),btn('Ir al control en directo',()=>go('direct'),'primary'));pane.append(recent)
