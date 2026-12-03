@@ -12,7 +12,7 @@ function decision(config,state,media,holdUntil,now,fresh){
  if(!config?.enabled)return {play:false,reason:'Pausada por JJ'};
  if(!fresh||!state)return {play:false,reason:'Esperando conexión con la sala'};
  if(media)return {play:false,reason:'Pausa por multimedia especial'};
- if(config.auto_pause&&(state.phase==='open'||state.phase==='ranking'||now<holdUntil))return {play:false,reason:'Pausa automática por prueba, alerta o gala'};
+ if(config.auto_pause&&now<holdUntil)return {play:false,reason:'Pausa automática por alerta o sonido'};
  return {play:true,reason:'Música de fondo activada'};
 }
 function host({client,room,parent,notify}){
@@ -27,11 +27,11 @@ function host({client,room,parent,notify}){
  const name=E('strong','LosReyesDeLaNavidad'),link=E('a','Abrir playlist en Spotify','action');link.target='_blank';link.rel='noopener';
  const input=E('input');input.type='url';input.placeholder='https://open.spotify.com/playlist/…';input.oninput=()=>editing=true;
  const auto=E('input');auto.type='checkbox';auto.onchange=async()=>{try{await set(client,room,'auto',String(auto.checked));await refresh()}catch(e){report(e.message);if(row)auto.checked=row.auto_pause}};
- const label=E('label','Pausar automáticamente durante pruebas y avisos ');label.append(auto);
+ const label=E('label','Pausar automáticamente durante alertas y sonidos ');label.append(auto);
  const send=async(a,v)=>{await set(client,room,a,v);await refresh();report(a==='play'?'✓ Orden de reproducción enviada. Comprueba el reproductor en TV.':a==='pause'?'✓ Playlist pausada por JJ':'✓ Configuración guardada')};
  const buttons=E('div',null,'buttons');buttons.append(B('▶ Activar / reanudar playlist',()=>send('play'),report,'primary'),B('⏸ Pausar playlist',()=>send('pause'),report));
- root.append(name,link,buttons,label,input,B('Guardar otra playlist',async()=>{await set(client,room,'playlist',playlistId(input.value));editing=false;await refresh();report('✓ Nueva playlist guardada y pausada')},report),E('p','Los vídeos y canciones especiales interrumpen siempre la música de fondo. En la TV pulsa Play de Spotify si el navegador bloquea el arranque automático.','muted'));
- paint=()=>{name.textContent=row.playlist_id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+row.playlist_id;if(!editing)input.value=link.href;auto.checked=row.auto_pause;status.textContent=(row.enabled?'🟢 Música habilitada':'⏸ Música pausada')+' · '+(row.auto_pause?'Interrupciones automáticas':'Sin pausa automática en juegos')+' · '+(room==='live'?'SESIÓN REAL':'ENSAYO')};
+ root.append(name,link,buttons,label,input,B('Guardar otra playlist',async()=>{await set(client,room,'playlist',playlistId(input.value));editing=false;await refresh();report('✓ Nueva playlist guardada y pausada')},report),E('p','Las pruebas escritas permiten música de fondo tras el aviso. Los vídeos y canciones especiales interrumpen siempre la música. En la TV pulsa Play de Spotify si el navegador bloquea el arranque automático.','muted'));
+ paint=()=>{name.textContent=row.playlist_id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+row.playlist_id;if(!editing)input.value=link.href;auto.checked=row.auto_pause;status.textContent=(row.enabled?'🟢 Música habilitada':'⏸ Música pausada')+' · '+(row.auto_pause?'Interrupciones automáticas':'Sin pausa automática en avisos')+' · '+(room==='live'?'SESIÓN REAL':'ENSAYO')};
  paint();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)refresh()},2500);
  }catch(e){report('DJ: '+e.message)}})();
 }
@@ -41,12 +41,12 @@ function tv({client,room,getState,notify}){
  const box=E('section',null,'panel jj-dj-tv stack');box.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
  const status=E('p','Cargando playlist de Spotify…','muted'),title=E('strong','LosReyesDeLaNavidad'),slot=E('div',null,'jj-dj-embed'),link=E('a','Abrir en Spotify','action');link.target='_blank';link.rel='noopener';
  const report=t=>{status.textContent=t;notify(t)};
- let config=null,lastRead=0,reading=false,controller=null,ready=false,loading=false,playlist=null,version=0,media=false,soundUntil=0,alertUntil=0,lastWanted=null,lastRev=null,lastCommand=0,paused=null,lastPlayingURI='',localStart=false,error='',stopped=false;
+ let config=null,lastRead=0,reading=false,controller=null,ready=false,loading=false,playlist=null,version=0,media=false,legacyMedia=false,soundUntil=0,alertUntil=0,lastWanted=null,lastRev=null,lastCommand=0,paused=null,lastPlayingURI='',localStart=false,error='',stopped=false;
  const buttons=E('div',null,'buttons');
  const localPlay=B('▶ Activar música en este PC',async()=>{
   if(!config||!controller||!ready)throw Error('Espera a que cargue Spotify');
   // La llamada al reproductor se realiza directamente dentro del gesto del usuario.
-  const allowed=decision({...config,enabled:true},getState(),media,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000).play;
+  const allowed=decision({...config,enabled:true},getState(),media||legacyMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000).play;
   const previous=config;if(allowed){config={...config,enabled:true};localStart=true;lastWanted=true;lastCommand=Date.now();controller.resume()}
   try{await set(client,room,'play');await poll()}catch(e){config=previous;localStart=false;lastWanted=null;controller.pause();reconcile();throw e}
  },report,'primary');
@@ -54,7 +54,7 @@ function tv({client,room,getState,notify}){
  box.append(title,status,slot,buttons,link);
  function display(d){if(error){status.textContent=error;return}if(!ready){status.textContent='Cargando Spotify…';return}if(!d.play){status.textContent='⏸ '+d.reason;return}if(paused===false){status.textContent='● Reproduciendo Spotify'+(lastPlayingURI?' · playlist de fondo':'');return}status.textContent=Date.now()-lastCommand>3500?'▶ Pulsa Play en Spotify si no arranca automáticamente.':'Solicitando reproducción…'}
  function reconcile(){
-  if(stopped)return;const d=decision(config,getState(),media,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);
+  if(stopped)return;const d=decision(config,getState(),media||legacyMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);
   if(!ready||!controller){display(d);return}
   const changed=lastWanted!==d.play||lastRev!==config?.revision;
   if(changed){lastWanted=d.play;lastRev=config?.revision;lastCommand=Date.now();try{if(d.play){if(!localStart&&paused!==false)controller.resume();localStart=false}else{localStart=false;controller.pause()}}catch(e){error='Spotify: '+(e.message||e)}}
@@ -75,7 +75,7 @@ function tv({client,room,getState,notify}){
   }catch(e){if(token===version){loading=false;error=e.message;reconcile()}}
  }
  async function poll(){if(reading||stopped)return;reading=true;try{config=await read(client,room);lastRead=Date.now();if(config.playlist_id!==playlist)ensure(config.playlist_id);reconcile()}catch(e){status.textContent='DJ: '+e.message;reconcile()}finally{reading=false}}
- function activity(a){if(typeof a.media==='boolean')media=a.media;if(typeof a.soundMs==='number')soundUntil=a.soundMs>0?Date.now()+a.soundMs:0;if(a.alertMs)alertUntil=Math.max(alertUntil,Date.now()+a.alertMs);reconcile()}
+ function activity(a){if(typeof a.media==='boolean')media=a.media;if(typeof a.legacyMedia==='boolean')legacyMedia=a.legacyMedia;if(typeof a.soundMs==='number')soundUntil=a.soundMs>0?Date.now()+a.soundMs:0;if(a.alertMs)alertUntil=Math.max(alertUntil,Date.now()+a.alertMs);reconcile()}
  const t=setInterval(poll,1800),paint=setInterval(reconcile,250);window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});poll();
  return {activity,poll,reconcile,status:()=>Date.now()-lastRead>10000?{}:({playlist_id:playlist,revision:config?.revision??null,dj:error?'error':!ready?'loading':paused===false?'playing':paused===true?'paused':'unconfirmed'}),stop:()=>{stopped=true;clearInterval(t);clearInterval(paint);controller?.pause();controller?.destroy();box.remove()}};
 }
