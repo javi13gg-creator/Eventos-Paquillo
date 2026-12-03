@@ -47,8 +47,8 @@ function tv({client,room,getState,notify}){
   if(!config||!controller||!ready)throw Error('Espera a que cargue Spotify');
   // La llamada al reproductor se realiza directamente dentro del gesto del usuario.
   const allowed=decision({...config,enabled:true},getState(),media,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000).play;
-  if(allowed){localStart=true;lastCommand=Date.now();controller.resume()}
-  try{await set(client,room,'play');await poll()}catch(e){localStart=false;controller.pause();throw e}
+  const previous=config;if(allowed){config={...config,enabled:true};localStart=true;lastWanted=true;lastCommand=Date.now();controller.resume()}
+  try{await set(client,room,'play');await poll()}catch(e){config=previous;localStart=false;lastWanted=null;controller.pause();reconcile();throw e}
  },report,'primary');
  buttons.append(localPlay,B('⏸ Pausar música',async()=>{localStart=false;controller?.pause();await set(client,room,'pause');await poll()},report));
  box.append(title,status,slot,buttons,link);
