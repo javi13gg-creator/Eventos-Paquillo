@@ -1,0 +1,84 @@
+/* TV fija · pantalla de realización 16:9 sin desplazamiento.
+   No afecta al panel móvil ni a la vista de participantes. */
+html:has(body.tv-fixed){height:100%;overflow:hidden;overscroll-behavior:none}
+body.tv-fixed{height:100vh;height:100dvh;min-height:0;max-height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr);overscroll-behavior:none}
+.tv-fixed header{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(6px,1vw,18px);padding:clamp(5px,.6vh,12px) clamp(10px,1.3vw,26px);align-items:center}
+.tv-fixed header .mark{display:none}
+.tv-fixed header>a,.tv-fixed header #who{font-size:clamp(10px,.82vw,16px);white-space:nowrap}
+.tv-fixed #tvtools{justify-self:end;flex-wrap:nowrap;gap:.35rem}
+.tv-fixed #tvtools button{flex:0 0 auto;min-width:0;white-space:nowrap;padding:.35rem .65rem;font-size:clamp(10px,.8vw,15px);border-radius:8px}
+body.tv-fixed main,body.tv-fixed.media-active main{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,28%);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"content side" "footer footer";gap:clamp(8px,1vw,22px);width:100%;height:100%;min-height:0;max-width:none;min-width:0;padding:clamp(8px,1vw,20px);margin:0;align-items:stretch;align-content:stretch;overflow:hidden}
+.tv-fixed #tv-content{grid-area:content;min-width:0;min-height:0;position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:clamp(8px,1vw,18px)}
+.tv-fixed #tv-content:has(#tv-legacy-viewport>.media-screen:not([hidden])){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+.tv-fixed #tv-stage-viewport,.tv-fixed #tv-legacy-viewport,.tv-fixed #tv-special-viewport,.tv-fixed #tv-side{position:relative;min-width:0;min-height:0;overflow:hidden;container-type:size}
+.tv-fixed #tv-stage-viewport,.tv-fixed #tv-legacy-viewport{border:1px solid #d5af6288;border-radius:clamp(12px,1.4vw,25px);background:linear-gradient(145deg,#172e24ef,#101e17ef);box-shadow:inset 0 0 40px #d5af6210}
+.tv-fixed #tv-legacy-viewport:not(:has(>.media-screen:not([hidden]))),.tv-fixed #tv-special-viewport:not(:has(>.jj-media-output:not([hidden]))){display:none}
+.tv-fixed #tv-special-viewport{position:absolute;inset:0;z-index:4;border:2px solid #d5b66e;border-radius:clamp(12px,1.4vw,25px);background:#102219fa;box-shadow:0 12px 50px #000b}
+.tv-fixed [data-tv-fit]>:first-child{position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;inset-inline-end:auto!important;width:100%!important;max-width:none!important;height:auto;max-height:none!important;margin:0!important;transform-origin:center;transform:translate(-50%,-50%) scale(var(--tv-scale,1));overflow:visible}
+.tv-fixed #stage,.tv-fixed.media-active #stage{grid-area:auto;display:grid;gap:clamp(8px,1.1cqh,20px);align-content:center;justify-items:stretch;padding:clamp(12px,2.1cqw,42px);border:0;border-radius:0;box-shadow:none;background:none;animation:none}
+.tv-fixed #stage h2,.tv-fixed.media-active #stage h2{font-size:clamp(22px,min(5.5cqw,8.5cqh),92px);line-height:1.13}
+.tv-fixed #stage .question,.tv-fixed.media-active #stage .question{font-size:clamp(15px,min(3cqw,4.7cqh),46px);line-height:1.3}
+.tv-fixed #stage .eyebrow,.tv-fixed #stage .tag{font-size:clamp(11px,min(1.7cqw,2.5cqh),26px);margin:0}
+.tv-fixed #stage .hint,.tv-fixed #stage>.muted{font-size:clamp(13px,min(2cqw,3cqh),30px);line-height:1.3}
+.tv-fixed #stage .timer,.tv-fixed #stage .jj-clock{font-size:clamp(32px,min(9cqw,16cqh),140px);line-height:1}
+.tv-fixed #stage .options,.tv-fixed.media-active #stage .options{grid-template-columns:repeat(2,minmax(0,1fr));font-size:clamp(12px,min(2.4cqw,3.8cqh),35px);gap:clamp(5px,.8cqw,16px)}
+.tv-fixed #stage .options.many,.tv-fixed #stage[data-phase="ranking"] .options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tv-fixed #stage[data-phase="ranking"] .options{font-size:clamp(11px,min(1.8cqw,2.6cqh),27px)}
+.tv-fixed #stage .choice{padding:clamp(5px,1cqw,16px);line-height:1.2}
+.tv-fixed #stage .show-podium{padding:1cqh 0;gap:1.4cqw}
+.tv-fixed #stage .podium-col{gap:.15em}
+.tv-fixed #stage .podium-medal{font-size:clamp(20px,5cqh,62px)}
+.tv-fixed #stage .podium-name{font-size:clamp(14px,min(3.2cqw,4.3cqh),42px)}
+.tv-fixed #stage .podium-points{font-size:clamp(12px,2.7cqh,26px)}
+.tv-fixed #stage .podium-step{height:clamp(28px,9cqh,110px);font-size:clamp(18px,5cqh,60px)}
+.tv-fixed #stage .place-1 .podium-step{height:clamp(40px,14cqh,150px)}
+.tv-fixed #stage .place-3 .podium-step{height:clamp(20px,7cqh,85px)}
+.tv-fixed #stage .draw-orbit{width:clamp(42px,17cqh,150px);font-size:clamp(20px,9cqh,95px)}
+.tv-fixed #stage .draw-name,.tv-fixed #stage .winner-name{font-size:clamp(23px,min(7cqw,10cqh),110px)}
+.tv-fixed #stage .winner-crown{font-size:clamp(28px,12cqh,130px)}
+.tv-fixed #stage .result-text{font-size:clamp(19px,min(4.5cqw,7cqh),80px)}
+.tv-fixed #stage .jj-projection{margin:0;gap:.4rem}
+.tv-fixed #stage .jj-wheel{width:min(54cqh,62cqw,560px)}
+.tv-fixed #stage .jj-wheel-pointer{top:clamp(24px,8cqh,75px)}
+.tv-fixed #stage .jj-reveal-canvas{max-height:52cqh;max-width:100%}
+.tv-fixed #stage .jj-bracket{gap:.5rem}
+.tv-fixed #tv-side{grid-area:side}
+.tv-fixed #tv-side-inner{display:flex;flex-direction:column;justify-content:space-between;gap:clamp(7px,1.3cqh,20px);min-height:100%;padding:0}
+.tv-fixed #tv-countdown-slot:empty,.tv-fixed #tv-dj-slot:empty{display:none}
+.tv-fixed #tv-side .panel{margin:0;border-radius:clamp(10px,1vw,20px);padding:clamp(8px,1.2cqw,19px);width:100%;max-width:none;gap:clamp(4px,.7cqh,12px)!important;text-align:center;min-width:0}
+.tv-fixed #hero,.tv-fixed #hero.compact{display:grid;grid-template-columns:minmax(0,24%) minmax(0,1fr);align-items:center;gap:4px 10px;padding:clamp(8px,1.4cqh,18px);border:1px solid #d5af6255;border-radius:16px;background:#172a21;text-align:left}
+.tv-fixed #hero .jj-brand-logo{grid-column:1;grid-row:1/4;width:100%;max-width:110px;margin:0}
+.tv-fixed #hero .eyebrow,.tv-fixed #hero.compact .eyebrow{grid-column:2;grid-row:1;margin:0;font-size:clamp(8px,2.7cqw,15px);letter-spacing:.08em}
+.tv-fixed #hero h1,.tv-fixed #hero.compact h1{grid-column:2;grid-row:2;font-size:clamp(15px,7cqw,43px);line-height:1.05}
+.tv-fixed #hero h1 br{display:none}
+.tv-fixed #hero p{grid-column:2;grid-row:3;font-size:clamp(9px,2.8cqw,15px);line-height:1.25;margin:0!important}
+.tv-fixed .jj-tv-countdown .eyebrow,.tv-fixed .jj-dj-tv .eyebrow{margin:0;font-size:clamp(10px,3.2cqw,19px);letter-spacing:.07em}
+.tv-fixed .jj-tv-countdown .jj-clock{font-size:clamp(32px,min(22cqw,13cqh),145px);line-height:1.03}
+.tv-fixed .jj-tv-countdown[data-status="playing"] .jj-clock,.tv-fixed .jj-tv-countdown[data-status="stopped"] .jj-clock,.tv-fixed .jj-tv-countdown[data-status="finished"] .jj-clock{font-size:clamp(18px,6.8cqw,38px)}
+.tv-fixed .jj-tv-countdown .muted,.tv-fixed .jj-dj-tv p{font-size:clamp(11px,3.4cqw,20px);line-height:1.25;margin:0;overflow-wrap:anywhere}
+.tv-fixed .jj-dj-tv strong{font-size:clamp(13px,4.4cqw,26px);line-height:1.2;overflow-wrap:anywhere}
+.tv-fixed .jj-dj-embed{height:152px;min-height:152px}
+.tv-fixed .jj-dj-tv .buttons{flex-wrap:nowrap;gap:4px}
+.tv-fixed .jj-dj-tv button,.tv-fixed .jj-dj-tv a{min-width:0;min-height:0;padding:.3rem .4rem;font-size:clamp(10px,3cqw,16px);line-height:1.2}
+.tv-fixed .jj-dj-tv a{justify-self:center}
+.tv-fixed #tv-legacy-viewport>.media-screen,.tv-fixed #tv-special-viewport>.jj-media-output{background:transparent;box-shadow:none;border:0;border-radius:0;padding:clamp(8px,1.2cqw,20px);gap:clamp(4px,1cqh,10px);align-content:center;justify-items:center}
+.tv-fixed #tv-legacy-viewport .media-player{max-height:62cqh;max-width:100%;width:auto;object-fit:contain}
+.tv-fixed #tv-legacy-viewport audio.media-player{width:min(100%,600px)}
+.tv-fixed #tv-legacy-viewport button,.tv-fixed #tv-special-viewport button{padding:.35rem .6rem;font-size:clamp(10px,1.5cqw,20px)}
+.tv-fixed #tv-special-viewport h2{font-size:clamp(18px,min(4cqw,6cqh),48px);overflow-wrap:anywhere}
+.tv-fixed #tv-special-viewport .jj-media-player,.tv-fixed #tv-special-viewport .jj-media-frame{max-height:67cqh;width:min(100%,1100px);object-fit:contain}
+.tv-fixed #tv-special-viewport .jj-media-frame:not(.jj-spotify-frame){width:min(100%,119cqh);aspect-ratio:16/9}
+.tv-fixed #tv-special-viewport .jj-spotify-frame{max-height:52cqh}
+.tv-fixed #tv-special-viewport p,.tv-fixed #tv-legacy-viewport p{font-size:clamp(10px,1.5cqw,18px)}
+.tv-fixed #tv-footer{grid-area:footer;display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0;min-height:1.1em}
+.tv-fixed #tv-footer .status{min-width:0;max-width:50%;font-size:clamp(9px,.8vw,15px);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-fixed #tv-footer #message:empty{display:none}
+.tv-fixed #tv-footer #message:not(:empty){text-align:right}
+.tv-fixed .alert{z-index:8}
+.tv-fixed .alert h2{font-size:clamp(30px,min(9vw,15vh),160px)}
+.tv-fixed .alert p{font-size:clamp(18px,min(3.5vw,5.5vh),54px)}
+.tv-fixed .jj-alert-logo{width:min(16vw,24vh,240px)}
+.tv-fixed .jj-sound-player{z-index:9}
+@media(max-height:650px){.tv-fixed #hero p{display:none}.tv-fixed #hero .jj-brand-logo{grid-row:1/3}.tv-fixed #tv-side-inner{justify-content:flex-start}.tv-fixed #tv-side .jj-dj-tv a{font-size:10px}.tv-fixed #tvtools button{padding:.25rem .4rem}}
+@media(max-width:850px) and (orientation:portrait){body.tv-fixed main,body.tv-fixed.media-active main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.8fr) auto;grid-template-areas:"content" "side" "footer"}.tv-fixed #tv-side-inner{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.tv-fixed #hero{grid-column:1/-1}.tv-fixed #hero h1{font-size:clamp(15px,4cqw,28px)}.tv-fixed #hero .jj-brand-logo{max-width:55px}.tv-fixed header>a{display:none}.tv-fixed header{grid-template-columns:minmax(0,1fr) auto}.tv-fixed #tvtools{justify-self:start}}
+@media(max-width:650px) and (orientation:landscape){body.tv-fixed main,body.tv-fixed.media-active main{grid-template-columns:minmax(0,1fr) minmax(175px,35%)}.tv-fixed header>a{display:none}.tv-fixed header{grid-template-columns:minmax(0,1fr) auto}.tv-fixed #tvtools{justify-self:start}}
