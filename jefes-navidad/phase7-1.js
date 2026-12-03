@@ -38,7 +38,7 @@ function host({client,room,parent,notify}){
 let apiPromise=null;
 function api(){if(apiPromise)return apiPromise;apiPromise=new Promise((resolve,reject)=>{const script=E('script');script.src='https://open.spotify.com/embed/iframe-api/v1';script.async=true;let done=false;const timeout=setTimeout(()=>{if(!done){done=true;reject(Error('Spotify no responde. Recarga la TV para reintentar.'))}},18000);window.onSpotifyIframeApiReady=I=>{if(done)return;done=true;clearTimeout(timeout);resolve(I)};script.onerror=()=>{if(done)return;done=true;clearTimeout(timeout);reject(Error('No se pudo cargar Spotify.'))};document.head.append(script)});return apiPromise}
 function tv({client,room,getState,notify}){
- const box=E('section',null,'panel jj-dj-tv stack');box.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));document.getElementById('stage').after(box);
+ const box=E('section',null,'panel jj-dj-tv stack');box.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
  const status=E('p','Cargando playlist de Spotify…','muted'),title=E('strong','LosReyesDeLaNavidad'),slot=E('div',null,'jj-dj-embed'),link=E('a','Abrir en Spotify','action');link.target='_blank';link.rel='noopener';
  const report=t=>{status.textContent=t;notify(t)};
  let config=null,lastRead=0,reading=false,controller=null,ready=false,loading=false,playlist=null,version=0,media=false,soundUntil=0,alertUntil=0,lastWanted=null,lastRev=null,lastCommand=0,paused=null,lastPlayingURI='',localStart=false,error='',stopped=false;
