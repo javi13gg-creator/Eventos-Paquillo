@@ -20,7 +20,7 @@
 <script src="phase7.js?v=7.5"></script>
 <script src="tv-layout.js?v=2"></script>
 <script src="quick-control.js?v=2"></script>
-<script src="private-presentation.js?v=2"></script>
+<script src="private-presentation.js?v=3"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -154,7 +154,7 @@ async function init(){
  if(host&&['host','tv'].includes(mode)&&window.NavidadPrivate){
   try{const p=await client.rpc('nav73_allowed');privateAccess=!p.error&&p.data===true}catch(_){}
  }
- if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
+ if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say,getState:()=>state,phase6}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
  if(phase7&&host&&mode==='tv'){
   if(window.NavidadDJ){const p71=await client.rpc('nav71_ready');if(!p71.error&&p71.data===true)dj=window.NavidadDJ.tv({client,room,getState:()=>state,notify:say});}
   phase7Output=window.NavidadPhase7.output({client,room,getAudio:()=>audio,notify:say,onActivity:a=>dj?.activity(a),soundEnabled:()=>soundOn});
