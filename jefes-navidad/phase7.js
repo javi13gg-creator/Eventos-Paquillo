@@ -29,6 +29,7 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
  function draw(){
   root.replaceChildren(E('h3',section==='desk'?'🔊 Mesa de sonido y vídeo':'🎬 Biblioteca y avisos de pruebas'),status);
   window.NavidadAlert?.settings({client,parent:root,notify});
+  window.NavidadAlert?.settings({client,parent:root,notify,kind:'finish'});
   if(section==='desk'){
    if(window.NavidadDJ)window.NavidadDJ.host({client,room,parent:root,notify});
    root.append(E('p','Envía efectos o multimedia a la TV de esta sala sin cerrar ni cambiar la prueba activa.','muted'));
