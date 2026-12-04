@@ -45,7 +45,8 @@
  }
  function drawFeed(){
   drawFilters();
-  const items=state.items.filter(x=>state.filter==='all'||x.kind===state.filter);
+  const today=todayKey();
+  const items=state.items.filter(x=>(x.kind!=='event'||(x.eventDate&&x.eventDate>=today))&&(state.filter==='all'||x.kind===state.filter));
   if(!items.length){feed.innerHTML='<p class="ps-empty">No hay novedades de este tipo por ahora. ¡El próximo plan será el primero!</p>';more.innerHTML='';return;}
   feed.innerHTML=items.slice(0,state.visible).map(feedLink).join('');
   more.innerHTML=items.length>state.visible?'<button class="ps-load-more" type="button" data-ps-action="more">Mostrar más novedades ('+(items.length-state.visible)+')</button>':'';
@@ -113,7 +114,7 @@
    const db=context.client,today=todayKey();
    const results=await Promise.allSettled([
     db.from('group_members').select('id,auth_user_id,display_name,birthday').eq('is_active',true).order('display_name').limit(100),
-    db.from('group_events').select('id,title,event_date,event_time,status,created_at,created_by').order('created_at',{ascending:false}).limit(80),
+    db.from('group_events').select('id,title,event_date,event_time,status,created_at,created_by').gte('event_date',today).order('created_at',{ascending:false}).limit(80),
     db.from('group_events').select('id,title,event_date,event_time,status,created_at').gte('event_date',today).order('event_date',{ascending:true}).limit(80),
     db.from('polls').select('id,title,status,created_at,closes_at,vote_visibility').order('created_at',{ascending:false}).limit(60),
     db.from('group_memories').select('id,title,created_at,group_members(display_name)').order('created_at',{ascending:false}).limit(40)
@@ -188,7 +189,7 @@
    }
    const items=[];
    (recentEvents||[]).forEach(x=>{
-    if(!x.created_at||x.status==='cancelled')return;
+    if(!x.created_at||!x.event_date||x.event_date<today||x.status==='cancelled')return;
     const id=String(x.id);
     items.push({kind:'event',icon:'📅',category:'Planes',title:x.title,at:x.created_at,eventDate:x.event_date||'',status:x.status,
       yesCount:yesCounts.has(id)?yesCounts.get(id):null,
