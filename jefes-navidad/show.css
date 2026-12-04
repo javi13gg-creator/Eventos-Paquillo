@@ -258,3 +258,11 @@ audio.media-player{background:transparent}
 @media(max-height:460px){.nav-presentation .nav-presentation-story{padding:7vh 8vw}.nav-slide-card{gap:1.2vh}.nav-slide-mark{max-height:10vh}.nav-slide-progress{margin-top:0}}
 @media(max-width:600px) and (orientation:portrait){.nav-slide-kicker{letter-spacing:.13em}.nav-slide-card{gap:2vh}.nav-presentation-story .nav-presentation-line{font-size:clamp(22px,6.6vw,42px)}.nav-presentation-story .nav-presentation-line.nav-slide-long{font-size:clamp(17px,4.7vw,31px)}}
 @media(prefers-reduced-motion:reduce){.nav-slide-card,.nav-presentation-story:after{animation:none}}
+
+/* Readable story layout: compact header, dominant message, discreet footer. */
+.nav-presentation .nav-story-header{min-width:0;min-height:0;max-width:100%}
+.nav-presentation .nav-story-header .nav-slide-mark{width:clamp(32px,6vh,72px);height:clamp(32px,6vh,72px);max-width:72px;max-height:72px;object-fit:contain;aspect-ratio:1;flex-shrink:0}
+.nav-presentation .nav-story-header .nav-slide-kicker{font-size:clamp(11px,1.55vh,20px);letter-spacing:.13em;color:#e3c991}
+.nav-presentation .nav-story-text-slot{min-width:0;min-height:0}
+.nav-presentation .nav-story-footer{display:grid;justify-items:center;gap:clamp(6px,1.2vh,14px)}
+.nav-presentation .nav-story-footer .nav-slide-progress{margin:0}
