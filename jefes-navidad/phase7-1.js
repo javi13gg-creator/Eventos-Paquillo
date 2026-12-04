@@ -38,6 +38,15 @@ function host({client,room,parent,notify}){
 let apiPromise=null;
 function api(){if(apiPromise)return apiPromise;apiPromise=new Promise((resolve,reject)=>{const script=E('script');script.src='https://open.spotify.com/embed/iframe-api/v1';script.async=true;let done=false;const timeout=setTimeout(()=>{if(!done){done=true;reject(Error('Spotify no responde. Recarga la TV para reintentar.'))}},18000);window.onSpotifyIframeApiReady=I=>{if(done)return;done=true;clearTimeout(timeout);resolve(I)};script.onerror=()=>{if(done)return;done=true;clearTimeout(timeout);reject(Error('No se pudo cargar Spotify.'))};document.head.append(script)});return apiPromise}
 const trackURI=/^spotify:track:[A-Za-z0-9]{22}$/;
+function trackFromLink(value){
+ const input=value.trim();
+ if(trackURI.test(input))return input;
+ let url;
+ try{url=new URL(input)}catch(_){throw Error('Pega el enlace de una canción de Spotify.')}
+ const match=url.pathname.match(/^\/(?:intl-[a-zA-Z-]+\/)?track\/([A-Za-z0-9]{22})\/?$/);
+ if(url.origin!=='https://open.spotify.com'||url.username||url.password||!match)throw Error('Pega el enlace de una canción de Spotify.');
+ return 'spotify:track:'+match[1];
+}
 const resumeKey=(room,id)=>'jj:spotify:'+room+':'+id;
 function savedTrack(room,id){
  try{
@@ -55,7 +64,10 @@ function tv({client,room,getState,notify}){
   const next={uri,position};
   if(checkpoint?.uri===uri&&checkpoint.position===position)return;
   checkpoint=next;
-  try{localStorage.setItem(resumeKey(room,playlist),JSON.stringify(next))}catch(_){}
+  try{
+   localStorage.setItem(resumeKey(room,playlist),JSON.stringify(next));
+   resumeStatus.textContent='Pista guardada · '+Math.floor(position/60)+':'+String(position%60).padStart(2,'0');
+  }catch(_){resumeStatus.textContent='El navegador no ha permitido guardar la pista.'}
  }
  function start(){
   if(restorePlaybackPending)controller.play();
@@ -70,11 +82,20 @@ function tv({client,room,getState,notify}){
   try{await set(client,room,'play');await poll()}catch(e){config=previous;localStart=false;lastWanted=null;controller.pause();reconcile();throw e}
  },report,'primary');
  buttons.append(localPlay,B('⏸ Pausar música',async()=>{localStart=false;controller?.pause();await set(client,room,'pause');await poll()},report));
- const returnToPlaylist=B('Volver a la lista completa',async()=>{if(playlist)await ensure(playlist,false)},report);
+ const returnToPlaylist=B('Volver a la lista completa',async()=>{if(playlist)await ensure(playlist,null)},report);
  returnToPlaylist.hidden=true;
  buttons.append(returnToPlaylist);
  const restoreNote=E('p','', 'muted');restoreNote.hidden=true;
- box.append(title,status,restoreNote,slot,buttons,link);
+ const recovery=E('details'),trackInput=E('input'),trackLabel=E('label','Enlace a la canción de Spotify '),resumeStatus=E('p','','muted');
+ trackInput.type='url';trackInput.placeholder='https://open.spotify.com/track/…';trackLabel.append(trackInput);
+ recovery.append(E('summary','Recuperar una canción por enlace'),trackLabel,B('Cargar y guardar canción',async()=>{
+  if(!playlist)throw Error('Espera a que cargue la lista.');
+  const uri=trackFromLink(trackInput.value);
+  const position=checkpoint?.uri===uri?checkpoint.position:0;
+  remember(uri,position);
+  await ensure(playlist,{uri,position});
+ },t=>{resumeStatus.textContent=t}));
+ box.append(title,status,restoreNote,slot,buttons,link,resumeStatus,recovery);
  function display(d){if(error){status.textContent=error;return}if(!ready){status.textContent='Cargando Spotify…';return}if(!d.play){status.textContent='⏸ '+d.reason;return}if(paused===false){status.textContent='● Reproduciendo Spotify'+(restoring?' · pista guardada':'');return}status.textContent=Date.now()-lastCommand>3500?'▶ Pulsa Play en Spotify si no arranca automáticamente.':'Solicitando reproducción…'}
  function reconcile(){
   if(stopped)return;const d=decision(config,getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);
@@ -85,10 +106,10 @@ function tv({client,room,getState,notify}){
   if(!d.play&&paused===false&&Date.now()-lastCommand>1200){lastCommand=Date.now();try{controller.pause()}catch(_){}}
   display(d)
  }
- async function ensure(id,restore=true){
-  if(playlist===id&&restore)return;playlist=id;const token=++version;ready=false;loading=true;error='';lastWanted=null;lastRev=null;paused=null;lastPlayingURI='';
+ async function ensure(id,saved=savedTrack(room,id)){
+  playlist=id;const token=++version;ready=false;loading=true;error='';lastWanted=null;lastRev=null;paused=null;lastPlayingURI='';
   checkpoint=savedTrack(room,id);
-  const saved=restore?checkpoint:null;
+  resumeStatus.textContent=checkpoint?'Hay una pista guardada en este navegador.':'Aún no hay una pista guardada.';
   restoring=!!saved;restorePlaybackPending=restoring;
   returnToPlaylist.hidden=!saved;
   restoreNote.hidden=!saved;
@@ -96,11 +117,22 @@ function tv({client,room,getState,notify}){
   let waitingForPlayback=!!saved;
   try{if(controller){controller.destroy();controller=null}slot.replaceChildren();const mount=E('div');slot.append(mount);title.textContent=id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+id;
    const I=await api();if(token!==version||stopped)return;
-   I.createController(mount,{uri:saved?.uri||'spotify:playlist:'+id,width:Math.max(280,Math.round(slot.clientWidth)||500),height:Math.max(152,Math.round(slot.clientHeight)||352)},c=>{
+   I.createController(mount,{uri:'spotify:playlist:'+id,width:Math.max(280,Math.round(slot.clientWidth)||500),height:Math.max(152,Math.round(slot.clientHeight)||352)},c=>{
     if(token!==version||stopped){c.destroy();return}controller=c;const connected=()=>{if(token!==version)return;ready=true;loading=false;error='';reconcile()};
-    c.addListener('ready',connected);
-    c.addListener('playback_update',e=>{
+    // Load the saved track after the playlist is ready. Spotify ignores
+    // loadEntity when the requested URI is already the current entity.
+    let loadSaved=!!saved;
+    c.addListener('ready',()=>{
      if(token!==version||stopped)return;
+     if(!loadSaved){connected();return}
+     loadSaved=false;
+     try{
+      if(typeof c.loadEntity==='function')c.loadEntity(saved.uri,false,saved.position);
+      else c.loadUri(saved.uri,false,saved.position);
+     }catch(e){error='No se pudo cargar la pista guardada. Puedes volver a la lista completa.';reconcile()}
+    });
+    c.addListener('playback_update',e=>{
+     if(token!==version||stopped||!ready)return;
      const d=e.data||{};
      if(typeof d.isPaused==='boolean')paused=d.isPaused;
      if(paused===false&&!d.isBuffering)restorePlaybackPending=false;
@@ -108,23 +140,21 @@ function tv({client,room,getState,notify}){
       lastPlayingURI=d.playingURI;
       waitingForPlayback=false;
       remember(d.playingURI,Math.floor(d.position/1000));
+     }else if(paused===false&&!d.isBuffering&&!trackURI.test(d.playingURI)&&!restoring){
+      resumeStatus.textContent='Spotify indica que está sonando la lista, pero no identifica la canción. Puedes guardarla por enlace.';
      }
      reconcile();
     });
     c.addListener('playback_started',e=>{
-     if(token!==version||stopped)return;
+     if(token!==version||stopped||!ready)return;
      paused=false;restorePlaybackPending=false;
      const uri=e.data?.playingURI;
      if(trackURI.test(uri)){
-      lastPlayingURI=uri;
+      lastPlayingURI=uri;waitingForPlayback=false;
       if(uri!==checkpoint?.uri)remember(uri,0);
      }
      reconcile();
     });
-    if(saved){
-     if(typeof c.loadEntity==='function')c.loadEntity(saved.uri,false,saved.position);
-     else c.loadUri(saved.uri,false,saved.position);
-    }
    });
    setTimeout(()=>{if(token===version&&!ready){loading=false;error='Spotify no ha inicializado el reproductor. Comprueba Internet o pulsa Abrir en Spotify.';reconcile()}},20000)
   }catch(e){if(token===version){loading=false;error=e.message;reconcile()}}
