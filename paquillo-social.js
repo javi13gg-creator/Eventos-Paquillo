@@ -106,7 +106,7 @@
  async function refresh(force){
   const context=getContext();
   if(!context?.client||!context.currentAuthUser||context.authBootstrapping)return;
-  if(state.loading)return;
+  if(state.loading){if(force)state.refreshPending=true;return;}
   if(!force&&state.uid===context.currentAuthUser.id&&Date.now()-state.lastFetch<120000)return;
   state.loading=true;state.uid=context.currentAuthUser.id;const token=++state.loadId;
   root.classList.add('ps-loading');
@@ -116,7 +116,7 @@
     db.from('group_members').select('id,auth_user_id,display_name,birthday').eq('is_active',true).order('display_name').limit(100),
     db.from('group_events').select('id,title,event_date,event_time,status,created_at,created_by').gte('event_date',today).order('created_at',{ascending:false}).limit(80),
     db.from('group_events').select('id,title,event_date,event_time,status,created_at').gte('event_date',today).order('event_date',{ascending:true}).limit(80),
-    db.from('polls').select('id,title,status,created_at,closes_at,vote_visibility').order('created_at',{ascending:false}).limit(60),
+    db.from('polls').select('id,title,status,created_at,closes_at,vote_visibility').eq('status','open').order('created_at',{ascending:false}).limit(60),
     db.from('group_memories').select('id,title,created_at,group_members(display_name)').order('created_at',{ascending:false}).limit(40)
    ]);
    if(token!==state.loadId)return;
@@ -196,7 +196,7 @@
       tab:x.status==='completed'?'pasados':'planes',entity:x.id,linkLabel:'plan'});
    });
    (polls||[]).forEach(x=>{
-    if(!x.created_at||x.status==='draft')return;
+    if(!x.created_at||x.status!=='open')return;
     items.push({kind:'poll',icon:'🗳️',category:'Encuestas',title:x.title,description:x.status==='open'?'Una encuesta para participar':'Encuesta del grupo',at:x.created_at,tab:'votaciones',entity:x.id,linkLabel:'encuesta'});
    });
    (memories||[]).forEach(x=>{
@@ -218,6 +218,7 @@
    feed.innerHTML='<p class="ps-empty">Las novedades no están disponibles ahora.</p>';more.innerHTML='';
   }finally{
    state.loading=false;root.classList.remove('ps-loading');
+   if(state.refreshPending){state.refreshPending=false;refresh(true);}
   }
  }
  window.PaquilloSocial={refresh:()=>refresh(true)};
