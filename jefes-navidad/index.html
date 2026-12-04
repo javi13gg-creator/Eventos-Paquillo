@@ -3,7 +3,7 @@
 <style>
 :root{color-scheme:dark;--gold:#ffdf92;--red:#b83044;--ink:#f9f4e8;--muted:#c0cfc4;--panel:#172c24;--line:#b897574d}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 0,#294b36 0,transparent 58%),linear-gradient(140deg,#07130f,#1c2921 60%,#250f19);color:var(--ink);font:16px/1.5 system-ui,sans-serif}body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.38;background-image:radial-gradient(circle,#fff6c4 1px,transparent 1.8px),radial-gradient(circle,#fff 1px,transparent 1.8px);background-size:121px 109px,197px 173px;background-position:20px 20px,58px 74px;z-index:-1}a{color:inherit}button,input,textarea,select{font:inherit}button,a.action{cursor:pointer;border:1px solid var(--line);border-radius:14px;padding:.85rem 1rem;background:#253d31;color:var(--ink);font-weight:750;text-decoration:none;text-align:center}button:hover,a.action:hover{filter:brightness(1.15)}button:disabled{opacity:.48;cursor:default}button.primary,a.primary{background:linear-gradient(135deg,#f9df97,#c49342);color:#24190e;border-color:transparent}button.danger{background:#762938}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #fff4bf;outline-offset:3px}input,textarea,select{width:100%;padding:.75rem;border-radius:12px;border:1px solid var(--line);background:#0b1c16;color:var(--ink)}textarea{resize:vertical;min-height:5rem}header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.8rem clamp(.8rem,3vw,2rem);border-bottom:1px solid var(--line);background:#101d17c9}header a{text-decoration:none;font-weight:800}header .mark{color:var(--gold);letter-spacing:.07em;font-size:.78rem;text-transform:uppercase}main{max-width:760px;margin:auto;padding:clamp(1rem,3vw,2.4rem);padding-bottom:calc(2rem + env(safe-area-inset-bottom))}h1,h2,p{margin:0}h1{font-family:Georgia,serif;line-height:1.04;font-size:clamp(2.5rem,8vw,4.7rem);text-transform:uppercase;letter-spacing:-.045em;color:var(--gold);text-shadow:0 3px 0 #745125,0 8px 26px #0009}h2{font-size:clamp(1.6rem,4vw,2.6rem);line-height:1.16;overflow-wrap:anywhere}.hero{text-align:center;padding:1.7rem 0 1.3rem}.crown{font-size:2.6rem;line-height:1.1}.eyebrow{font-size:.77rem;letter-spacing:.19em;font-weight:900;color:var(--gold);text-transform:uppercase;margin:.6rem 0}.muted{color:var(--muted)}.panel{padding:1.25rem;border-radius:20px;border:1px solid var(--line);background:linear-gradient(150deg,#1d342aeb,#102019ed);box-shadow:0 12px 40px #0004;margin:1rem 0}.stack{display:grid;gap:.8rem}.buttons{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}.buttons>*{flex:1}.status{font-size:.9rem;color:var(--muted);overflow-wrap:anywhere}.tag{display:inline-block;background:#5c2830;color:#ffe9cf;border-radius:100px;padding:.3rem .8rem;font-weight:900;letter-spacing:.1em;font-size:.73rem}.question{white-space:pre-wrap;overflow-wrap:anywhere}.options{display:grid;gap:.75rem}.choice{position:relative;overflow:hidden;text-align:left;isolation:isolate;border:1px solid var(--line);border-radius:12px;padding:1rem;background:#203d30;overflow-wrap:anywhere}.choice b{position:relative}.choice.selected{border:2px solid var(--gold);color:var(--gold)}.fill{position:absolute;inset:0 auto 0 0;background:#b88a394a;z-index:-1}.timer{font-size:clamp(1.8rem,5vw,4rem);font-variant-numeric:tabular-nums;font-weight:900;color:var(--gold)}.alert{position:fixed;inset:0;background:radial-gradient(ellipse,#ad293d,#500f20 80%);z-index:5;display:grid;place-content:center;text-align:center;padding:2rem;color:#fff4ce;pointer-events:none;animation:reveal .4s ease-out}.alert h2{font-size:clamp(3rem,9vw,10rem);text-transform:uppercase;line-height:.98;font-family:Georgia,serif;text-shadow:0 7px 0 #682026}.alert p{font-size:clamp(1.2rem,4vw,3rem);font-weight:850;margin:1rem} @keyframes reveal{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}[hidden]{display:none!important}.tv main{max-width:1500px;display:grid;min-height:calc(100dvh - 65px);align-content:center;padding:2vw 5vw}.tv .hero{padding:0 0 1vw}.tv h1{font-size:clamp(3rem,7vw,8rem)}.tv #stage{padding:2vw 3vw;text-align:center}.tv #stage h2{font-size:clamp(2rem,4.7vw,5.5rem)}.tv .question{font-size:clamp(1.25rem,2.4vw,2.8rem)}.tv .options{grid-template-columns:repeat(2,minmax(0,1fr));font-size:clamp(1.15rem,2.3vw,2.5rem)}.tv .choice{padding:1.2vw}.tv #controls,.tv #modes{display:none}.tv .hero.compact h1{font-size:clamp(1.7rem,3.8vw,4rem)}.tv .hero.compact .crown{display:none}.tv .hero.compact .eyebrow{margin:.2rem}.tv header{padding:.35rem 1rem}.tv .hint{font-size:clamp(1rem,1.8vw,2rem)}.tv .options.many{grid-template-columns:repeat(3,minmax(0,1fr));font-size:clamp(1rem,1.6vw,1.8rem)}.tv .status{font-size:1rem}.tv .panel{margin:.5rem 0}@media(max-width:600px){header .mark{display:none}header .buttons{flex:none}.buttons>*{min-width:8rem}.tv .options.many{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=3"></head>
-<body><header><a href="../">← Paquillo Events</a><span class="mark">Edición especial · 19.12.2026</span><div class="buttons" id="tvtools" hidden><button id="sound">🔊 Avisos ON · Silenciar</button><button id="fullscreen">⛶ Pantalla completa</button><button id="tvSync">↻ Sincronizar ahora</button></div><span id="who" class="status"></span></header>
+<body><header><a href="../">← Paquillo Events</a><span class="mark">Edición especial · 19.12.2026</span><div class="buttons" id="tvtools" hidden><button id="unlockAudio" hidden>🔊 Activar audio en esta TV</button><button id="sound">🔊 Avisos ON · Silenciar</button><button id="fullscreen">⛶ Pantalla completa</button><button id="tvSync">↻ Sincronizar ahora</button></div><span id="who" class="status"></span></header>
 <main><div class="hero" id="hero"><img class="jj-brand-logo" src="jj-logo.svg" alt="Emblema oficial JJ"><div class="eyebrow">Paquillo · Christmas edition</div><h1>Los Jefes<br> de la Navidad</h1><p class="muted" style="margin-top:.65rem">JJ organizan. Vosotros obedecéis. La dignidad es opcional.</p></div>
 <div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a></div>
 <section class="panel stack" id="stage" aria-live="polite"><h2>Conectando con Paquillo…</h2><p class="muted">Recuperando tu sesión.</p></section>
@@ -17,10 +17,10 @@
 <script src="jj-banks.js?v=6.2"></script>
 <script src="jj-games.js?v=7.2"></script>
 <script src="phase7-1.js?v=1.5"></script>
-<script src="initial-alert.js?v=3"></script>
-<script src="phase7.js?v=7.8"></script>
+<script src="initial-alert.js?v=4"></script>
+<script src="phase7.js?v=7.9"></script>
 <script src="tv-layout.js?v=2"></script>
-<script src="quick-control.js?v=3"></script>
+<script src="quick-control.js?v=audio2"></script>
 <script src="private-presentation.js?v=12"></script>
 <script>
 (()=>{'use strict';
@@ -30,7 +30,7 @@ const room=new URLSearchParams(location.search).get('room')==='rehearsal'?'rehea
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,soundOn=true,alertTimer=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
 let rtStatus='conectando',lastSyncAt=0,syncError='',wakeLock=null,wakeRequested=false,syncTimer=null;
-let phase7=false,phase7Output=null,dj=null,alertAudio=null,finishAudio=null,privatePlaying=false,initialAlertIds=new Set(),phase6=false,jjProjection=null,phase4=false,mediaUpdate=null,phase3=false,textDraft='',renderKey='',timerStart=null,lastPhase='',hostRefresh=null,tvRenderSignature='';
+let phase7=false,phase7Output=null,dj=null,alertAudio=null,finishAudio=null,privatePlaying=false,initialAlertIds=new Set(),phase6=false,jjProjection=null,phase4=false,mediaUpdate=null,phase3=false,textDraft='',renderKey='',timerStart=null,hostRefresh=null,tvRenderSignature='';
 document.body.classList.toggle('tv',mode==='tv');document.body.classList.toggle('host-mode',mode==='host');
 if(mode==='tv')window.NavidadTVLayout?.mount(stage);
 if(mode==='host'){const controls=$('controls');stage.before(controls);controls.before($('message'));controls.before($('connection'));}
@@ -40,28 +40,50 @@ function showSyncStatus(){if(mode!=='tv')return;const age=lastSyncAt?Math.floor(
 async function keepScreenAwake(){if(!wakeRequested||mode!=='tv'||document.hidden||!navigator.wakeLock)return;try{if(!wakeLock||wakeLock.released)wakeLock=await navigator.wakeLock.request('screen')}catch(_){} }
 $('tvSync').onclick=()=>{sync();phase7Output?.poll();dj?.poll()};
 function fail(t){tvRenderSignature='';stage.replaceChildren(el('h2','No se puede entrar'),el('p',t,'muted'));const a=el('a','Volver a Paquillo Events','action');a.href='../';stage.append(a)}
-async function sound(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Este navegador no admite sonido');audio=audio||new AC();await audio.resume();if(audio.state!=='running')throw Error('No se pudo activar el sonido');}
-function paintSound(){
- const b=$('sound');b.textContent=soundOn?'🔊 Avisos ON · Silenciar':'🔇 Avisos OFF · Activar';
- b.setAttribute('aria-pressed',String(soundOn));
- b.title=soundOn&&audio?.state!=='running'?'Sonido habilitado. El navegador puede requerir un clic en la TV.':'Activar o silenciar avisos y efectos de JJ (Spotify tiene sus propios mandos).';
+const soundKey='jj:tv:avisos:'+room;
+function soundContext(){
+ if(!audio){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw Error('Este navegador no admite sonido');
+  audio=new AC();
+  audio.addEventListener('statechange',paintSound);
+ }
+ return audio;
 }
-async function unlockSound(){if(mode!=='tv'||!soundOn)return;try{const ready=sound();alertAudio?.unlock();finishAudio?.unlock();await ready;paintSound();wakeRequested=true;keepScreenAwake()}catch(_){paintSound()}}
-$('sound').onclick=async()=>{
- soundOn=!soundOn;paintSound();
- if(!soundOn){alertAudio?.stop();finishAudio?.stop();phase7Output?.muteAlerts();try{await audio?.suspend()}catch(_){}return}
- try{const ready=sound();alertAudio?.unlock();finishAudio?.unlock();await ready;say('');wakeRequested=true;keepScreenAwake()}catch(e){say(e.message)}finally{paintSound()}
+function paintSound(){
+ const b=$('sound');
+ b.textContent=soundOn?'🔊 Avisos ON · Silenciar':'🔇 Avisos OFF · Activar';
+ b.setAttribute('aria-pressed',String(soundOn));
+ $('unlockAudio').hidden=!soundOn||audio?.state==='running';
+}
+function unlockSound(){
+ if(mode!=='tv'||!soundOn)return;
+ try{
+  const ac=soundContext();
+  if(ac.state!=='running')ac.resume().then(paintSound,paintSound);
+  paintSound();
+ }catch(e){say(e.message)}
+}
+$('unlockAudio').onclick=unlockSound;
+$('sound').onclick=()=>{
+ soundOn=!soundOn;
+ try{localStorage.setItem(soundKey,soundOn?'on':'off')}catch(_){}
+ if(soundOn)unlockSound();
+ else{phase7Output?.muteAlerts();alertAudio?.stop();finishAudio?.stop()}
+ paintSound();
 };
 if(mode==='tv'){
+ try{soundOn=localStorage.getItem(soundKey)!=='off'}catch(_){}
  paintSound();
- // Solicita audio al arrancar. Si el navegador bloquea autoplay, el primer gesto
- // sobre la página lo desbloquea sin que haga falta pulsar un botón de activación.
- const gesture=e=>{if(soundOn&&!e.target?.closest?.('#sound'))unlockSound()};
- document.addEventListener('pointerdown',gesture,{capture:true});
+ const gesture=e=>{
+  if(!e.target?.closest?.('#sound, #unlockAudio'))unlockSound();
+  wakeRequested=true;keepScreenAwake();
+ };
+ document.addEventListener('click',gesture,{capture:true});
  document.addEventListener('keydown',gesture,{capture:true});
 }
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('Usa el modo pantalla completa del navegador (F11 en PC).')}};
-function reveal(data){if(mode!=='tv')return;finishAudio?.stop();clearTimeout(alertTimer);const expected=alertAudio?.duration()||7776;dj?.activity({alertMs:expected+250});const alert=$('alert');alert.querySelector('h2').textContent=data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';alert.querySelector('p').textContent=data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';alert.hidden=false;stage.classList.add('show-awaiting');const ms=alertAudio?alertAudio.play({enabled:soundOn}):expected;alertTimer=setTimeout(()=>{alert.hidden=true;stage.classList.remove('show-awaiting')},ms)}
+function reveal(data){if(mode!=='tv')return;phase7Output?.muteAlerts();finishAudio?.stop();clearTimeout(alertTimer);const expected=alertAudio?.duration()||7776;dj?.activity({alertMs:expected+250});const alert=$('alert');alert.querySelector('h2').textContent=data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';alert.querySelector('p').textContent=data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';alert.hidden=false;stage.classList.add('show-awaiting');const ms=alertAudio?alertAudio.play({enabled:soundOn}):expected;alertTimer=setTimeout(()=>{alert.hidden=true;stage.classList.remove('show-awaiting')},ms)}
 function expired(){return !!state?.deadline&&Date.now()>=Date.parse(state.deadline)}
 function clock(){const n=$('timer');if(n&&state?.deadline){let s=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now())/1000));n.textContent=s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Tiempo terminado';const bar=$('timerBar');if(bar)bar.style.width=Math.max(0,Math.min(100,100*(Date.parse(state.deadline)-Date.now())/Math.max(1000,Date.parse(state.deadline)-(state.started_at?Date.parse(state.started_at):(timerStart||Date.now())))))+'%';if(!s)stage.querySelectorAll('button.choice,.buzzer-button,#writtenSubmit,#writtenAnswer').forEach(b=>b.disabled=true)}}
 function render(){
@@ -114,7 +136,14 @@ async function sync(){
  if(mode==='tv'&&data.alert_id){initialAlertIds.add(data.alert_id);if(initialAlertIds.size>64)initialAlertIds.delete(initialAlertIds.values().next().value)}
  if(!initial&&data.alert_id&&lastAlert!==data.alert_id&&data.phase==='open')reveal(data);
  if(mode==='tv'&&data.phase!=='open'&&!$('alert').hidden){clearTimeout(alertTimer);alertAudio?.stop();$('alert').hidden=true;stage.classList.remove('show-awaiting')}
- if(state?.round_id!==data.round_id)timerStart=Date.now();if(mode==='tv'&&lastPhase==='open'&&['closed','idle','ranking'].includes(data.phase)&&!privatePlaying&&soundOn){alertAudio?.stop();if(finishAudio){dj?.activity({alertMs:finishAudio.duration()+200});finishAudio.playReady({enabled:true,beforePlay:ms=>dj?.activity({alertMs:ms+200})}).catch(e=>say('No se pudieron reproducir los aplausos: '+e.message))}else say('No está disponible el sonido de aplausos.')}lastPhase=data.phase;lastAlert=data.alert_id;initial=false;state=data;dj?.reconcile();render();syncError='';lastSyncAt=Date.now();if(mode==='tv')showSyncStatus();else conn('● Sesión conectada');if(hostRefresh)hostRefresh();if(mediaUpdate)mediaUpdate(state);
+ if(state?.round_id!==data.round_id)timerStart=Date.now();
+ // Official finish can commit directly to idle. An observed closed phase
+ // already played applause, so closed -> idle does not repeat it.
+ if(mode==='tv'&&state?.phase==='open'&&state.round_id&&['closed','idle','ranking'].includes(data.phase)&&!privatePlaying&&soundOn){
+  phase7Output?.muteAlerts();alertAudio?.stop();
+  void finishAudio?.playReady({beforePlay:ms=>dj?.activity({alertMs:ms+200})});
+ }
+ lastAlert=data.alert_id;initial=false;state=data;dj?.reconcile();render();syncError='';lastSyncAt=Date.now();if(mode==='tv')showSyncStatus();else conn('● Sesión conectada');if(hostRefresh)hostRefresh();if(mediaUpdate)mediaUpdate(state);
  }catch(e){syncError=e.message||'Conexión interrumpida';conn('Sin sincronizar · '+syncError+' · reintentando automáticamente');if(!host||!state){state=null;ownReady=false;fail('La sesión de Navidad no está disponible o se ha cerrado.');}else{ownReady=false;}}
  finally{clearTimeout(timeout);syncing=false;if(queued){queued=false;sync()}}
 }
@@ -146,7 +175,7 @@ async function init(){
  }
  let phase7Reason='';
  if(host){const p7=await client.rpc('nav7_ready');phase7=!p7.error&&p7.data===true&&!!window.NavidadPhase7;phase7Reason=phase7?'':'Falta activar phase7.sql o cargar la nueva versión de la web.';}
- if(host&&['host','tv'].includes(mode)&&window.NavidadAlert){alertAudio=window.NavidadAlert.create({client,getAudio:()=>audio,notify:say});alertAudio.preload();if(mode==='tv'){finishAudio=window.NavidadAlert.create({client,getAudio:()=>audio,notify:say,kind:'finish'});finishAudio.preload();}}
+ if(host&&['host','tv'].includes(mode)&&window.NavidadAlert){alertAudio=window.NavidadAlert.create({client,getAudio:soundContext,notify:say});alertAudio.preload();if(mode==='tv'){finishAudio=window.NavidadAlert.create({client,getAudio:soundContext,notify:say,kind:'finish'});finishAudio.preload();}}
  if(phase6&&host&&mode==='tv')jjProjection=window.NavidadJJ.tvProject({client,mode,stage});
  if(phase4&&host&&['host','tv'].includes(mode))mediaUpdate=window.NavidadPhase4.mediaScreen({client,mode,notify:say,onActivity:a=>dj?.activity(a),isAlertVisible:()=>!$('alert').hidden});
  $('who').textContent+=(room==='rehearsal'?' · ENSAYO':' · SESIÓN REAL');
@@ -160,7 +189,7 @@ async function init(){
  if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say,getState:()=>state,phase6,alertAudio}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
  if(phase7&&host&&mode==='tv'){
   if(window.NavidadDJ){const p71=await client.rpc('nav71_ready');if(!p71.error&&p71.data===true)dj=window.NavidadDJ.tv({client,room,getState:()=>state,notify:say});}
-  phase7Output=window.NavidadPhase7.output({client,room,getAudio:()=>audio,notify:say,onActivity:a=>dj?.activity(a),soundEnabled:()=>soundOn,isInitialAlert:id=>initialAlertIds.has(id),isAlertVisible:()=>!$('alert').hidden,onStopInitialAlert:()=>{if(!$('alert').hidden)alertAudio?.stop();finishAudio?.stop()}});
+  phase7Output=window.NavidadPhase7.output({client,room,alertAudio,finishAudio,notify:say,onActivity:a=>dj?.activity(a),soundEnabled:()=>soundOn&&!privatePlaying,isInitialAlert:id=>initialAlertIds.has(id),isAlertVisible:()=>!$('alert').hidden,onStopAlerts:()=>{if(!privatePlaying)alertAudio?.stop();finishAudio?.stop()}});
   // Confirmaciones opcionales del reproductor; no son necesarias para los mandos básicos.
   const p72=await client.rpc('nav72_ready');
   if(!p72.error&&p72.data===true){
@@ -169,7 +198,7 @@ async function init(){
    setInterval(report,2000);report();
   }
  }
- if(privateAccess&&mode==='tv')window.NavidadPrivate.tv({client,room,user,getAudio:()=>audio,soundEnabled:()=>soundOn,alertAudio,onActivity:active=>{privatePlaying=active;if(active)finishAudio?.stop();dj?.activity({privateMedia:active})}});
+ if(privateAccess&&mode==='tv')window.NavidadPrivate.tv({client,room,user,getAudio:()=>audio,soundEnabled:()=>soundOn,alertAudio,onActivity:active=>{privatePlaying=active;if(active){phase7Output?.muteAlerts();finishAudio?.stop();}dj?.activity({privateMedia:active})}});
  if(phase4&&host&&['host','tv'].includes(mode))window.NavidadPhase4.runner({client,room,onLaunch:sync,notify:say});
  if(phase6&&host&&['host','tv'].includes(mode))window.NavidadJJ.watch({client,room,mode,onSync:sync,notify:say});
  // El respaldo HTTP no depende de la suscripción Realtime ni de que el PC esté enfocado.
