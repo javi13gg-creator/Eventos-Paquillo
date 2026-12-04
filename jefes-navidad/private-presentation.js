@@ -23,7 +23,24 @@ function presentation({client,data,preview=false,onClose=()=>{},onActivity=()=>{
   later(()=>{startMusic();next()},ms);
  }
  function startMusic(){if(!audioUrl||dead)return;audio=E('audio');audio.src=audioUrl;audio.preload='auto';audio.volume=.85;shell.append(audio);audio.play().catch(()=>{if(dead)return;const b=button('▶ Activar música',async()=>{await audio.play();b.remove()},()=>{},'nav-presentation-audio');shell.append(b)})}
- function next(){if(stage<slides.length){reset('nav-presentation-slide');canvas.append(E('div',slides[stage++],'nav-presentation-line'));later(next,3200);return}final()}
+ function next(){
+  if(stage>=slides.length){final();return}
+  reset('nav-presentation-slide nav-presentation-story');
+  const index=stage++,card=E('div',null,'nav-slide-card');
+  canvas.dataset.story=index===0?'opening':'reveal';
+  const mark=E('img',null,'nav-slide-mark');mark.src='jj-logo.svg';mark.alt='';
+  const top=E('div',null,'nav-slide-kicker');top.append(E('span','✦'),E('span','Atención, Paquillos'),E('span','✦'));
+  const line=E('div',slides[index],'nav-presentation-line');
+  if(slides[index].length>120)line.classList.add('nav-slide-long');
+  const ornament=E('div',null,'nav-slide-ornament');ornament.append(E('span','◆'));
+  const dots=E('div',null,'nav-slide-progress');dots.setAttribute('aria-hidden','true');
+  for(let i=0;i<slides.length;i++){const dot=E('span');dot.className=i===index?'current':i<index?'past':'';dots.append(dot)}
+  card.append(mark,top,ornament,line,dots);
+  const corners=E('div',null,'nav-slide-corners');corners.setAttribute('aria-hidden','true');
+  for(let i=0;i<4;i++)corners.append(E('span'));
+  canvas.append(corners,card);
+  later(next,4200);
+ }
  function final(){if(dead)return;clearTimeout(timeout);reset('nav-presentation-final');if(photo){reset('nav-presentation-full-image');const img=E('img',null,'nav-presentation-poster');img.alt='Imagen final de la presentación';img.addEventListener('error',()=>{photo='';final()},{once:true});img.src=photo;canvas.append(img);return}const text=E('div',null,'nav-presentation-final-text');text.append(E('div',valid(data.headline),'nav-presentation-headline'),E('div',valid(data.names),'nav-presentation-names'),E('div',valid(data.date),'nav-presentation-date'));if(data.time)text.append(E('div',valid(data.time),'nav-presentation-time'));if(data.place)text.append(E('div',valid(data.place),'nav-presentation-place'));if(data.footer)text.append(E('p',valid(data.footer),'nav-presentation-footer'));canvas.append(text)}
  if(preview)shell.append(button('✕ Cerrar vista previa',close,()=>{},'nav-presentation-exit'));
  onActivity(true);reset('nav-presentation-slide');canvas.append(E('p','Preparando presentación…'));
@@ -36,7 +53,7 @@ function host({client,room,user,parent,notify,getState=()=>null,phase6=false,ale
  const status=E('p','Cargando…','muted'),note=E('p','','central-note');note.hidden=true;const form=E('div',null,'stack');
  const report=t=>{note.hidden=!t;note.textContent=t};root.append(E('h3','🔒 Presentación privada'),E('p','Solo tu cuenta puede consultar, editar y lanzar este contenido. La TV debe usar tu sesión.','muted'),status,note);
  const fields={};
- for(const [key,label] of [['intro','Texto de la alerta inicial'],['slides','Escenas rápidas (una línea por escena · 3,2 s)'],['headline','Titular final'],['names','Nombres / subtítulo'],['date','Fecha'],['time','Hora'],['place','Lugar'],['footer','Mensaje final']]){
+ for(const [key,label] of [['intro','Texto de la alerta inicial'],['slides','Escenas (una línea por escena · 4,2 s)'],['headline','Titular final'],['names','Nombres / subtítulo'],['date','Fecha'],['time','Hora'],['place','Lugar'],['footer','Mensaje final']]){
   const el=E(key==='slides'?'textarea':'input');if(key!=='slides')el.type='text';el.maxLength=key==='slides'?1760:220;el.oninput=()=>dirty=true;fields[key]=el;const l=E('label',label);l.append(el);form.append(l);
  }
  const fileFields={};
