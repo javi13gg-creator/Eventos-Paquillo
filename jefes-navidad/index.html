@@ -13,14 +13,15 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="central.js?v=7.3"></script>
 <script src="phase3.js?v=3"></script>
-<script src="phase4.js?v=4.2"></script>
+<script src="phase4.js?v=4.3"></script>
 <script src="jj-banks.js?v=6.2"></script>
-<script src="jj-games.js?v=7.1"></script>
+<script src="jj-games.js?v=7.2"></script>
 <script src="phase7-1.js?v=1.5"></script>
-<script src="phase7.js?v=7.5"></script>
+<script src="initial-alert.js?v=1"></script>
+<script src="phase7.js?v=7.6"></script>
 <script src="tv-layout.js?v=2"></script>
 <script src="quick-control.js?v=2"></script>
-<script src="private-presentation.js?v=6"></script>
+<script src="private-presentation.js?v=7"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -29,7 +30,7 @@ const room=new URLSearchParams(location.search).get('room')==='rehearsal'?'rehea
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,soundOn=true,alertTimer=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
 let rtStatus='conectando',lastSyncAt=0,syncError='',wakeLock=null,wakeRequested=false,syncTimer=null;
-let phase7=false,phase7Output=null,dj=null,phase6=false,jjProjection=null,phase4=false,mediaUpdate=null,phase3=false,textDraft='',renderKey='',timerStart=null,lastPhase='',hostRefresh=null,tvRenderSignature='';
+let phase7=false,phase7Output=null,dj=null,alertAudio=null,initialAlertIds=new Set(),phase6=false,jjProjection=null,phase4=false,mediaUpdate=null,phase3=false,textDraft='',renderKey='',timerStart=null,lastPhase='',hostRefresh=null,tvRenderSignature='';
 document.body.classList.toggle('tv',mode==='tv');document.body.classList.toggle('host-mode',mode==='host');
 if(mode==='tv')window.NavidadTVLayout?.mount(stage);
 if(mode==='host'){const controls=$('controls');stage.before(controls);controls.before($('message'));controls.before($('connection'));}
@@ -46,11 +47,11 @@ function paintSound(){
  b.setAttribute('aria-pressed',String(soundOn));
  b.title=soundOn&&audio?.state!=='running'?'Sonido habilitado. El navegador puede requerir un clic en la TV.':'Activar o silenciar avisos y efectos de JJ (Spotify tiene sus propios mandos).';
 }
-async function unlockSound(){if(mode!=='tv'||!soundOn)return;try{await sound();paintSound();wakeRequested=true;keepScreenAwake()}catch(_){paintSound()}}
+async function unlockSound(){if(mode!=='tv'||!soundOn)return;try{const ready=sound();alertAudio?.unlock();await ready;paintSound();wakeRequested=true;keepScreenAwake()}catch(_){paintSound()}}
 $('sound').onclick=async()=>{
  soundOn=!soundOn;paintSound();
- if(!soundOn){phase7Output?.muteAlerts();try{await audio?.suspend()}catch(_){}return}
- try{await sound();if(soundOn)chime();say('');wakeRequested=true;keepScreenAwake()}catch(e){say(e.message)}finally{paintSound()}
+ if(!soundOn){alertAudio?.stop();phase7Output?.muteAlerts();try{await audio?.suspend()}catch(_){}return}
+ try{const ready=sound();alertAudio?.unlock();await ready;if(soundOn)chime();say('');wakeRequested=true;keepScreenAwake()}catch(e){say(e.message)}finally{paintSound()}
 };
 if(mode==='tv'){
  paintSound();
@@ -61,7 +62,7 @@ if(mode==='tv'){
  document.addEventListener('keydown',gesture,{capture:true});
 }
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('Usa el modo pantalla completa del navegador (F11 en PC).')}};
-function reveal(data){if(mode!=='tv')return;dj?.activity({alertMs:4500});clearTimeout(alertTimer);const alert=$('alert');alert.querySelector('h2').textContent=data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';alert.querySelector('p').textContent=data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';alert.hidden=false;stage.classList.add('show-awaiting');if(!phase7)chime();alertTimer=setTimeout(()=>{alert.hidden=true;stage.classList.remove('show-awaiting')},4200)}
+function reveal(data){if(mode!=='tv')return;clearTimeout(alertTimer);const expected=alertAudio?.duration()||7776;dj?.activity({alertMs:expected+250});const alert=$('alert');alert.querySelector('h2').textContent=data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';alert.querySelector('p').textContent=data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';alert.hidden=false;stage.classList.add('show-awaiting');const ms=alertAudio?alertAudio.play({enabled:soundOn,fallback:chime}):(chime(),expected);alertTimer=setTimeout(()=>{alert.hidden=true;stage.classList.remove('show-awaiting')},ms)}
 function expired(){return !!state?.deadline&&Date.now()>=Date.parse(state.deadline)}
 function clock(){const n=$('timer');if(n&&state?.deadline){let s=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now())/1000));n.textContent=s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Tiempo terminado';const bar=$('timerBar');if(bar)bar.style.width=Math.max(0,Math.min(100,100*(Date.parse(state.deadline)-Date.now())/Math.max(1000,Date.parse(state.deadline)-(state.started_at?Date.parse(state.started_at):(timerStart||Date.now())))))+'%';if(!s)stage.querySelectorAll('button.choice,.buzzer-button,#writtenSubmit,#writtenAnswer').forEach(b=>b.disabled=true)}}
 function render(){
@@ -111,7 +112,9 @@ async function sync(){
  const {data,error}=await client.from('nav2_state').select('*').eq('room',room).abortSignal(controller.signal).maybeSingle();if(error)throw error;
  if(!data){syncError='Sesión no disponible';lastSyncAt=0;state=null;ownReady=false;if(mediaUpdate)mediaUpdate(null);if(jjProjection)jjProjection(null);fail('La sesión está cerrada o no está disponible.');return;}
  if(mode==='play'&&(ownRound!==data.round_id||!ownReady)){if(ownRound!==data.round_id)textDraft='';own=null;ownRound=data.round_id;ownReady=false;if(data.round_id&&['vote','quiz'].includes(data.kind)){const v=await client.rpc('nav2_my_vote',{p_room:room,p_round:data.round_id});if(v.error)throw v.error;own=v.data??null}else if(phase3&&data.round_id&&['text','buzzer'].includes(data.kind)){const v=await client.rpc('nav3_my_answer',{p_room:room,p_round:data.round_id});if(v.error)throw v.error;own=v.data??null}ownReady=true}
+ if(mode==='tv'&&data.alert_id){initialAlertIds.add(data.alert_id);if(initialAlertIds.size>64)initialAlertIds.delete(initialAlertIds.values().next().value)}
  if(!initial&&data.alert_id&&lastAlert!==data.alert_id&&data.phase==='open')reveal(data);
+ if(mode==='tv'&&data.phase!=='open'&&!$('alert').hidden){clearTimeout(alertTimer);alertAudio?.stop();$('alert').hidden=true;stage.classList.remove('show-awaiting')}
  if(state?.round_id!==data.round_id)timerStart=Date.now();if(mode==='tv'&&lastPhase==='open'&&data.phase==='closed'){dj?.activity({alertMs:2200});chime();}lastPhase=data.phase;lastAlert=data.alert_id;initial=false;state=data;dj?.reconcile();render();syncError='';lastSyncAt=Date.now();if(mode==='tv')showSyncStatus();else conn('● Sesión conectada');if(hostRefresh)hostRefresh();if(mediaUpdate)mediaUpdate(state);
  }catch(e){syncError=e.message||'Conexión interrumpida';conn('Sin sincronizar · '+syncError+' · reintentando automáticamente');if(!host||!state){state=null;ownReady=false;fail('La sesión de Navidad no está disponible o se ha cerrado.');}else{ownReady=false;}}
  finally{clearTimeout(timeout);syncing=false;if(queued){queued=false;sync()}}
@@ -144,8 +147,9 @@ async function init(){
  }
  let phase7Reason='';
  if(host){const p7=await client.rpc('nav7_ready');phase7=!p7.error&&p7.data===true&&!!window.NavidadPhase7;phase7Reason=phase7?'':'Falta activar phase7.sql o cargar la nueva versión de la web.';}
+ if(host&&['host','tv'].includes(mode)&&window.NavidadAlert){alertAudio=window.NavidadAlert.create({client,getAudio:()=>audio,notify:say});alertAudio.preload();}
  if(phase6&&host&&mode==='tv')jjProjection=window.NavidadJJ.tvProject({client,mode,stage});
- if(phase4&&host&&['host','tv'].includes(mode))mediaUpdate=window.NavidadPhase4.mediaScreen({client,mode,notify:say,onActivity:a=>dj?.activity(a)});
+ if(phase4&&host&&['host','tv'].includes(mode))mediaUpdate=window.NavidadPhase4.mediaScreen({client,mode,notify:say,onActivity:a=>dj?.activity(a),isAlertVisible:()=>!$('alert').hidden});
  $('who').textContent+=(room==='rehearsal'?' · ENSAYO':' · SESIÓN REAL');
  $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';if(mode==='tv'&&host)unlockSound();
  for(const a of $('modes').querySelectorAll('a'))a.href+= '&room='+room;
@@ -154,10 +158,10 @@ async function init(){
  if(host&&['host','tv'].includes(mode)&&window.NavidadPrivate){
   try{const p=await client.rpc('nav73_allowed');privateAccess=!p.error&&p.data===true}catch(_){}
  }
- if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say,getState:()=>state,phase6}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
+ if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say,getState:()=>state,phase6,alertAudio}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
  if(phase7&&host&&mode==='tv'){
   if(window.NavidadDJ){const p71=await client.rpc('nav71_ready');if(!p71.error&&p71.data===true)dj=window.NavidadDJ.tv({client,room,getState:()=>state,notify:say});}
-  phase7Output=window.NavidadPhase7.output({client,room,getAudio:()=>audio,notify:say,onActivity:a=>dj?.activity(a),soundEnabled:()=>soundOn});
+  phase7Output=window.NavidadPhase7.output({client,room,getAudio:()=>audio,notify:say,onActivity:a=>dj?.activity(a),soundEnabled:()=>soundOn,isInitialAlert:id=>initialAlertIds.has(id),isAlertVisible:()=>!$('alert').hidden,onStopInitialAlert:()=>{if(!$('alert').hidden)alertAudio?.stop()}});
   // Confirmaciones opcionales del reproductor; no son necesarias para los mandos básicos.
   const p72=await client.rpc('nav72_ready');
   if(!p72.error&&p72.data===true){
@@ -166,7 +170,7 @@ async function init(){
    setInterval(report,2000);report();
   }
  }
- if(privateAccess&&mode==='tv')window.NavidadPrivate.tv({client,room,user,getAudio:()=>audio,soundEnabled:()=>soundOn,onActivity:active=>dj?.activity({privateMedia:active})});
+ if(privateAccess&&mode==='tv')window.NavidadPrivate.tv({client,room,user,getAudio:()=>audio,soundEnabled:()=>soundOn,alertAudio,onActivity:active=>dj?.activity({privateMedia:active})});
  if(phase4&&host&&['host','tv'].includes(mode))window.NavidadPhase4.runner({client,room,onLaunch:sync,notify:say});
  if(phase6&&host&&['host','tv'].includes(mode))window.NavidadJJ.watch({client,room,mode,onSync:sync,notify:say});
  // El respaldo HTTP no depende de la suscripción Realtime ni de que el PC esté enfocado.
