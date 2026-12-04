@@ -3,7 +3,7 @@ window.NavidadQuick=(()=>{
 'use strict';
 const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
 const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
-const tones=[['classic','🔔 Señal clásica'],['fanfare','👑 Fanfarria'],['bells','🎄 Campanillas'],['alarm','🚨 Alarma'],['drum','🥁 Redoble'],['mystery','🕵️ Misterio'],['success','🏆 Victoria']];
+const tones=[['classic','🚨 Alerta de inicio'],['success','👏 Aplausos']];
 const labels={idle:'En espera',playing:'▶ Reproduciendo',paused:'⏸ Pausado',ended:'Finalizado',loading:'Cargando',blocked:'⚠️ Bloqueado: pulsa Play en TV',error:'⚠️ Error de reproducción',unconfirmed:'Abierto · reproducción sin confirmar'};
 const fmt=n=>{n=Math.max(0,Math.ceil(n||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 function confirmed(report,id,type){if(!report||!id||report[type+'_id']!==id)return null;return report[type]||null}
@@ -61,7 +61,7 @@ function mount({client,room,parent,control,getState,go,notify,phase6,phase7}){
   const out=output||{},actual=fresh()?report.status:null;
   if(music){let v=actual&&actual.playlist_id===dj?.playlist_id&&actual.revision===dj?.revision?actual.dj:null;music.value.textContent=!haveDJ?'DJ no activado':!dj?'Consultando…':v?labels[v]||v:dj.enabled?'▶ Reproducción habilitada':'⏸ Pausa solicitada';music.detail.textContent=dj?.playlist_id==='64TQSQoedKLkFK7GzkTiWu'?'LosReyesDeLaNavidad':dj?'Playlist configurada':'Instala fase 7.1';if(dj?.enabled&&dj.auto_pause)music.detail.textContent+=' · música tras el aviso si no hay multimedia';if(haveDJ&&!v)music.detail.textContent+=' · sin confirmar';enable(djPlay,!!dj&&(!dj.enabled||v!=='playing'));enable(djPause,!!dj&&dj.enabled)}
   if(media){const v=confirmed(actual,out.media_id,'media');media.value.textContent=out.media?out.media.title||'Multimedia':'Sin multimedia especial';media.detail.textContent=out.media?(v?labels[v]||v:'Orden de reproducción enviada · sin confirmar'):'Puedes lanzar un archivo sin cerrar la prueba';options(mediaPick,[['','Seleccionar vídeo o canción'],...assets.map(x=>[x.id,(x.kind==='video'?'🎬 ':'🎵 ')+x.title])]);enable(mediaPlay,!!mediaPick.value);enable(mediaStop,!!out.media);enable(mediaReplay,!!out.media?.id)}
-  if(sound){let recent=out.sound_at&&Date.now()-Date.parse(out.sound_at)<(out.sound?.tone?2300:22000),v=confirmed(actual,out.sound_id,'sound');sound.value.textContent=out.sound?.tone==='silence'||!out.sound?'Sin aviso':v?labels[v]||v:recent?'Aviso enviado · sin confirmar':'Último aviso enviado';sound.detail.textContent=out.sound?.title||tones.find(x=>x[0]===out.sound?.tone)?.[1]||'Efectos de los JJ';options(soundPick,[...tones,...assets.filter(a=>a.kind==='audio'&&['storage','direct'].includes(a.source)).map(a=>['asset:'+a.id,'🎵 '+a.title])]);enable(soundPlay,!!output);enable(soundStop,!!output)}
+  if(sound){let recent=out.sound_at&&Date.now()-Date.parse(out.sound_at)<(out.sound?.tone?12000:22000),v=confirmed(actual,out.sound_id,'sound');sound.value.textContent=out.sound?.tone==='silence'||!out.sound?'Sin aviso':v?labels[v]||v:recent?'Aviso enviado · sin confirmar':'Último aviso enviado';sound.detail.textContent=out.sound?.title||tones.find(x=>x[0]===out.sound?.tone)?.[1]||'Efectos de los JJ';options(soundPick,tones);enable(soundPlay,!!output);enable(soundStop,!!output)}
   enable(emergency,!!session&&phase6||phase7&&!!output||haveDJ&&!!dj);
  }
  async function poll(){
