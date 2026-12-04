@@ -24,7 +24,7 @@ window.NavidadPhase4=(()=>{
    file.value='';status.textContent='Archivo guardado: '+current.media_name;return current;
   }};
  }
- function mediaScreen({client,mode,notify,onActivity=()=>{}}){
+ function mediaScreen({client,mode,notify,onActivity=()=>{},isAlertVisible=()=>false}){
   if(!['tv','host'].includes(mode))return ()=>{};
   const stage=document.getElementById('stage'),box=el('section',null,'panel media-screen stack');box.hidden=true;const slot=mode==='tv'&&document.getElementById('tv-legacy-viewport');if(slot)slot.append(box);else stage.after(box);
   let desired=null,loaded=null,seq=0,player=null,loading=false,phase='idle';
@@ -52,7 +52,7 @@ window.NavidadPhase4=(()=>{
      box.append(btn('▶ Reproducir / repetir',async()=>{player.currentTime=0;await player.play()},notify),hint);
      if(mode==='tv'&&state.phase==='open'){
        const target=player;
-       setTimeout(()=>{if(token!==seq||player!==target||phase!=='open')return;target.play().then(()=>{hint.hidden=true}).catch(()=>{hint.hidden=false})},4500);
+       const autoplay=()=>{if(token!==seq||player!==target||phase!=='open')return;if(isAlertVisible()){setTimeout(autoplay,150);return}target.play().then(()=>{hint.hidden=true}).catch(()=>{hint.hidden=false})};setTimeout(autoplay,4500);
      }
     }
     box.append(btn('Recargar multimedia',()=>{const currentPhase=phase;reset();update({...state,phase:currentPhase})},notify));
