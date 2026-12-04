@@ -12,12 +12,13 @@ async function signed(client,path){if(!path)return '';return ck(await client.sto
 function button(t,fn,report,c){const b=E('button',t,c);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){report(e.message||String(e))}finally{b.disabled=false}};return b}
 function presentation({client,data,preview=false,onClose=()=>{},onActivity=()=>{},getAudio=()=>null,soundEnabled=()=>true,alertAudio=null}){
  const shell=E('div',null,'nav-presentation');shell.dataset.preview=String(preview);const canvas=E('div',null,'nav-presentation-canvas');shell.append(canvas);document.body.append(shell);
- let dead=false,timeout=null,audio=null,stage=0,photo='',audioUrl='';
+ let dead=false,timeout=null,audio=null,stage=0,photo='',audioUrl='',fitStory=null;
+ const resizeStory=()=>fitStory?.();window.addEventListener('resize',resizeStory);
  const slides=Array.isArray(data.slides)?data.slides.filter(x=>typeof x==='string').slice(0,8):[];
  function later(fn,ms){clearTimeout(timeout);timeout=setTimeout(()=>{if(!dead)fn()},ms)}
- function close(){if(dead)return;dead=true;clearTimeout(timeout);alertAudio?.stop();for(const p of [audio])if(p){p.pause();p.removeAttribute('src');p.load()}shell.remove();onActivity(false);onClose()}
- function reset(cls){canvas.className='nav-presentation-canvas '+cls;canvas.replaceChildren()}
- function showIntro(){reset('nav-presentation-intro');canvas.append(E('img',null,'nav-presentation-logo'),E('div','¡ATENCIÓN, PAQUILLOS!','nav-presentation-alert-title'),E('p',valid(data.intro)||'Nueva orden de los Jefes'));canvas.querySelector('img').src='jj-logo.svg';
+ function close(){if(dead)return;dead=true;clearTimeout(timeout);window.removeEventListener('resize',resizeStory);fitStory=null;alertAudio?.stop();for(const p of [audio])if(p){p.pause();p.removeAttribute('src');p.load()}shell.remove();onActivity(false);onClose()}
+ function reset(cls){fitStory=null;canvas.removeAttribute('style');canvas.className='nav-presentation-canvas '+cls;canvas.replaceChildren()}
+ function showIntro(){reset('nav-presentation-intro');canvas.append(E('img',null,'nav-presentation-logo'),E('div','¡ATENCIÓN, PAQUILLOS!','nav-presentation-alert-title'),E('p',valid(data.intro)||'Nueva orden de los Jefes'));const logo=canvas.querySelector('img');logo.src='jj-logo.svg';logo.width=112;logo.height=112;Object.assign(logo.style,{width:'min(18vw,21vh,200px)',height:'min(18vw,21vh,200px)',objectFit:'contain',maxWidth:'100%',flexShrink:'0'});
   const fallback=()=>{const ac=getAudio();if(ac?.state==='running'&&soundEnabled()){ [523,659,784,1047].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.14;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.18,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.24)})}};
   const ms=alertAudio?alertAudio.play({enabled:soundEnabled(),fallback}):(fallback(),window.NavidadAlert?.defaultMs||7776);
   later(()=>{startMusic();next()},ms);
@@ -28,17 +29,35 @@ function presentation({client,data,preview=false,onClose=()=>{},onActivity=()=>{
   reset('nav-presentation-slide nav-presentation-story');
   const index=stage++,card=E('div',null,'nav-slide-card');
   canvas.dataset.story=index===0?'opening':'reveal';
-  const mark=E('img',null,'nav-slide-mark');mark.src='jj-logo.svg';mark.alt='';
-  const top=E('div',null,'nav-slide-kicker');top.append(E('span','✦'),E('span','Atención, Paquillos'),E('span','✦'));
+  // Explicit viewport geometry keeps an SVG without intrinsic dimensions from expanding.
+  Object.assign(canvas.style,{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gridTemplateRows:'minmax(0,1fr)',placeItems:'stretch',placeContent:'stretch',padding:'6vh 7vw',gap:'0'});
+  Object.assign(card.style,{display:'grid',gridTemplateRows:'auto minmax(0,1fr) auto',gridTemplateColumns:'minmax(0,1fr)',alignContent:'stretch',justifyItems:'stretch',width:'100%',height:'100%',maxWidth:'none',minHeight:'0',gap:'clamp(8px,2vh,28px)'});
+  const header=E('div',null,'nav-story-header');
+  Object.assign(header.style,{display:'flex',justifyContent:'center',alignItems:'center',gap:'clamp(10px,1.5vw,25px)'});
+  const mark=E('img',null,'nav-slide-mark');mark.src='jj-logo.svg';mark.alt='';mark.width=64;mark.height=64;
+  Object.assign(mark.style,{width:'clamp(32px,6vh,72px)',height:'clamp(32px,6vh,72px)',maxWidth:'72px',maxHeight:'72px',objectFit:'contain',flex:'0 0 auto',display:'block',aspectRatio:'1 / 1'});
+  const top=E('div',null,'nav-slide-kicker');top.textContent='✦  Atención, Paquillos  ✦';header.append(mark,top);
+  const slot=E('div',null,'nav-story-text-slot');
+  Object.assign(slot.style,{display:'flex',alignItems:'center',justifyContent:'center',minHeight:'0',minWidth:'0',width:'100%',overflow:'hidden'});
   const line=E('div',slides[index],'nav-presentation-line');
-  if(slides[index].length>120)line.classList.add('nav-slide-long');
-  const ornament=E('div',null,'nav-slide-ornament');ornament.append(E('span','◆'));
+  Object.assign(line.style,{width:'100%',maxWidth:'100%',padding:'0',fontFamily:'Georgia,serif',fontWeight:'600',lineHeight:'1.15',letterSpacing:'-.025em',color:'#fff1d2',textAlign:'center',whiteSpace:'normal',overflowWrap:'anywhere',textShadow:'0 3px 20px #0007',animation:'none'});
+  slot.append(line);
+  const foot=E('div',null,'nav-story-footer'),ornament=E('div',null,'nav-slide-ornament');ornament.append(E('span','◆'));
   const dots=E('div',null,'nav-slide-progress');dots.setAttribute('aria-hidden','true');
   for(let i=0;i<slides.length;i++){const dot=E('span');dot.className=i===index?'current':i<index?'past':'';dots.append(dot)}
-  card.append(mark,top,ornament,line,dots);
+  foot.append(ornament,dots);card.append(header,slot,foot);
   const corners=E('div',null,'nav-slide-corners');corners.setAttribute('aria-hidden','true');
   for(let i=0;i<4;i++)corners.append(E('span'));
   canvas.append(corners,card);
+  fitStory=()=>{
+   if(!slot.isConnected)return;
+   const w=slot.clientWidth,h=slot.clientHeight;if(!w||!h)return;
+   // Use real available space and only reduce the font if the full phrase would overflow.
+   let size=Math.floor(Math.min(w*.085,h*.42,innerHeight*.15,160));
+   size=Math.max(16,size);line.style.fontSize=size+'px';
+   while(size>12&&(line.scrollHeight>h||line.scrollWidth>w)){size=Math.max(12,Math.floor(size*.94));line.style.fontSize=size+'px'}
+  };
+  fitStory();requestAnimationFrame(()=>fitStory?.());
   later(next,4200);
  }
  function final(){if(dead)return;clearTimeout(timeout);reset('nav-presentation-final');if(photo){reset('nav-presentation-full-image');const img=E('img',null,'nav-presentation-poster');img.alt='Imagen final de la presentación';img.addEventListener('error',()=>{photo='';final()},{once:true});img.src=photo;canvas.append(img);return}const text=E('div',null,'nav-presentation-final-text');text.append(E('div',valid(data.headline),'nav-presentation-headline'),E('div',valid(data.names),'nav-presentation-names'),E('div',valid(data.date),'nav-presentation-date'));if(data.time)text.append(E('div',valid(data.time),'nav-presentation-time'));if(data.place)text.append(E('div',valid(data.place),'nav-presentation-place'));if(data.footer)text.append(E('p',valid(data.footer),'nav-presentation-footer'));canvas.append(text)}
