@@ -8,10 +8,10 @@ const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
 const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
 function create({client,getAudio=()=>null,notify=()=>{},kind='initial'}){
  const {path,ms:expectedMs}=effects[kind]||effects.initial;
- let own=null,buffer=null,loading=null,source=null,lastFailure=0,controller=null;
+ let own=null,buffer=null,loading=null,source=null,lastFailure=0,controller=null,generation=0;
  function context(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;return getAudio()|| (own??=new AC())}
- async function preload(){
-  if(buffer)return true;if(loading)return loading;if(Date.now()-lastFailure<5000)return false;
+ async function preload(force=false){
+  if(buffer)return true;if(loading)return loading;if(!force&&Date.now()-lastFailure<5000)return false;
   loading=(async()=>{try{
    const ac=context();if(!ac)throw Error('Audio no disponible');
    const c=new AbortController();controller=c;const timer=setTimeout(()=>c.abort(),6500);
@@ -19,16 +19,17 @@ function create({client,getAudio=()=>null,notify=()=>{},kind='initial'}){
   }catch(_){lastFailure=Date.now();return false}finally{loading=null}})();return loading;
  }
  function unlock(){try{const ac=context();if(ac?.state==='suspended')ac.resume().catch(()=>{});preload()}catch(_){}}
- function stop(){if(source){const s=source;source=null;try{s.stop()}catch(_){}try{s.disconnect()}catch(_){}}}
+ function stop(){generation++;if(source){const s=source;source=null;try{s.stop()}catch(_){}try{s.disconnect()}catch(_){}}}
  function play({enabled=true,fallback=()=>{}}={}){
   stop();const ms=buffer?Math.round(buffer.duration*1000):expectedMs;
   if(!enabled)return ms;
   try{const ac=context();if(buffer&&ac?.state==='running'){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buffer;g.gain.value=.85;s.connect(g);g.connect(ac.destination);source=s;s.onended=()=>{if(source===s)source=null;try{s.disconnect();g.disconnect()}catch(_){}};s.start();return ms}}
   catch(_){}
-  if(!buffer){preload();fallback();notify('Aviso personalizado no cargado. Comprueba el archivo en la mesa de sonido.')}else{notify('Aviso habilitado: pulsa una vez en la TV para desbloquear el audio.')}
+  if(!buffer){preload();notify('No se pudo cargar '+(kind==='finish'?'aplausos.mp3':'alerta.mp3')+'. Comprueba el archivo en la mesa de sonido.')}else{notify('Aviso habilitado: pulsa una vez en la TV para desbloquear el audio.')}
   return ms;
  }
- return {preload,unlock,play,stop,duration:()=>buffer?Math.round(buffer.duration*1000):expectedMs};
+ async function playReady({enabled=true,beforePlay=()=>{}}={}){stop();const request=generation;if(!enabled)return {ok:false};if(!buffer)await preload(true);if(request!==generation)return {ok:false,cancelled:true};if(!buffer){notify('No se pudo cargar '+(kind==='finish'?'aplausos.mp3':'alerta.mp3')+'. Comprueba el archivo guardado en la mesa de sonido.');return {ok:false}}const ms=Math.round(buffer.duration*1000);beforePlay(ms);play({enabled});return {ok:!!source,ms};}
+ return {preload,unlock,play,playReady,stop,duration:()=>buffer?Math.round(buffer.duration*1000):expectedMs};
 }
 function settings({client,parent,notify=()=>{},kind='initial'}){
  const config=effects[kind]||effects.initial,path=config.path;
