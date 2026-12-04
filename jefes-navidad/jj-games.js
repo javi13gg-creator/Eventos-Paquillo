@@ -120,9 +120,9 @@ function wheel(stage,d){
  for(let j=0;j<ids.length;j++){let t=E('span',ids[j],'jj-wheel-label');let angle=(j+.5)*arc;t.style.transform='rotate('+angle+'deg) translateY(-145%) rotate('+(-angle)+'deg)';disk.append(t)}
  const pointer=E('div','▼','jj-wheel-pointer');box.append(E('h2','🎰 La ruleta de JJ'),pointer,disk,E('p','JJ no aceptan reclamaciones.','muted'));
  stage.classList.add('jj-spinning');stage.append(box);
- // La alerta previa dura 4,2 s. El giro queda pausado mientras está visible.
+ // El giro queda pausado mientras la alerta de inicio está visible.
  disk.addEventListener('animationend',()=>{box.remove();stage.classList.remove('jj-spinning')},{once:true});
- setTimeout(()=>{if(box.isConnected)box.remove();if(!stage.querySelector('.jj-wheel-box'))stage.classList.remove('jj-spinning')},11000);
+ const watchdog=()=>{if(!box.isConnected)return;if(stage.classList.contains('show-awaiting')){setTimeout(watchdog,1500);return}setTimeout(()=>{if(box.isConnected)box.remove();if(!stage.querySelector('.jj-wheel-box'))stage.classList.remove('jj-spinning')},6500)};setTimeout(watchdog,1000);
 }
 function tvProject({client,mode,stage}){
  let key='',sequence=0,renderFn=null,seenWheel=null;
