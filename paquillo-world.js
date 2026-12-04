@@ -168,6 +168,7 @@ function updateDuelNotice(){
  const latest=pending.map(d=>d.id).sort().join(',');
  const key='paqui-duel-seen-'+state.uid;
  let seen='';try{seen=localStorage.getItem(key)||''}catch(_){}
+ if(!latest||latest!==duelSeenKey)root.querySelector('.pw-duel-alert')?.remove();
  if(latest&&latest!==seen&&duelSeenKey!==latest){
   const bar=root.querySelector('.pw-shell');
   if(bar){
@@ -190,10 +191,20 @@ async function duelRpc(action,values={}){
  if(error){modal('<h2>⚠️ Reto no guardado</h2><p>'+esc(error.message)+'</p>');return false;}
  if(action==='create'&&data?.id){void db.functions.invoke('paquillo-duel-push',{body:{duel_id:data.id}}).then(({error:pushError})=>{if(pushError)console.info('Retos: push no disponible; la invitación seguirá visible en la app.',pushError.message)}).catch(()=>{});}
  await loadDuels();
- const screen=root.querySelector('[data-pw-screen="neighborhood"]');
- if(screen){screen.outerHTML=neighborhoodView();mountBurgos();}
- const games=root.querySelector('[data-pw-screen="games"]');if(games)games.outerHTML=gamesView();
+ renderDuelRows();
  return true;
+}
+function renderDuelRows(){
+ const list=root.querySelector('[data-pw-screen="challenges"] .pw-duels');
+ if(list)list.outerHTML=duelRows();
+}
+async function respondToDuel(btn,action,id){
+ if(btn.disabled)return;
+ const buttons=btn.closest('.pw-duel-row')?.querySelectorAll('button')||[btn];
+ for(const button of buttons)button.disabled=true;
+ try{await duelRpc(action,{id});}
+ catch(error){modal('<h2>⚠️ No se pudo actualizar el reto</h2><p>'+esc(error.message||error)+'</p><p>Actualiza los desafíos antes de volver a intentarlo.</p>');}
+ finally{for(const button of buttons)button.disabled=false;}
 }
 function duelRows(){
  const mine=duels.filter(d=>d.challenger===state.uid||d.opponent===state.uid).sort((a,b)=>{
@@ -335,7 +346,8 @@ function renderShell(){
   worldDailyWidget=window.PaquilloWorldDaily?.mount(host,{
    client:ctx?.client,uid:state.uid,level:level(state.xp),...worldDailyStats(),
    navigate:action=>{
-    if(action==='games'||action==='duels')setView('games');
+    if(action==='duels')setView('challenges');
+    else if(action==='games')setView('games');
     else if(action==='neighborhood')setView('neighborhood');
     else if(action==='events')toWeb();
    },
@@ -651,8 +663,8 @@ root.addEventListener('click',e=>{
   return;
  }
  if(btn.hasAttribute('data-pw-house')){showHouse(Number(btn.dataset.pwHouse));return}
- if(btn.hasAttribute('data-pw-duel-notice')){markDuelsSeen();setView('games');return}
- if(btn.hasAttribute('data-pw-duel-refresh')){void loadDuels().then(()=>{const games=root.querySelector('[data-pw-screen="games"]');if(games)games.outerHTML=gamesView();const challenges=root.querySelector('[data-pw-screen="challenges"]');if(challenges)challenges.outerHTML=challengesView()});return}
+ if(btn.hasAttribute('data-pw-duel-notice')){markDuelsSeen();setView('challenges');return}
+ if(btn.hasAttribute('data-pw-duel-refresh')){if(btn.disabled)return;btn.disabled=true;void loadDuels().then(renderDuelRows).catch(error=>modal('<h2>⚠️ No se pudieron actualizar los retos</h2><p>'+esc(error.message||error)+'</p>')).finally(()=>{btn.disabled=false;});return}
  if(btn.hasAttribute('data-pw-house-visit')){
   const userId=btn.dataset.pwHouseVisit;
   const client=window.PaquilloWorldContext?.()?.client;
@@ -673,8 +685,8 @@ root.addEventListener('click',e=>{
  }
  if(btn.hasAttribute('data-pw-duel-invite')){showDuelInvite(Number(btn.dataset.pwDuelInvite));return}
  if(btn.hasAttribute('data-pw-duel-create')){const game=btn.dataset.pwDuelCreate,opponent=btn.dataset.pwOpponent;if(!duelReady){modal('<h2>⚠️ Retos no activados</h2><p>Hay que ejecutar paquillo-world-duelos.sql en Supabase.</p>');return}void duelRpc('create',{game,opponent}).then(ok=>{if(ok)modal('<h2>📩 ¡Invitación enviada!</h2><p>Tu amigo podrá aceptarla desde el barrio.</p>')});return}
- if(btn.hasAttribute('data-pw-duel-accept')){void duelRpc('accept',{id:btn.dataset.pwDuelAccept});return}
- if(btn.hasAttribute('data-pw-duel-decline')){void duelRpc('decline',{id:btn.dataset.pwDuelDecline});return}
+ if(btn.hasAttribute('data-pw-duel-accept')){void respondToDuel(btn,'accept',btn.dataset.pwDuelAccept);return}
+ if(btn.hasAttribute('data-pw-duel-decline')){void respondToDuel(btn,'decline',btn.dataset.pwDuelDecline);return}
  if(btn.hasAttribute('data-pw-duel-play')){startDuelGame(btn.dataset.pwDuelPlay);return}
  if(btn.hasAttribute('data-pw-close')){closeModal();return}
  if(btn.hasAttribute('data-pw-avatar-toggle')){state.previewCharacters=!state.previewCharacters;renderShell();return}
