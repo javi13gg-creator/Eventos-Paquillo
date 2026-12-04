@@ -1443,6 +1443,7 @@ showTab(location.hash.slice(1));
      btn.disabled=true;btn.textContent='Archivando…';
      const {data,error}=await client.from('polls').update({status:'closed',updated_at:new Date().toISOString()}).eq('id',poll.id).eq('status','open').select('id,status').single();
      if(error||data?.status!=='closed'){alert('No se pudo finalizar la encuesta: '+(error?.message||'Supabase no ha confirmado el cierre.'));btn.disabled=false;btn.textContent='✅ Finalizar y archivar';return}
+     window.PaquilloSocial?.refresh();
      await renderPolls(null,{preserveState:false});
    });
    target.querySelectorAll('[data-reopen-poll]').forEach(btn=>btn.onclick=async()=>{
@@ -1452,6 +1453,7 @@ showTab(location.hash.slice(1));
      btn.disabled=true;btn.textContent='Reabriendo…';
      const {data,error}=await client.from('polls').update({status:'open',closes_at:null,updated_at:new Date().toISOString()}).eq('id',poll.id).eq('status','closed').select('id,status').single();
      if(error||data?.status!=='open'){alert('No se pudo reabrir la encuesta: '+(error?.message||'Supabase no ha confirmado el cambio.'));btn.disabled=false;btn.textContent='↩️ Reabrir encuesta';return}
+     window.PaquilloSocial?.refresh();
      await renderPolls(String(poll.id),{preserveState:false});
    });
    target.querySelectorAll('[data-delete-poll]').forEach(btn=>btn.onclick=async()=>{
@@ -2844,7 +2846,7 @@ K: Inventa una regla nueva que dure una ronda.`;
  if($('p-juegos'))init();
 })();
 </script>
-<script src="paquillo-social.js?v=7"></script>
+<script src="paquillo-social.js?v=8"></script>
 <script src="paquillo-ayuda.js?v=10"></script>
 <script src="paquillo-navigation.js?v=2"></script>
 <script src="paquillo-planes-compact.js?v=8"></script>
