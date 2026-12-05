@@ -1,3 +1,17 @@
+# Actualización · sesión única (5 diciembre 2026)
+
+**IMPORTANTE: las instrucciones de fases anteriores se mantienen como historial técnico, pero sus referencias a dos salas quedan obsoletas.**
+
+Ejecutar [single-session.sql](single-session.sql) en Supabase tras las fases instaladas. Reutiliza la sala anteriormente llamada `rehearsal` sin copiar, borrar ni reiniciar datos; `live` queda como archivo histórico. No se abre el evento al instalar. La Central, TV y móvil comparten una sesión; los antiguos enlaces con `room` se resuelven a la misma sesión.
+
+- [Central](index.html?mode=host)
+- [Televisión](index.html?mode=tv)
+- [Participantes](index.html?mode=play)
+
+Solo los Jefes pueden preparar la sesión cerrada. La Central permite abrir/cerrar el acceso del grupo explícitamente; la apertura requiere que la pantalla esté en espera. La agenda, reloj, música y presentaciones de los Jefes funcionan incluso con acceso cerrado. Antes de abrir, comprobar que no quedan datos de prueba o contenido que no se quiera mostrar. El acceso requiere una cuenta autorizada de Paquillo Events. No hay push ni apertura automática.
+
+## Historial de implementación anterior
+
 # Los Jefes de la Navidad · edición 2026
 
 ## Fase 2 · Central de los Jefes

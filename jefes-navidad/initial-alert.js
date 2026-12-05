@@ -1,9 +1,9 @@
-/* Common initial alert, shared by rehearsal/live and authorized presentations.
+/* Common initial alert, shared by the single session and authorized presentations.
    The recording lives in the existing protected host bucket, never in the repository. */
 window.NavidadAlert=(()=>{
 'use strict';
 const bucket='navidad-media',defaultMs=7776;
-const effects={initial:{path:'jj-alerta-inicial-20261204.mp3',ms:defaultMs,title:'🚨 Alerta inicial común de JJ',description:'Una sola grabación para todos los avisos iniciales, en ambas salas. Los efectos manuales siguen disponibles.',button:'Guardar sonido de alerta inicial',prompt:'Selecciona el MP3 de la alerta inicial (aprox. 7,8 s).'},finish:{path:'jj-aplausos-final-20261204.mp3',ms:7896,title:'👏 Aplausos al finalizar pruebas',description:'Se reproduce una sola vez cuando termina un juego o prueba. No se aplica a la presentación privada.',button:'Guardar sonido de aplausos',prompt:'Selecciona aplausos.mp3 (aprox. 7,9 s).'}};
+const effects={initial:{path:'jj-alerta-inicial-20261204.mp3',ms:defaultMs,title:'🚨 Alerta inicial común de JJ',description:'Una sola grabación para todos los avisos iniciales, en toda la sesión. Los efectos manuales siguen disponibles.',button:'Guardar sonido de alerta inicial',prompt:'Selecciona el MP3 de la alerta inicial (aprox. 7,8 s).'},finish:{path:'jj-aplausos-final-20261204.mp3',ms:7896,title:'👏 Aplausos al finalizar pruebas',description:'Se reproduce una sola vez cuando termina un juego o prueba. No se aplica a la presentación privada.',button:'Guardar sonido de aplausos',prompt:'Selecciona aplausos.mp3 (aprox. 7,9 s).'}};
 const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
 const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
 function create({client,getAudio=()=>null,notify=()=>{},kind='initial'}){

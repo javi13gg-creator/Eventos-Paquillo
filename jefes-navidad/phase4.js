@@ -80,7 +80,7 @@ window.NavidadPhase4=(()=>{
   let busy=false;
   async function reload(){if(busy)return;busy=true;try{
    const [ar,sr]=await Promise.all([client.from('nav4_armed').select('armed').eq('room',room).single(),client.from('nav4_schedule').select('id,due_at,payload,status,launched_at,error_message').eq('room',room).order('due_at')]);
-   armed=check(ar).armed;const rows=check(sr);status.textContent=armed?'🟢 Agenda armada · '+(room==='live'?'sesión real':'ensayo'):'🔒 Agenda desarmada · no se lanzará nada automáticamente';toggle.textContent=armed?'Desactivar agenda automática':'Activar agenda automática';
+   armed=check(ar).armed;const rows=check(sr);status.textContent=armed?'🟢 Agenda armada':'🔒 Agenda desarmada · no se lanzará nada automáticamente';toggle.textContent=armed?'Desactivar agenda automática':'Activar agenda automática';
    list.replaceChildren();if(!rows.length)list.append(el('p','No hay sorpresas programadas.','muted'));
    for(const q of rows){let c=el('div',null,'central-item');c.append(el('strong',q.payload.title),el('p',new Date(q.due_at).toLocaleString('es-ES')+' · '+({pending:'Pendiente',launched:'Lanzada',cancelled:'Cancelada',error:'Error'}[q.status]),'muted'));if(q.error_message)c.append(el('p',q.error_message,'muted'));if(q.status==='pending')c.append(btn('Cancelar',async()=>{if(confirm('¿Cancelar esta sorpresa?')){check(await client.rpc('nav4_schedule_cancel',{p_room:room,p_id:q.id}));await reload()}},notify,'danger'));list.append(c)}
   }catch(e){notify(e.message)}finally{busy=false}}

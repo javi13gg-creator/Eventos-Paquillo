@@ -24,7 +24,7 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
  const report=(t,error=false)=>{status.textContent=t;status.classList.toggle('jj-media-error',error);notify(t)};
  const B=(t,f,c)=>button(t,f,report,c);
  const soundOptions=()=>tones;
- const send=async(a,v)=>{await cmd(client,room,a,v);report('✓ Orden enviada a TV · '+(room==='live'?'SESIÓN REAL':'ENSAYO')+'.')};
+ const send=async(a,v)=>{await cmd(client,room,a,v);report('✓ Orden enviada a TV · '+'SESIÓN ÚNICA'+'.')};
  async function load(){const [a,r]=await Promise.all([client.from('nav7_assets').select('*').order('title'),client.from('nav7_rules').select('*').eq('room',room)]);assets=ck(a)||[];rules=ck(r)||[]}
  function draw(){
   root.replaceChildren(E('h3',section==='desk'?'🔊 Mesa de sonido y vídeo':'🎬 Biblioteca y avisos de pruebas'),status);
@@ -37,9 +37,9 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
    const b=E('div',null,'buttons');b.append(B('🔊 Lanzar sonido a la TV',()=>send('sound',sound.value),'primary'),B('🔇 Detener sonido',()=>send('stop_sound')));root.append(b);
    const pads=E('div',null,'jj-sound-pads');for(const [v,t] of tones.filter(x=>x[0]!=='silence'))pads.append(B(t,()=>send('sound',v)));root.append(pads);
    root.append(E('h3','🎬 Lanzar vídeo o canción'));
-   if(room==='rehearsal'){
+   {
     const test=E('div',null,'central-item');
-    test.append(E('strong','🎵 Canción de prueba · Spotify'),E('p','Acceso rápido al enlace elegido por JJ. Se guarda en la biblioteca si aún no existe y se envía al PC de ensayo.','muted'));
+    test.append(E('strong','🎵 Canción de prueba · Spotify'),E('p','Acceso rápido al enlace elegido por JJ. Se guarda en la biblioteca si aún no existe y se envía al PC de la televisión.','muted'));
     test.append(B('▶ Lanzar canción de prueba a TV',async()=>{
      const locator='track/6Pp2WnsJXifHKj0k2ea8T5';
      const found=ck(await client.from('nav7_assets').select('id').eq('source','spotify').eq('locator',locator).limit(1));
@@ -77,7 +77,7 @@ function mount({client,room,pane,games=[],notify,section='desk'}){
   const hint=E('p','','muted');function pick(){const r=rules.find(x=>x.game_key===game.value);media.value=r?.media_id||'';hint.textContent=r?'Regla guardada para esta sala.':'Sin regla específica: se aplica la del tipo o la general.'}game.onchange=pick;pick();
   rb.append(field('Prueba o tipo',game),hint,field('Vídeo / canción al comenzar (opcional)',media),B('Guardar regla',async()=>{ck(await client.rpc('nav7_rule',{p_room:room,p_key:game.value,p_tone:'classic',p_media:media.value||null}));await load();pick();report('✓ Regla guardada')},'primary'),E('p','La alerta de inicio y los aplausos son los únicos avisos. Se reproducen automáticamente al empezar y terminar. El multimedia asignado se abre tras la presentación y se detiene al cerrar la prueba.','muted'));root.append(rb);
  }
- load().then(()=>{if(!root.isConnected)return;status.textContent='Biblioteca y reglas disponibles · '+(room==='live'?'SESIÓN REAL':'ENSAYO');draw()}).catch(e=>{report(e.message,true);root.append(B('Reintentar',async()=>{await load();draw()}))});
+ load().then(()=>{if(!root.isConnected)return;status.textContent='Biblioteca y reglas disponibles · '+'SESIÓN ÚNICA';draw()}).catch(e=>{report(e.message,true);root.append(B('Reintentar',async()=>{await load();draw()}))});
 }
 
 let ytApi=null;

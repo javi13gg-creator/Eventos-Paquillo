@@ -11,22 +11,23 @@
 <section class="panel stack" id="controls" hidden></section>
 </main><div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="central.js?v=7.3"></script>
+<script src="central.js?v=single-1"></script>
 <script src="phase3.js?v=3"></script>
-<script src="phase4.js?v=4.3"></script>
+<script src="phase4.js?v=single-1"></script>
 <script src="jj-banks.js?v=6.2"></script>
-<script src="jj-games.js?v=7.2"></script>
-<script src="phase7-1.js?v=1.7"></script>
-<script src="initial-alert.js?v=4"></script>
-<script src="phase7.js?v=7.9"></script>
+<script src="jj-games.js?v=single-1"></script>
+<script src="phase7-1.js?v=single-1"></script>
+<script src="initial-alert.js?v=single-1"></script>
+<script src="phase7.js?v=single-1"></script>
 <script src="tv-layout.js?v=2"></script>
-<script src="quick-control.js?v=audio2"></script>
-<script src="private-presentation.js?v=12"></script>
+<script src="quick-control.js?v=single-1"></script>
+<script src="private-presentation.js?v=single-1"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const mode=['play','tv','host'].includes(new URLSearchParams(location.search).get('mode'))?new URLSearchParams(location.search).get('mode'):'play';
-const room=new URLSearchParams(location.search).get('room')==='rehearsal'?'rehearsal':new URLSearchParams(location.search).get('room')==='live'?'live':mode==='host'||mode==='tv'?'rehearsal':'live';
+// Preserve the prepared session; all legacy links use the same room.
+const room='rehearsal';
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
 const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,soundOn=true,alertTimer=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
 let rtStatus='conectando',lastSyncAt=0,syncError='',wakeLock=null,wakeRequested=false,syncTimer=null;
@@ -36,7 +37,7 @@ if(mode==='tv')window.NavidadTVLayout?.mount(stage);
 if(mode==='host'){const controls=$('controls');stage.before(controls);controls.before($('message'));controls.before($('connection'));}
 const say=t=>$('message').textContent=t||'';
 function conn(t){connection=t;$('connection').textContent=t}
-function showSyncStatus(){if(mode!=='tv')return;const age=lastSyncAt?Math.floor((Date.now()-lastSyncAt)/1000):null;const transport=rtStatus==='SUBSCRIBED'?'Tiempo real + respaldo':'Consulta automática';conn((syncError||age===null||age>8?'⚠️ ':'● ')+transport+' · '+(room==='rehearsal'?'ENSAYO':'SESIÓN REAL')+' · '+(syncError?'Reconectando: '+syncError:age===null?'Esperando conexión':age>8?'Última conexión hace '+age+' s':'Sincronizado '+new Date(lastSyncAt).toLocaleTimeString('es-ES')))}
+function showSyncStatus(){if(mode!=='tv')return;const age=lastSyncAt?Math.floor((Date.now()-lastSyncAt)/1000):null;const transport=rtStatus==='SUBSCRIBED'?'Tiempo real + respaldo':'Consulta automática';conn((syncError||age===null||age>8?'⚠️ ':'● ')+transport+' · '+'SESIÓN ÚNICA'+' · '+(syncError?'Reconectando: '+syncError:age===null?'Esperando conexión':age>8?'Última conexión hace '+age+' s':'Sincronizado '+new Date(lastSyncAt).toLocaleTimeString('es-ES')))}
 async function keepScreenAwake(){if(!wakeRequested||mode!=='tv'||document.hidden||!navigator.wakeLock)return;try{if(!wakeLock||wakeLock.released)wakeLock=await navigator.wakeLock.request('screen')}catch(_){} }
 $('tvSync').onclick=()=>{sync();phase7Output?.poll();dj?.poll()};
 function fail(t){tvRenderSignature='';stage.replaceChildren(el('h2','No se puede entrar'),el('p',t,'muted'));const a=el('a','Volver a Paquillo Events','action');a.href='../';stage.append(a)}
@@ -158,6 +159,8 @@ async function init(){
  if(!m.data)return fail('Tu cuenta no tiene acceso al grupo.');
  const h=await client.rpc('navidad_is_host');host=!h.error&&h.data===true;
  $('who').textContent=mode==='tv'?'Modo televisión':host&&mode==='host'?'Modo Jefes':'Modo participante';
+ const ready=await client.rpc('nav8_single_session_ready');const unifiedReady=!ready.error&&ready.data===true;
+ if(!host&&!unifiedReady)return fail('Los Jefes están preparando una sorpresa.');
  const access=await client.rpc('nav2_can_play',{p_room:room});
  if(access.error){if(!host)return fail('Los Jefes están preparando una sorpresa.');return fail('Ejecuta phase2.sql en Supabase para activar la Central de los Jefes.');}
  if(!access.data||(!host&&mode!=='play'))return fail('Los Jefes están preparando algo especial para el 19 de diciembre. De momento, el acceso es exclusivamente privado.');
@@ -180,13 +183,13 @@ async function init(){
  if(phase4&&host&&['host','tv'].includes(mode))mediaUpdate=window.NavidadPhase4.mediaScreen({client,mode,notify:say,onActivity:a=>dj?.activity(a),isAlertVisible:()=>!$('alert').hidden});
  $('who').textContent+=(room==='rehearsal'?' · ENSAYO':' · SESIÓN REAL');
  $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';if(mode==='tv'&&host)unlockSound();
- for(const a of $('modes').querySelectorAll('a'))a.href+= '&room='+room;
+ // Old room parameters are ignored; all devices share the same session.
  await sync();
  let privateAccess=false;
  if(host&&['host','tv'].includes(mode)&&window.NavidadPrivate){
   try{const p=await client.rpc('nav73_allowed');privateAccess=!p.error&&p.data===true}catch(_){}
  }
- if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say,getState:()=>state,phase6,alertAudio}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
+ if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,unifiedReady,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say,getState:()=>state,phase6,alertAudio}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
  if(phase7&&host&&mode==='tv'){
   if(window.NavidadDJ){const p71=await client.rpc('nav71_ready');if(!p71.error&&p71.data===true)dj=window.NavidadDJ.tv({client,room,getState:()=>state,notify:say});}
   phase7Output=window.NavidadPhase7.output({client,room,alertAudio,finishAudio,notify:say,onActivity:a=>dj?.activity(a),soundEnabled:()=>soundOn&&!privatePlaying,isInitialAlert:id=>initialAlertIds.has(id),isAlertVisible:()=>!$('alert').hidden,onStopAlerts:()=>{if(!privatePlaying)alertAudio?.stop();finishAudio?.stop()}});
