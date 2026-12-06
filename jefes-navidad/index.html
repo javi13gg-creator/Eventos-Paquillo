@@ -12,15 +12,16 @@
 </main><div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=1"></script>
-<script src="central.js?v=home-clean-1"></script>
+<script src="game-catalog.js?v=1"></script>
+<script src="central.js?v=game-video-1"></script>
 <script src="phase3.js?v=3"></script>
 <script src="phase4.js?v=single-1"></script>
 <script src="jj-banks.js?v=6.2"></script>
-<script src="jj-games.js?v=single-1"></script>
+<script src="jj-games.js?v=game-video-1"></script>
 <script src="spotify-connect.js?v=6"></script>
 <script src="phase7-1.js?v=connect-4"></script>
 <script src="initial-alert.js?v=intro-sync-1"></script>
-<script src="phase7.js?v=intro-sync-1"></script>
+<script src="phase7.js?v=game-video-1"></script>
 <script src="tv-layout.js?v=3"></script>
 <script src="quick-control.js?v=home-clean-1"></script>
 <script src="private-presentation.js?v=single-1"></script>
@@ -211,7 +212,7 @@ async function init(){
  else if(!window.NavidadJJ||!window.JJBanks)phase6Reason='No se han cargado los archivos JavaScript de los juegos. Recarga con Ctrl+F5 y comprueba la conexión.';
  if(phase6&&host&&mode==='host'){
   const [catalog,session]=await Promise.all([client.from('nav6_catalog').select('id').order('position'),client.from('nav6_session').select('room').eq('room',room).maybeSingle()]);
-  if(catalog.error||session.error||catalog.data?.length!==10||!session.data){phase6=false;phase6Reason='La fase 6 existe, pero no se pueden leer sus diez juegos o la sala. Revisa las migraciones y permisos de JJ.'+(catalog.error||session.error?' · '+(catalog.error||session.error).message:'');}
+  if(catalog.error||session.error||!window.NavidadCatalog?.ready(catalog.data)||!session.data){phase6=false;phase6Reason='La fase 6 existe, pero no se pueden leer sus juegos disponibles o la sala. Revisa las migraciones y permisos de JJ.'+(catalog.error||session.error?' · '+(catalog.error||session.error).message:'');}
  }
  let phase7Reason='';
  if(host){const p7=await client.rpc('nav7_ready');phase7=!p7.error&&p7.data===true&&!!window.NavidadPhase7;phase7Reason=phase7?'':'Falta activar phase7.sql o cargar la nueva versión de la web.';}

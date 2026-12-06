@@ -168,3 +168,8 @@ Ejecutar [phase7.sql](phase7.sql) en Supabase tras las fases anteriores y la cor
 - Activar primero el sonido en el PC. MP3/MP4 propios son la vía recomendada. Los navegadores pueden bloquear reproducción automática de audio/vídeo. YouTube depende de que el vídeo permita inserción; Spotify se abre mediante su reproductor integrado y puede limitar la reproducción o requerir pulsar Play. No se controla una cuenta Spotify ni se descarga música del proveedor.
 - Prueba en ensayo: abrir ambas pantallas, pulsar Activar sonido, enviar cada tono, probar un MP3 y un MP4, cerrar el reproductor desde el móvil, guardar una regla de un juego y comprobar aviso + multimedia al lanzarlo. Verificar que la sesión real sigue cerrada. La orden enviada confirma la escritura en Supabase, no la reproducción efectiva en el navegador.
 - Verificación de entrega: sintaxis JS y delimitadores SQL. Pendiente aplicar la migración y validar reproducción real, formatos, permisos y autoplay en el PC definitivo.
+
+### Catálogo actual y vídeos de presentación
+- Aplica `game-presentations.sql` después de las fases 6 y 7. Los juegos 02, 05 y 10 quedan archivados: no se lanzan ni entran en la ruleta, pero se conservan todas las rondas, puntos y referencias existentes.
+- En **Preparar juegos → Preparar juegos JJ → Ver / preparar**, cada uno de los siete juegos permite subir o sustituir su vídeo privado (MP4 o WebM, hasta 25 MiB). Los vídeos ya guardados siguen asignados al mismo juego.
+- En la TV, el vídeo sustituye a la diapositiva después del aviso y la ruleta (si la hay). Al terminar, queda el último fotograma y se libera la pausa de Spotify. Una nueva proyección o el cierre del juego retiran el fotograma. Sin vídeo asignado se mantienen las instrucciones normales.

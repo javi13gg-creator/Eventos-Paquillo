@@ -27,16 +27,16 @@ function audioPanel(parent,notify){
  second.append(B('🎙️ Grabar imitación',()=>{if(!A.clips[0])throw Error('Graba primero la frase original');return record(1)}),B('🔄 Invertir imitación',()=>play(1,true)),B('▶ Escuchar imitación original',()=>play(1,false)));
 }
 function button(t,f,notify,cls){let n=E('button',t,cls);n.type='button';n.onclick=async()=>{if(n.disabled)return;n.disabled=true;try{await f()}catch(e){notify(e.message||String(e))}finally{n.disabled=false}};return n}
-function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section='official'}){
+function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section='official',phase7=false}){
  const root=E('section',null,'stack jj-section');pane.append(root);
- let s=null,cat=[],signature='',loading=false,working=false,selected=null;root.append(E('p','Cargando los diez juegos oficiales…','central-note'));
+ let s=null,cat=[],signature='',loading=false,working=false,selected=null;root.append(E('p','Cargando los juegos oficiales…','central-note'));
  const feedback=E('p','','central-note');feedback.hidden=true;function report(t){feedback.textContent=t;feedback.hidden=!t;notify(t)}
  const B=(t,f,c)=>button(t,f,report,c), card=(p)=>{let x=E('div',null,'central-item');p.append(x);return x}, fold=(p,t,open=false)=>{let d=E('details',null,'central-fold');d.open=open;let c=E('div',null,'stack');d.append(E('summary',t),c);p.append(d);return c};
  const people=()=>getWorkspace().participants.filter(p=>p.active!==false), teams=()=>getWorkspace().teams;
  const participant=(v)=>sel([['','Selecciona participante'],...people().map(p=>[p.id,p.name])],v);
  const name=id=>people().find(p=>p.id===id)?.name||'Participante';
  const active=()=>s?.active_round? s.private_data.runs?.[s.active_round]||{}:{};
- async function refresh(force=false){if(loading||working||!root.isConnected)return;loading=true;try{const [session,items]=await Promise.all([read(client,room),cat.length?cat:client.from('nav6_catalog').select('*').order('position').then(ck)]);if(!session||!Array.isArray(items)||items.length!==10)throw Error('El catálogo o la sala están incompletos. Comprueba phase6.sql.');s=session;cat=items;const sig=String(s.revision);if(force||sig!==signature){signature=sig;if(force||!root.contains(document.activeElement)||document.activeElement?.tagName==='BUTTON')draw();else notify('JJ: hay cambios sincronizados; pulsa Actualizar si los necesitas.')}updateClock()}catch(e){if(!s||!cat.length){root.replaceChildren(E('p','No se ha podido cargar el catálogo: '+e.message,'central-note'),B('↻ Reintentar',()=>refresh(true),'primary'))}else notify(e.message)}finally{loading=false}}
+ async function refresh(force=false){if(loading||working||!root.isConnected)return;loading=true;try{const [session,items]=await Promise.all([read(client,room),cat.length?cat:client.from('nav6_catalog').select('*').order('position').then(ck)]);if(!session||!window.NavidadCatalog.ready(items))throw Error('El catálogo o la sala están incompletos. Comprueba phase6.sql.');s=session;cat=items;const sig=String(s.revision);if(force||sig!==signature){signature=sig;if(force||!root.contains(document.activeElement)||document.activeElement?.tagName==='BUTTON')draw();else notify('JJ: hay cambios sincronizados; pulsa Actualizar si los necesitas.')}updateClock()}catch(e){if(!s||!cat.length){root.replaceChildren(E('p','No se ha podido cargar el catálogo: '+e.message,'central-note'),B('↻ Reintentar',()=>refresh(true),'primary'))}else notify(e.message)}finally{loading=false}}
  async function act(a,p={}){if(working)throw Error('Operación en curso');working=true;try{const ok=await rpc(client,room,a,p);if(ok!==true)throw Error('La orden no se ha aplicado. Comprueba el estado de la sala.');report(a==='launch'?'✓ Juego lanzado a televisión':'✓ Orden aplicada')}finally{working=false;await refresh(true)}}
  async function save(change,redraw=true){if(working)throw Error('Operación en curso');working=true;try{let fresh=await read(client,room),d=copy(fresh.private_data);if(s?.active_round!==fresh.active_round)throw Error('El juego activo ha cambiado; actualiza');change(d,fresh);await rpc(client,room,'save',{revision:fresh.revision,data:d});notify('✓ Datos guardados')}finally{working=false;await refresh(redraw)}}
  const runSave=(f,redraw=true)=>save((d,q)=>{if(!q.active_round||q.status!=='playing')throw Error('No hay juego oficial activo');d.runs??={};d.runs[q.active_round]??={};f(d.runs[q.active_round],d)},redraw);
@@ -55,7 +55,30 @@ function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section=
  for(const n of [1,2,3,5,10,-1])buttons.append(B((n>0?'+':'')+n,()=>award(n),'primary'));box.append(buttons,label('Puntos personalizados (+/-)',custom),B('Aplicar cantidad',()=>award(Number(custom.value))));
  box.append(B('Deshacer último reparto rápido',()=>{if(!confirm('¿Compensar el último reparto rápido?'))return;return mutate(room,d=>{let e=[...d.ledger].reverse().find(x=>x.batch&&!x.reversal_of&&!d.ledger.some(y=>y.reversal_of===x.id));if(!e)throw Error('No hay reparto que deshacer');let batch=d.ledger.filter(x=>x.batch===e.batch&&!d.ledger.some(y=>y.reversal_of===x.id));for(let x of batch)d.ledger.push({...x,id:crypto.randomUUID(),batch:null,delta:-x.delta,reason:'Compensación: '+x.reason,at:new Date().toISOString(),reversal_of:x.id})})},'danger'));
  }
- function listGames(p){p.append(E('h3','Catálogo oficial'),E('p','Vuelta '+s.cycle+' · '+s.completed.length+' completados · '+s.excluded.length+' excluidos','muted'));const grid=E('div',null,'jj-catalog');for(const id of s.game_order){let g=cat.find(x=>x.id===id);if(!g)continue;const c=card(grid),done=s.completed.includes(id),off=s.excluded.includes(id);c.append(E('small','JUEGO '+id+' · '+(off?'Excluido':done?'Completado':'Pendiente'),'eyebrow'),E('strong',g.title),E('p',s.private_data.instructions?.[id]||g.instructions,'muted'));const b=E('div',null,'buttons');b.append(B('Ver / preparar',()=>{selected=id;draw()}));if(section!=='prepare'){b.append(B(done?'Repetir':'Lanzar',()=>manual(id),'primary'));if(off||s.status==='playing')b.lastChild.disabled=true;}c.append(b);const details=fold(c,'Opciones');details.append(B(off?'Reactivar':'Excluir',()=>act('toggle',{id})),B(done?'Marcar pendiente':'Marcar completado',()=>act('mark',{id})),B('↑ Subir posición',()=>{let a=[...s.game_order],i=a.indexOf(id);if(i>0){[a[i-1],a[i]]=[a[i],a[i-1]];return act('order',{order:a})}}),B('↓ Bajar posición',()=>{let a=[...s.game_order],i=a.indexOf(id);if(i<a.length-1){[a[i],a[i+1]]=[a[i+1],a[i]];return act('order',{order:a})}}))}p.append(grid)}
+ function listGames(p){
+ const allowed=window.NavidadCatalog.includes,order=s.game_order.filter(allowed);
+ p.append(E('h3','Catálogo oficial'),E('p','Vuelta '+s.cycle+' · '+s.completed.filter(allowed).length+' completados · '+s.excluded.filter(allowed).length+' excluidos','muted'));
+ const grid=E('div',null,'jj-catalog');
+ function move(id,delta){
+  const next=order[order.indexOf(id)+delta];if(!next)return;
+  // Keep the archived IDs in the wire format of the server's ordering RPC.
+  const a=[...s.game_order],i=a.indexOf(id),j=a.indexOf(next);
+  [a[i],a[j]]=[a[j],a[i]];return act('order',{order:a});
+ }
+ for(const id of order){
+  const g=cat.find(x=>x.id===id);if(!g)continue;
+  const c=card(grid),done=s.completed.includes(id),off=s.excluded.includes(id);
+  c.append(E('small','JUEGO '+id+' · '+(off?'Excluido':done?'Completado':'Pendiente'),'eyebrow'),E('strong',g.title),E('p',s.private_data.instructions?.[id]||g.instructions,'muted'));
+  const b=E('div',null,'buttons');b.append(B('Ver / preparar',()=>{selected=id;draw()}));
+  if(section!=='prepare'){b.append(B(done?'Repetir':'Lanzar',()=>manual(id),'primary'));if(off||s.status==='playing')b.lastChild.disabled=true;}
+  c.append(b);
+  const details=fold(c,'Opciones');
+  const up=B('↑ Subir posición',()=>move(id,-1)),down=B('↓ Bajar posición',()=>move(id,1));
+  up.disabled=id===order[0];down.disabled=id===order.at(-1);
+  details.append(B(off?'Reactivar':'Excluir',()=>act('toggle',{id})),B(done?'Marcar pendiente':'Marcar completado',()=>act('mark',{id})),up,down);
+ }
+ p.append(grid);
+ }
  function editInstructions(p,id){const c=fold(p,'Instrucciones personalizadas');let a=E('textarea');a.maxLength=2000;a.value=s.private_data.instructions?.[id]||cat.find(g=>g.id===id).instructions;c.append(a,B('Guardar instrucciones',()=>save(d=>{d.instructions??={};d.instructions[id]=a.value.trim()})))}
  function prepare(p,id){
  if(id==='05'||id==='07'){const key=id==='05'?'actions':'questions',arr=JJBanks[key],c=fold(p,'Banco de '+(id==='05'?'acciones':'preguntas')+' · '+(arr.length+(s.private_data[key]||[]).length),true),t=E('textarea');t.placeholder='Una nueva entrada por línea';t.value=(s.private_data[key]||[]).join('\n');c.append(E('p','Banco incluido: '+arr.length+' entradas. Añade o elimina tus propias entradas aquí.','muted'),t,B('Guardar contenido personalizado',()=>save(d=>{d[key]=[...new Set(t.value.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&x.length<=300))].slice(0,500)})))}
@@ -97,8 +120,8 @@ function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section=
  if(section==='timer'){timer(root);return}if(section==='quick'){root.append(E('h2','⭐ Reparto rápido'));quick(root);return}
  root.append(E('h2',section==='prepare'?'🎮 Preparar juegos oficiales':'👑 Juegos oficiales de JJ'));
  if(section!=='prepare')timer(root);
- if(s.status==='playing'&&section!=='prepare'){root.append(B('📚 Consultar los diez juegos / preparación',()=>go('preparejj')));const c=card(root);gamePanel(c,s.active_game);return}
- if(selected){const g=cat.find(x=>x.id===selected);if(g){root.append(B('← Volver al catálogo',()=>{selected=null;draw()}),E('h3',g.title),E('p',s.private_data.instructions?.[selected]||g.instructions));if(section!=='prepare')root.append(B('Lanzar este juego',()=>manual(selected),'primary'));editInstructions(root,selected);prepare(root,selected);return}}
+ if(s.status==='playing'&&section!=='prepare'){root.append(B('📚 Consultar juegos / preparación',()=>go('preparejj')));const c=card(root);gamePanel(c,s.active_game);return}
+ if(selected&&window.NavidadCatalog.includes(selected)){const g=cat.find(x=>x.id===selected);if(g){root.append(B('← Volver al catálogo',()=>{selected=null;draw()}),E('h3',g.title),E('p',s.private_data.instructions?.[selected]||g.instructions));if(section!=='prepare')root.append(B('Lanzar este juego',()=>manual(selected),'primary'));if(phase7)window.NavidadPhase7?.presentationEditor({client,room,parent:root,game:g,notify});editInstructions(root,selected);prepare(root,selected);return}}
  listGames(root)}
  refresh(true);const interval=setInterval(()=>{if(!root.isConnected){clearInterval(interval);return}updateClock();if(!document.hidden)refresh()},2000);
 }
@@ -111,7 +134,7 @@ function watch({client,room,mode,onSync,notify}){
  setInterval(poll,2500);setInterval(paint,250);poll();
 }
 function wheel(stage,d){
- const ids=Array.isArray(d.candidates)&&d.candidates.length?d.candidates:['01','02','03','04','05','06','07','08','09','10'];
+ const ids=Array.isArray(d.candidates)&&d.candidates.length?d.candidates:window.NavidadCatalog.ids;
  const i=ids.indexOf(d.id);if(i<0)return;
  const box=E('div',null,'jj-projection jj-wheel-box');const disk=E('div',null,'jj-wheel');const colors=['#a52940','#285941','#c69747','#385b78','#744b70','#a85e3d','#436b59','#773643','#546e92','#9b8043'];const arc=360/ids.length;
  disk.style.background='conic-gradient('+ids.map((_,j)=>colors[j%colors.length]+' '+j*arc+'deg '+(j+1)*arc+'deg').join(',')+')';

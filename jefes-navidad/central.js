@@ -71,19 +71,19 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   ({home:home,direct:direct,games:games,people:people,teams:teams,score:score,penalties:penalties,surprise:surprise,history:hist,settings:settings,missions:missions,agenda:agenda,gala:gala,official:()=>jj('official'),timer:()=>jj('timer'),preparejj:()=>jj('prepare'),quickjj:()=>jj('quick'),sounddesk:()=>soundDesk('desk'),soundlibrary:()=>soundDesk('library')}[tab])();
   pane.querySelectorAll('form').forEach(f=>{f.addEventListener('input',()=>{f.dataset.dirty='1'})});
  }
- const officialNames=['🌬️ Sopla o fracasa','👏 Satisfaction Challenge','🤫 Teléfono escacharrado: edición mímica','🪑 ¡Que no coincidan!','🔥 Frío, caliente… ¡y ridículo!','✊ Relevos de piedra, papel o tijera','🧠 Prohibido decir la verdad','🔴 El juego de las manchitas','🎂 ¿Pero tú cuándo naciste?','🔄 Navidad al revés'];
+
  function soundDesk(section){
-  if(phase7&&window.NavidadPhase7){window.NavidadPhase7.mount({client,room,pane,games:l.data.games,notify,section});return}
+  if(phase7&&window.NavidadPhase7){window.NavidadPhase7.mount({client,room,pane,notify,section});return}
   const box=card(pane);box.append(node('h3','🔊 Mesa de sonido y vídeo'),msg(phase7Reason||'Ejecuta phase7.sql para activar los efectos y la biblioteca multimedia.'));
   const migration=anchor('📄 Abrir phase7.sql','https://raw.githubusercontent.com/javi13gg-creator/Eventos-Paquillo/28ca9e01c39a79f38f69cd5cb16d45ec46d2b7ab/jefes-navidad/phase7.sql');migration.target='_blank';migration.rel='noopener';box.append(migration,btn('↻ Comprobar activación',()=>location.reload(),'primary'));
  }
  function jj(section){
-  if(phase6&&window.NavidadJJ){window.NavidadJJ.mount({client,room,pane,getWorkspace:()=>w.data,mutate,notify,getState,go,section});return}
-  pane.append(node('h3','🎮 Catálogo oficial de los diez juegos'),node('p','El catálogo está disponible para consultar. El lanzamiento, la preparación y la ruleta requieren la fase 6 activa.','central-note'));
+  if(phase6&&window.NavidadJJ){window.NavidadJJ.mount({client,room,pane,getWorkspace:()=>w.data,mutate,notify,getState,go,section,phase7});return}
+  pane.append(node('h3','🎮 Catálogo de juegos oficiales'),node('p','El catálogo está disponible para consultar. El lanzamiento, la preparación y la ruleta requieren la fase 6 activa.','central-note'));
   const box=card(pane);box.append(node('strong','⚠️ Fase 6 aún no disponible'),msg(phase6Reason||'Comprueba que has ejecutado phase6.sql en Supabase y recarga la página.'));
   const migration=anchor('📄 Abrir phase6.sql (versión exacta)','https://raw.githubusercontent.com/javi13gg-creator/Eventos-Paquillo/22cce71198ec3c83d95f481cf8091674b2eae897/jefes-navidad/phase6.sql');migration.target='_blank';migration.rel='noopener';
   box.append(migration,msg('En Supabase SQL Editor: SELECT public.nav6_ready(); debe devolver true.'),btn('↻ Comprobar de nuevo',()=>location.reload(),'primary'));
-  const grid=node('div',null,'jj-catalog');for(const [i,title] of officialNames.entries()){const c=card(grid);c.append(node('small','JUEGO '+String(i+1).padStart(2,'0'),'eyebrow'),node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
+  const grid=node('div',null,'jj-catalog');for(const [id,title] of Object.entries(window.NavidadCatalog.entries)){const c=card(grid);c.append(node('small','JUEGO '+id,'eyebrow'),node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
   if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
@@ -95,7 +95,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   pane.append(node('h3','Control del directo'),msg('Usa los mandos de arriba para pruebas de biblioteca. Los juegos oficiales se finalizan desde su propia pantalla. El monitor privado está debajo de la central.'));pane.append(btn('👑 Juegos oficiales / ruleta',()=>go('official'),'primary'),btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'));if(phase7)pane.append(btn('🔔 Lanzar sonido a TV',async()=>{const r=await client.rpc('nav7_command',{p_room:room,p_action:'sound',p_value:'classic'});if(r.error)throw r.error;notify('✓ Señal enviada a la televisión')},'primary'));if(phase6)pane.append(btn('⏱ Temporizador JJ',()=>go('timer')));
   const preview=btn('Ver monitor y respuestas ↓',()=>document.getElementById('stage').scrollIntoView({behavior:'smooth',block:'start'}));pane.append(preview);
   const next=l.data.games.filter(g=>!history.some(h=>h.game_id===g.id));
-  pane.append(node('h3','Pruebas de biblioteca pendientes'),msg(next.length+' sin lanzar en esta sala. Los diez juegos oficiales están en Juegos oficiales JJ.'));
+  pane.append(node('h3','Pruebas de biblioteca pendientes'),msg(next.length+' sin lanzar en esta sala. Los juegos oficiales están en Juegos oficiales JJ.'));
   if(!next.length)pane.append(msg('No hay pruebas pendientes. Crea una desde Preparar juegos.'));
   for(const g of next){const c=card(pane);c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s'),btn('⚡ Lanzar ahora',()=>launch(g),'primary'))}
   pane.append(btn('Ir a biblioteca',()=>go('games')));
