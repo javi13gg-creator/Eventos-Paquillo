@@ -12,7 +12,7 @@ const wanted=(config=cfg,media=false,hold=0,fresh=true)=>decision(config,state,m
 const playing=(id='tv',is_playing=true,is_restricted=false)=>({device:{id,is_restricted},is_playing});
 test('embedded DJ defaults are retained; fallback and callback are loaded',()=>{
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
- assert.ok(html.indexOf('spotify-connect.js?v=1')<html.indexOf('phase7-1.js?v=connect-1'));
+ assert.ok(html.indexOf('spotify-connect.js?v=2')<html.indexOf('phase7-1.js?v=connect-2'));
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
  assert.match(dj,/if\(connect\?\.forRoom\(room\)\)return connect\.mount/);
  assert.match(dj,/I\.createController\(mount/);
@@ -38,4 +38,17 @@ test('unchecking alert pauses still leaves automatic pauses for multimedia',()=>
  const manual={enabled:true,auto_pause:false};
  assert.equal(wanted(manual,false,2000),true);
  assert.equal(wanted(manual,true,2000),false);
+});
+
+test('Connect setup button opens and dismisses a modal outside the clipped panel',()=>{
+ const make=()=>({style:{},children:[],append(...c){this.children.push(...c)},setAttribute(){},showModal(){this.open=true},close(){this.open=false},focus(){}});
+ const document={body:make(),createElement:make}, sandbox={window:{},document,URL,location:{href:'https://example.test/jefes-navidad/?mode=tv'},sessionStorage:{getItem(){return null}}};
+ vm.runInNewContext(fs.readFileSync(__dirname+'/spotify-connect.js','utf8'),sandbox);
+ const box=make();sandbox.window.NavidadSpotifyConnect.enable(box,'rehearsal',()=>{});
+ assert.equal(box.children[0].textContent,'Probar Spotify Connect (Premium)');
+ box.children[0].onclick();assert.equal(document.body.children[0].open,true);
+ document.body.children[0].children[0].children[3].onclick();assert.equal(document.body.children[0].open,false);
+ const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
+ assert.ok(dj.indexOf('connect?.enable(box,room,report)')<dj.indexOf('box.append(status,restoreNote,slot'));
+ assert.match(dj,/href='\?mode=tv'/);
 });

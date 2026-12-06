@@ -74,17 +74,27 @@ window.NavidadSpotifyConnect = (() => {
  const command=(name,id)=>request('/me/player/'+name+'?device_id='+encodeURIComponent(id),name==='next'?'POST':'PUT');
 
  function enable(box,room,report){
-  const details=document.createElement('details'), summary=document.createElement('summary');
-  const label=document.createElement('label'), input=document.createElement('input'), button=document.createElement('button');
-  summary.textContent='Probar Spotify Connect (Premium)';
-  label.textContent='Client ID de la app de Spotify ';input.type='text';input.autocomplete='off';label.append(input);
-  button.type='button';button.textContent='Conectar Spotify en esta pestaña';
-  const desc=document.createElement('p');desc.className='muted';desc.textContent='URL de retorno en Spotify for Developers: '+path();
-  button.onclick=()=>connect(input.value,room).catch(e=>report(e.message));
-  details.append(summary,label,button,desc);
-  const notice=get('notice');if(notice){const error=document.createElement('p');error.textContent=notice;details.open=true;details.append(error);del('notice')}
-  box.append(details);
+  const launch=document.createElement('button'),dialog=document.createElement('dialog'),form=document.createElement('form');
+  const heading=document.createElement('h2'),label=document.createElement('label'),input=document.createElement('input');
+  const button=document.createElement('button'),cancel=document.createElement('button'),error=document.createElement('p'),desc=document.createElement('p');
+  launch.type='button';launch.textContent='Probar Spotify Connect (Premium)';
+  launch.style.flex='0 0 auto';launch.style.whiteSpace='normal';
+  heading.textContent='Spotify Connect (Premium)';
+  dialog.style.cssText='width:min(92vw,38rem);max-height:88vh;overflow:auto;background:#102219;color:#fff4d8;border:2px solid #d5b66e;border-radius:14px;padding:1.2rem';
+  form.style.cssText='display:grid;gap:.8rem;text-align:left';
+  desc.style.overflowWrap='anywhere';desc.textContent='URL de retorno en Spotify for Developers: '+path();
+  label.textContent='Client ID de la app de Spotify ';input.type='text';input.autocomplete='off';input.required=true;
+  input.style.cssText='display:block;width:100%;margin-top:.4rem';label.append(input);
+  cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>dialog.close();
+  button.type='submit';button.textContent='Conectar Spotify en esta pestaña';
+  form.onsubmit=async e=>{e.preventDefault();button.disabled=true;error.textContent='';try{await connect(input.value,room)}catch(e){error.textContent=e.message;report(e.message);button.disabled=false}};
+  error.setAttribute('role','status');
+  form.append(heading,label,button,cancel,desc,error);dialog.append(form);document.body.append(dialog);
+  launch.onclick=()=>{if(!dialog.open){dialog.showModal();input.focus()}};
+  box.append(launch);
+  const notice=get('notice');if(notice){error.textContent=notice;del('notice');dialog.showModal()}
  }
+
  function mount({client,room,getState,notify,read,set,decision,preset}){
   const make=(tag,label)=>{const x=document.createElement(tag);if(label)x.textContent=label;return x};
   const box=make('section');box.className='panel jj-dj-tv stack';

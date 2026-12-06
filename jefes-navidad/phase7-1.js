@@ -30,7 +30,8 @@ function host({client,room,parent,notify}){
  const label=E('label','Pausar automáticamente durante alertas y sonidos ');label.append(auto);
  const send=async(a,v)=>{await set(client,room,a,v);await refresh();report(a==='play'?'✓ Orden de reproducción enviada. Comprueba el reproductor en TV.':a==='pause'?'✓ Playlist pausada por JJ':'✓ Configuración guardada')};
  const buttons=E('div',null,'buttons');buttons.append(B('▶ Activar / reanudar playlist',()=>send('play'),report,'primary'),B('⏸ Pausar playlist',()=>send('pause'),report));
- root.append(name,link,buttons,label,input,B('Guardar otra playlist',async()=>{await set(client,room,'playlist',playlistId(input.value));editing=false;await refresh();report('✓ Nueva playlist guardada y pausada')},report),E('p','Las pruebas escritas permiten música de fondo tras el aviso. Los vídeos y canciones especiales interrumpen siempre la música. En la TV pulsa Play de Spotify si el navegador bloquea el arranque automático.','muted'));
+ const tvLink=E('a','📺 Configurar Spotify Connect en la vista TV','action');tvLink.href='?mode=tv';tvLink.target='_blank';tvLink.rel='noopener';
+ root.append(name,link,tvLink,buttons,label,input,B('Guardar otra playlist',async()=>{await set(client,room,'playlist',playlistId(input.value));editing=false;await refresh();report('✓ Nueva playlist guardada y pausada')},report),E('p','Las pruebas escritas permiten música de fondo tras el aviso. Los vídeos y canciones especiales interrumpen siempre la música. En la TV pulsa Play de Spotify si el navegador bloquea el arranque automático.','muted'));
  paint=()=>{name.textContent=row.playlist_id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+row.playlist_id;if(!editing)input.value=link.href;auto.checked=row.auto_pause;status.textContent=(row.enabled?'🟢 Música habilitada':'⏸ Música pausada')+' · '+(row.auto_pause?'Interrupciones automáticas':'Sin pausa automática en avisos')+' · '+'SESIÓN ÚNICA'};
  paint();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)refresh()},2500);
  }catch(e){report('DJ: '+e.message)}})();
@@ -97,8 +98,9 @@ function tv({client,room,getState,notify}){
   remember(uri,position);
   await ensure(playlist,{uri,position});
  },t=>{resumeStatus.textContent=t}));
- box.append(title,status,restoreNote,slot,buttons,link,resumeStatus,recovery);
+ box.append(title);
  connect?.enable(box,room,report);
+ box.append(status,restoreNote,slot,buttons,link,resumeStatus,recovery);
  function display(d){if(error){status.textContent=error;return}if(!ready){status.textContent='Cargando Spotify…';return}if(!d.play){status.textContent='⏸ '+d.reason;return}if(paused===false){status.textContent='● Reproduciendo Spotify'+(restoring?' · pista guardada':'');return}status.textContent=Date.now()-lastCommand>3500?'▶ Pulsa Play en Spotify si no arranca automáticamente.':'Solicitando reproducción…'}
  function reconcile(){
   if(stopped)return;const d=decision(config,getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);
