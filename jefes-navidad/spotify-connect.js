@@ -112,7 +112,7 @@ window.NavidadSpotifyConnect = (() => {
   const saveResume=(v)=>{resume=v;if(v&&device)put('resume',device);else del('resume')};
   function show(){
    const w=desired(),out=track(p,device);
-   status.textContent=error||(device?(out?(w.play?(out.is_playing?'● Spotify sonando en '+out.device.name:'⏸ Spotify en pausa · '+out.device.name):'⏸ '+w.reason):'Esperando a que Spotify use la salida elegida'):'Elige la salida de la tele.');
+   status.textContent=error||(device?(out?(w.play?(out.is_playing?'● Spotify sonando en '+out.device.name:'⏸ Spotify en pausa · '+out.device.name):'⏸ '+w.reason):'Elige aquí la salida que figura como activa en Spotify'):'Elige la salida de la tele.');
    const item=out?.item;
    const artists=Array.isArray(item?.artists)?item.artists.map(a=>a?.name).filter(Boolean).join(', '):'';
    const state=!device?'Elige una salida de Spotify.':!out?'Reproduce una canción en la salida elegida.':!item?.name?'Spotify no indica el título de esta pista.':null;
@@ -127,8 +127,13 @@ window.NavidadSpotifyConnect = (() => {
    if(!devices.value&&device){devices.append(new Option('Salida guardada, no disponible',device));devices.value=device}
   }
   devices.onchange=()=>{
-   if(device&&devices.value!==device){devices.value=device;status.textContent='Para cambiar de salida, pausa y desconecta primero Spotify en este panel.';return}
-   device=devices.value;if(device)put('device',device);saveResume(false);p=null;pAt=0;void tick(true);
+   const nextDevice=devices.value;
+   if(nextDevice===device)return;
+   if(busy){devices.value=device;notify('Hay una consulta u orden en curso. Vuelve a elegir la salida en un instante.');return}
+   device=nextDevice;
+   if(device)put('device',device);else del('device');
+   saveResume(false);explicit=false;p=null;pAt=0;blockedUntil=0;error='';
+   show();void tick(true);
   };
   async function perform(name,id){
    await command(name,id);
