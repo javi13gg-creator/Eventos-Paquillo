@@ -1,0 +1,197 @@
+/* Los Jefes: Spotify Connect is opt-in on the authenticated TV tab only.
+ * OAuth and speaker selection are scoped to this tab, never sent to Supabase. */
+window.NavidadSpotifyConnect = (() => {
+ 'use strict';
+ const KEY='jj:spotify-connect:v1:', ACC='https://accounts.spotify.com', API='https://api.spotify.com/v1';
+ const path=()=>new URL('./spotify-connect-callback.html',location.href).href;
+ const get=k=>{try{return JSON.parse(sessionStorage.getItem(KEY+k))}catch{return null}};
+ const put=(k,v)=>sessionStorage.setItem(KEY+k,JSON.stringify(v));
+ const del=k=>sessionStorage.removeItem(KEY+k);
+ const encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
+ const rand=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
+ const track=(p,id)=>p?.device?.id===id&&!p.device.is_restricted?p:null;
+ const matches=(p,id)=>Boolean(track(p,id));
+ // Pause only the chosen output. Resume only playback this tab paused or an explicit start by JJ.
+ const action=(wanted,p,id,resume,explicit)=>!matches(p,id)?null:!wanted&&p.is_playing?'pause':wanted&&!p.is_playing&&(resume||explicit)?'play':null;
+
+ async function connect(clientId,room){
+  clientId=clientId.trim();
+  if(!/^[a-f0-9]{32}$/i.test(clientId))throw Error('Introduce el Client ID de tu app de Spotify.');
+  const verifier=rand(), state=rand(), returnTo=location.pathname+location.search+location.hash, redirect=path();
+  const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  put('pending',{clientId,verifier,state,returnTo,redirect,room,at:Date.now()});
+  const args=new URLSearchParams({client_id:clientId,response_type:'code',redirect_uri:redirect,
+   scope:'user-read-playback-state user-modify-playback-state',code_challenge_method:'S256',code_challenge:challenge,state,show_dialog:'true'});
+  location.assign(ACC+'/authorize?'+args);
+ }
+ async function exchange(values){
+  const res=await fetch(ACC+'/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(values),signal:AbortSignal.timeout(8000)});
+  if(!res.ok)throw Error('Spotify no aceptó la autorización. Comprueba el Client ID, la URL de retorno y la cuenta.');
+  return res.json();
+ }
+ async function callback(){
+  const q=new URLSearchParams(location.search),pending=get('pending');
+  history.replaceState(null,'',location.pathname);
+  if(!pending||pending.state!==q.get('state')||pending.redirect!==path()||Date.now()-pending.at>600000)throw Error('La autorización ha caducado o no pertenece a esta pestaña. Vuelve al modo TV e inténtalo de nuevo.');
+  del('pending');
+  try{
+   if(q.has('error')||!q.get('code'))throw Error('Spotify no autorizó el acceso.');
+   const t=await exchange({grant_type:'authorization_code',code:q.get('code'),redirect_uri:pending.redirect,client_id:pending.clientId,code_verifier:pending.verifier});
+   if(!t.access_token||!t.refresh_token)throw Error('Spotify no devolvió una autorización renovable.');
+   put('auth',{clientId:pending.clientId,room:pending.room,access:t.access_token,refresh:t.refresh_token,until:Date.now()+1000*t.expires_in});
+   del('device'); del('resume');
+  }catch(e){put('notice',e.message||'No se pudo conectar Spotify.')}
+  const dest=new URL(pending.returnTo,location.origin);
+  if(dest.origin!==location.origin||!dest.pathname.startsWith(new URL('.',location.href).pathname)||dest.pathname===location.pathname)throw Error('No se pudo volver al modo TV.');
+  location.replace(dest.href);
+ }
+ const forRoom=room=>get('auth')?.room===room;
+ let apiAfter=0,refreshInFlight=null;
+ async function token(){
+  const a=get('auth');
+  if(!a)throw Error('Conecta Spotify en esta pestaña.');
+  if(Date.now()+30000<a.until)return a.access;
+  if(!refreshInFlight)refreshInFlight=(async()=>{
+   try {
+    const t=await exchange({grant_type:'refresh_token',client_id:a.clientId,refresh_token:a.refresh});
+    if(!t.access_token)throw Error('Vuelve a conectar Spotify.');
+    const current=get('auth');if(current?.refresh!==a.refresh||current?.room!==a.room)throw Error('Se cerró la conexión de Spotify.');
+    put('auth',{...a,access:t.access_token,refresh:t.refresh_token||a.refresh,until:Date.now()+1000*t.expires_in});return t.access_token;
+   } finally {refreshInFlight=null;}
+  })();
+  return refreshInFlight;
+ }
+ async function request(url,method='GET',retry=true){
+  if(Date.now()<apiAfter)throw Error('Spotify ha limitado temporalmente las órdenes.');
+  const access=await token();
+  const r=await fetch(API+url,{method,headers:{Authorization:'Bearer '+access},cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(r.status===401&&retry){const a=get('auth');if(a?.access===access)put('auth',{...a,until:0});return request(url,method,false)}
+  if(r.status===429){apiAfter=Date.now()+Math.max(3,Number(r.headers.get('Retry-After'))||10)*1000;throw Error('Spotify está recibiendo demasiadas órdenes. Espera unos segundos.')}
+  if(r.status===403)throw Error('Spotify no permite controlar esa salida. Comprueba que la cuenta tiene Premium y tiene acceso a la app.');
+  if(!r.ok)throw Error(r.status===404?'Abre Spotify en la salida de la tele y empieza a escuchar para activarla.':'Spotify no pudo aplicar la orden ('+r.status+').');
+  return r.status===204?null:r.json();
+ }
+ const command=(name,id)=>request('/me/player/'+name+'?device_id='+encodeURIComponent(id),name==='next'?'POST':'PUT');
+
+ function enable(box,room,report){
+  const details=document.createElement('details'), summary=document.createElement('summary');
+  const label=document.createElement('label'), input=document.createElement('input'), button=document.createElement('button');
+  summary.textContent='Probar Spotify Connect (Premium)';
+  label.textContent='Client ID de la app de Spotify ';input.type='text';input.autocomplete='off';label.append(input);
+  button.type='button';button.textContent='Conectar Spotify en esta pestaña';
+  const desc=document.createElement('p');desc.className='muted';desc.textContent='URL de retorno en Spotify for Developers: '+path();
+  button.onclick=()=>connect(input.value,room).catch(e=>report(e.message));
+  details.append(summary,label,button,desc);
+  const notice=get('notice');if(notice){const error=document.createElement('p');error.textContent=notice;details.open=true;details.append(error);del('notice')}
+  box.append(details);
+ }
+ function mount({client,room,getState,notify,read,set,decision,preset}){
+  const make=(tag,label)=>{const x=document.createElement(tag);if(label)x.textContent=label;return x};
+  const box=make('section');box.className='panel jj-dj-tv stack';
+  const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
+  const header=make('strong','🎧 Spotify Connect · salida de la TV'),status=make('p'),setup=make('p','Pon música en la app de Spotify de la tele o del PC conectado. Selecciona aquí esa salida. Para saltar desde el móvil, deja la misma salida seleccionada en Spotify.');
+  const devices=make('select');devices.setAttribute('aria-label','Salida de Spotify para la TV');
+  const note=make('p');note.className='muted';
+  const btn=(name,fn)=>{const b=make('button',name);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){status.textContent=e.message;notify(e.message)}finally{b.disabled=false}};return b};
+  const list=make('a','Abrir la playlist en Spotify');list.target='_blank';list.rel='noopener';
+  let device=get('device')||'',resume=Boolean(device&&get('resume')===device);
+  let explicit=false,conf=null,confAt=0,p=null,pAt=0,busy=false,closed=false,recheck=false,confBusy=false,media=false,legacyMedia=false,privateMedia=false,soundUntil=0,alertUntil=0,blockedUntil=0,error='';
+  const desired=()=>decision(conf,getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-confAt<12000);
+  const saveResume=(v)=>{resume=v;if(v&&device)put('resume',device);else del('resume')};
+  function show(){
+   const w=desired(),out=track(p,device);
+   status.textContent=error||(device?(out?(w.play?(out.is_playing?'● Spotify sonando en '+out.device.name:'⏸ Spotify en pausa · '+out.device.name):'⏸ '+w.reason):'Esperando a que Spotify use la salida elegida'):'Elige la salida de la tele.');
+   note.textContent=out?.item?.name||'';
+  }
+  async function refreshDevices(){
+   const d=(await request('/me/player/devices'))?.devices||[];
+   devices.replaceChildren(new Option('Selecciona la salida de la TV',''));
+   for(const x of d){if(x.id&&!x.is_restricted)devices.append(new Option(x.name+(x.is_active?' · activa':''),x.id))}
+   devices.value=device;
+   if(!devices.value&&device){devices.append(new Option('Salida guardada, no disponible',device));devices.value=device}
+  }
+  devices.onchange=()=>{
+   if(device&&devices.value!==device){devices.value=device;status.textContent='Para cambiar de salida, pausa y desconecta primero Spotify en este panel.';return}
+   device=devices.value;if(device)put('device',device);saveResume(false);p=null;pAt=0;void tick(true);
+  };
+  async function perform(name,id){
+   await command(name,id);
+   if(device!==id||closed)return;
+   if(name!=='next'&&p?.device?.id===id)p={...p,is_playing:name==='play'};
+   pAt=Date.now();if(name==='next')pAt=0;
+  }
+  async function tick(now=false){
+   if(closed||!device)return;
+   if(busy){if(now)recheck=true;return}
+   if(Date.now()<blockedUntil)return;
+   const refresh=Date.now()-pAt>2200||!pAt;
+   if(!refresh&&!now){show();return}
+   busy=true;
+   const id=device;
+   try{
+    if(refresh){const snapshot=await request('/me/player');if(id!==device||closed)return;p=snapshot;pAt=Date.now()}
+    const want=desired().play;
+    const cmd=action(want,p,id,resume,explicit);
+    if(cmd==='pause'){
+     await perform('pause',id);
+     if(!closed&&id===device)saveResume(true);
+     if(desired().play)recheck=true;
+    }else if(cmd==='play'){
+     await perform('play',id);
+     if(!closed&&id===device){saveResume(false);explicit=false}
+     if(!desired().play)recheck=true;
+    }else if(want&&matches(p,id)&&p.is_playing){saveResume(false);explicit=false}
+    error='';
+   }catch(e){error=e.message;blockedUntil=Date.now()+3000}
+   finally{busy=false;show();if(recheck){recheck=false;void tick(true)}}
+  }
+  async function poll(){
+   if(closed||confBusy)return;confBusy=true;
+   try{
+    const previous=conf;conf=await read(client,room);confAt=Date.now();
+    if(previous&&previous.enabled!==conf?.enabled)explicit=Boolean(conf?.enabled);
+    if(conf?.playlist_id)list.href='https://open.spotify.com/playlist/'+conf.playlist_id;
+    await tick(true);
+   }catch(e){error='DJ: '+e.message;void tick(true)}
+   finally{confBusy=false}
+  }
+  async function next(){
+   if(busy)throw Error('Hay una orden en curso. Prueba de nuevo en un instante.');
+   if(!device||!desired().play)throw Error('Espera a que termine el aviso, el vídeo o la pausa.');
+   busy=true;const id=device;
+   try{
+    p=await request('/me/player');pAt=Date.now();
+    if(!matches(p,id)||!p.is_playing)throw Error('Reproduce la playlist en la salida de la tele antes de saltar una canción.');
+    if(!desired().play)throw Error('Hay una pausa activa.');
+    await perform('next',id);
+   }finally{busy=false;if(recheck){recheck=false;void tick(true)}}
+  }
+  async function fallback(manuallyPaused=false){
+   if(busy)throw Error('Hay una orden en curso. Prueba en un instante.');
+   busy=true;
+   try{
+    if(device&&!manuallyPaused){
+     const current=await request('/me/player');
+     if(matches(current,device)&&current.is_playing)await command('pause',device);
+    }
+    await set(client,room,'pause'); // Do not start a second audio source on reload.
+    closed=true;del('auth');del('device');del('resume');location.reload();
+   }finally{busy=false}
+  }
+  list.href='https://open.spotify.com/playlist/'+preset;
+  const recovery=make('details');recovery.append(make('summary','Si Spotify Connect deja de responder'),make('p','Pausa la música directamente en Spotify antes de salir de este modo.'),btn('Ya he pausado Spotify: volver al reproductor integrado',()=>fallback(true)));
+  box.append(header,setup,status,devices,btn('Actualizar salidas',refreshDevices),btn('⏭ Siguiente canción',next),list,note,btn('Volver a la playlist integrada',fallback),recovery);
+  enable(recovery,room,t=>{status.textContent=t;notify(t)});
+  if(!device||!conf){show()}
+  void refreshDevices().catch(e=>{status.textContent=e.message});void poll();
+  const t=setInterval(poll,1800), w=setInterval(()=>tick(),500);
+  function activity(a){
+   if(typeof a.media==='boolean')media=a.media;if(typeof a.legacyMedia==='boolean')legacyMedia=a.legacyMedia;if(typeof a.privateMedia==='boolean')privateMedia=a.privateMedia;
+   if(typeof a.soundMs==='number')soundUntil=a.soundMs>0?Date.now()+a.soundMs:0;if(a.alertMs)alertUntil=Math.max(alertUntil,Date.now()+a.alertMs);
+   void tick(true);
+  }
+  return {activity,poll,reconcile:()=>tick(true),status:()=>Date.now()-confAt>10000?{}:{playlist_id:conf?.playlist_id,revision:conf?.revision??null,dj:error?'error':!device?'loading':!matches(p,device)?'unconfirmed':p.is_playing?'playing':'paused'},stop:()=>{closed=true;clearInterval(t);clearInterval(w);box.remove()}};
+ }
+ // also allows deterministic local tests of the pure routing predicate
+ return Object.freeze({enable,mount,forRoom,callback,action});
+})();
