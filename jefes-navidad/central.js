@@ -86,6 +86,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   const grid=node('div',null,'jj-catalog');for(const [i,title] of officialNames.entries()){const c=card(grid);c.append(node('small','JUEGO '+String(i+1).padStart(2,'0'),'eyebrow'),node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
+  if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
   if(privatePresentation)privatePresentation(pane);
   if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,go,notify,phase6,phase7});else if(phase6)jj('timer');
   pane.append(btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'),btn('🎮 Catálogo oficial de los diez juegos',()=>go('official'),'primary'));
