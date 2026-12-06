@@ -83,6 +83,7 @@ function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section=
  }
  function editInstructions(p,id){const c=fold(p,'Instrucciones personalizadas');let a=E('textarea');a.maxLength=2000;a.value=s.private_data.instructions?.[id]||cat.find(g=>g.id===id).instructions;c.append(a,B('Guardar instrucciones',()=>save(d=>{d.instructions??={};d.instructions[id]=a.value.trim()})))}
  function prepare(p,id){
+ if(id==='11')window.NavidadSing?.prepare(p,s.private_data);
  if(id==='05'||id==='07'){const key=id==='05'?'actions':'questions',arr=JJBanks[key],c=fold(p,'Banco de '+(id==='05'?'acciones':'preguntas')+' · '+(arr.length+(s.private_data[key]||[]).length),true),t=E('textarea');t.placeholder='Una nueva entrada por línea';t.value=(s.private_data[key]||[]).join('\n');c.append(E('p','Banco incluido: '+arr.length+' entradas. Añade o elimina tus propias entradas aquí.','muted'),t,B('Guardar contenido personalizado',()=>save(d=>{d[key]=[...new Set(t.value.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&x.length<=300))].slice(0,500)})))}
  if(id==='08')imagePrep(p);
  if(id==='09'){
@@ -109,6 +110,7 @@ function mount({client,room,pane,getWorkspace,mutate,notify,getState,go,section=
  if(id==='08')imagesRun(p,a);
  if(id==='09')birth(p,a);
  if(id==='10')audioPanel(p,notify);
+ if(id==='11')window.NavidadSing?.run({parent:p,data:s.private_data,round:a,B,runSave,project});
  if(id!=='02')quick(p);p.append(B('🏁 Finalizar juego y comenzar siguiente cuenta atrás',()=>{if(confirm('¿Finalizar? Reparte antes todos los puntos.'))return act('finish')},'primary'));
  }
  function bracket(p,a){p.append(E('p','Cuatro equipos, semifinal A (1–2), semifinal B (3–4), final entre ganadores.','muted'));

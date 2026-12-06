@@ -7,7 +7,8 @@ window.NavidadCatalog=(()=>{
   '06':'✊ Relevos de piedra, papel o tijera',
   '07':'🧠 Prohibido decir la verdad',
   '08':'🔴 El juego de las manchitas',
-  '09':'🎂 ¿Pero tú cuándo naciste?'
+  '09':'🎂 ¿Pero tú cuándo naciste?',
+  '11':'🎤 ¡Canta la frase!'
  });
  const ids=Object.freeze(Object.keys(entries));
  const includes=id=>Object.hasOwn(entries,id);
