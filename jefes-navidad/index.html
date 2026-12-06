@@ -19,8 +19,8 @@
 <script src="jj-games.js?v=single-1"></script>
 <script src="spotify-connect.js?v=6"></script>
 <script src="phase7-1.js?v=connect-4"></script>
-<script src="initial-alert.js?v=single-1"></script>
-<script src="phase7.js?v=intro-1"></script>
+<script src="initial-alert.js?v=intro-sync-1"></script>
+<script src="phase7.js?v=intro-sync-1"></script>
 <script src="tv-layout.js?v=3"></script>
 <script src="quick-control.js?v=single-1"></script>
 <script src="private-presentation.js?v=single-1"></script>
@@ -31,7 +31,7 @@ const mode=['play','tv','host'].includes(new URLSearchParams(location.search).ge
 // Preserve the prepared session; all legacy links use the same room.
 const room='rehearsal';
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n};
-const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,soundOn=true,alertTimer=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
+const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,soundOn=true,alertRun=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
 let rtStatus='conectando',lastSyncAt=0,syncError='',wakeLock=null,wakeRequested=false,syncTimer=null;
 let phase7=false,phase7Output=null,dj=null,alertAudio=null,finishAudio=null,privatePlaying=false,initialAlertIds=new Set(),phase6=false,jjProjection=null,phase4=false,mediaUpdate=null,phase3=false,textDraft='',renderKey='',timerStart=null,hostRefresh=null,tvRenderSignature='';
 document.body.classList.toggle('tv',mode==='tv');document.body.classList.toggle('host-mode',mode==='host');
@@ -86,7 +86,42 @@ if(mode==='tv'){
  document.addEventListener('keydown',gesture,{capture:true});
 }
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('Usa el modo pantalla completa del navegador (F11 en PC).')}};
-function reveal(data){if(mode!=='tv')return;phase7Output?.muteAlerts();finishAudio?.stop();clearTimeout(alertTimer);const expected=alertAudio?.duration()||7776;dj?.activity({alertMs:expected+250});const alert=$('alert');alert.querySelector('h2').textContent=data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';alert.querySelector('p').textContent=data?.intro?'Empieza la Navidad de Los Jefes':data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';alert.hidden=false;stage.classList.add('show-awaiting');const ms=alertAudio?alertAudio.play({enabled:soundOn}):expected;const hide=()=>{alert.hidden=true;stage.classList.remove('show-awaiting')};const id=setTimeout(hide,ms);alertTimer=id;return {ms,cancel:()=>{if(alertTimer!==id||alert.hidden)return;clearTimeout(id);alertAudio?.stop();hide()}}}
+function stopRoundAlert(phase){
+ if(phase!=='open'&&alertRun?.kind==='round')alertRun.cancel();
+}
+function reveal(data){
+ if(mode!=='tv')return;
+ alertRun?.cancel();phase7Output?.muteAlerts();finishAudio?.stop();
+ const expected=alertAudio?.duration()||7776,alert=$('alert'),intro=data?.intro===true;
+ let timer=null,settle;
+ const done=new Promise(resolve=>{settle=resolve});
+ const run={kind:intro?'intro':'round',cancel:()=>end(true)};
+ function end(stop){
+  if(alertRun!==run)return;
+  alertRun=null;clearTimeout(timer);
+  if(stop)alertAudio?.stop();
+  alert.hidden=true;stage.classList.remove('show-awaiting');settle();
+ }
+ alertRun=run;
+ alert.querySelector('h2').textContent=data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';
+ alert.querySelector('p').textContent=intro?'Empieza la Navidad de Los Jefes':data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';
+ alert.hidden=false;stage.classList.add('show-awaiting');
+ const after=ms=>{if(alertRun===run)timer=setTimeout(()=>end(false),ms)};
+ if(intro){
+  const noAudio=()=>after(1700);
+  if(alertAudio)void alertAudio.playReady({enabled:soundOn}).then(result=>{
+   if(alertRun!==run)return;
+   if(result.status==='playing'&&result.ended)void result.ended.then(()=>end(false));
+   else if(result.status==='playing')after(result.ms);
+   else noAudio();
+  }).catch(noAudio);
+  else noAudio();
+ }else{
+  dj?.activity({alertMs:expected+250});
+  after(alertAudio?alertAudio.play({enabled:soundOn}):expected);
+ }
+ return {done,cancel:run.cancel};
+}
 function expired(){return !!state?.deadline&&Date.now()>=Date.parse(state.deadline)}
 function clock(){const n=$('timer');if(n&&state?.deadline){let s=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now())/1000));n.textContent=s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Tiempo terminado';const bar=$('timerBar');if(bar)bar.style.width=Math.max(0,Math.min(100,100*(Date.parse(state.deadline)-Date.now())/Math.max(1000,Date.parse(state.deadline)-(state.started_at?Date.parse(state.started_at):(timerStart||Date.now())))))+'%';if(!s)stage.querySelectorAll('button.choice,.buzzer-button,#writtenSubmit,#writtenAnswer').forEach(b=>b.disabled=true)}}
 function render(){
@@ -138,11 +173,11 @@ async function sync(){
  if(mode==='play'&&(ownRound!==data.round_id||!ownReady)){if(ownRound!==data.round_id)textDraft='';own=null;ownRound=data.round_id;ownReady=false;if(data.round_id&&['vote','quiz'].includes(data.kind)){const v=await client.rpc('nav2_my_vote',{p_room:room,p_round:data.round_id});if(v.error)throw v.error;own=v.data??null}else if(phase3&&data.round_id&&['text','buzzer'].includes(data.kind)){const v=await client.rpc('nav3_my_answer',{p_room:room,p_round:data.round_id});if(v.error)throw v.error;own=v.data??null}ownReady=true}
  if(mode==='tv'&&data.alert_id){initialAlertIds.add(data.alert_id);if(initialAlertIds.size>64)initialAlertIds.delete(initialAlertIds.values().next().value)}
  if(!initial&&data.alert_id&&lastAlert!==data.alert_id&&data.phase==='open')reveal(data);
- if(mode==='tv'&&data.phase!=='open'&&!$('alert').hidden){clearTimeout(alertTimer);alertAudio?.stop();$('alert').hidden=true;stage.classList.remove('show-awaiting')}
+ if(mode==='tv')stopRoundAlert(data.phase);
  if(state?.round_id!==data.round_id)timerStart=Date.now();
  // Official finish can commit directly to idle. An observed closed phase
  // already played applause, so closed -> idle does not repeat it.
- if(mode==='tv'&&state?.phase==='open'&&state.round_id&&['closed','idle','ranking'].includes(data.phase)&&!privatePlaying&&soundOn){
+ if(mode==='tv'&&state?.phase==='open'&&state.round_id&&['closed','idle','ranking'].includes(data.phase)&&!privatePlaying&&alertRun?.kind!=='intro'&&soundOn){
   phase7Output?.muteAlerts();alertAudio?.stop();
   void finishAudio?.playReady({beforePlay:ms=>dj?.activity({alertMs:ms+200})});
  }

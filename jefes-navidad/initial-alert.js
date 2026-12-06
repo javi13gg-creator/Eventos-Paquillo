@@ -40,9 +40,10 @@ function create({client,getAudio=()=>null,notify=()=>{},kind='initial'}){
   try{
    const s=ac.createBufferSource(),g=ac.createGain();
    s.buffer=buffer;g.gain.value=.85;s.connect(g);g.connect(ac.destination);
-   s.onended=()=>{if(source===s)source=null;s.disconnect();g.disconnect()};
+   let finish;const ended=new Promise(resolve=>{finish=resolve});
+   s.onended=()=>{if(source===s)source=null;try{s.disconnect();g.disconnect()}finally{finish()}};
    beforePlay(ms);s.start();source=s;
-   return {status:'playing',ms};
+   return {status:'playing',ms,ended};
   }catch(_){
    notify('No se pudo reproducir '+name+'.');
    return {status:'error'};
