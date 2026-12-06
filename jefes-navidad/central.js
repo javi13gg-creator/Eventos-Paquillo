@@ -83,7 +83,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   const box=card(pane);box.append(node('strong','⚠️ Fase 6 aún no disponible'),msg(phase6Reason||'Comprueba que has ejecutado phase6.sql en Supabase y recarga la página.'));
   const migration=anchor('📄 Abrir phase6.sql (versión exacta)','https://raw.githubusercontent.com/javi13gg-creator/Eventos-Paquillo/22cce71198ec3c83d95f481cf8091674b2eae897/jefes-navidad/phase6.sql');migration.target='_blank';migration.rel='noopener';
   box.append(migration,msg('En Supabase SQL Editor: SELECT public.nav6_ready(); debe devolver true.'),btn('↻ Comprobar de nuevo',()=>location.reload(),'primary'));
-  const grid=node('div',null,'jj-catalog');for(const [id,title] of Object.entries(window.NavidadCatalog.entries)){const c=card(grid);c.append(node('small','JUEGO '+id,'eyebrow'),node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
+  const grid=node('div',null,'jj-catalog');for(const title of Object.values(window.NavidadCatalog.entries)){const c=card(grid);c.append(node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
   if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
