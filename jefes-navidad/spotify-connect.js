@@ -101,7 +101,9 @@ window.NavidadSpotifyConnect = (() => {
   const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
   const header=make('strong','🎧 Spotify Connect · salida de la TV'),status=make('p'),setup=make('p','Pon música en la app de Spotify de la tele o del PC conectado. Selecciona aquí esa salida. Para saltar desde el móvil, deja la misma salida seleccionada en Spotify.');
   const devices=make('select');devices.setAttribute('aria-label','Salida de Spotify para la TV');
-  const note=make('p');note.className='muted';
+  const note=make('p','Sonando: elige una salida de Spotify.');note.className='jj-spotify-track';
+  note.style.cssText='flex:none;font-weight:700;color:#d9ffe3';
+  note.setAttribute('aria-live','polite');
   const btn=(name,fn)=>{const b=make('button',name);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){status.textContent=e.message;notify(e.message)}finally{b.disabled=false}};return b};
   const list=make('a','Abrir la playlist en Spotify');list.target='_blank';list.rel='noopener';
   let device=get('device')||'',resume=Boolean(device&&get('resume')===device);
@@ -111,7 +113,11 @@ window.NavidadSpotifyConnect = (() => {
   function show(){
    const w=desired(),out=track(p,device);
    status.textContent=error||(device?(out?(w.play?(out.is_playing?'● Spotify sonando en '+out.device.name:'⏸ Spotify en pausa · '+out.device.name):'⏸ '+w.reason):'Esperando a que Spotify use la salida elegida'):'Elige la salida de la tele.');
-   note.textContent=out?.item?.name||'';
+   const item=out?.item;
+   const artists=Array.isArray(item?.artists)?item.artists.map(a=>a?.name).filter(Boolean).join(', '):'';
+   const state=!device?'Elige una salida de Spotify.':!out?'Reproduce una canción en la salida elegida.':!item?.name?'Spotify no indica el título de esta pista.':null;
+   const label=state?'🎵 '+state:(out.is_playing?'🎵 Sonando: ':'⏸ En pausa: ')+item.name+(artists?' · '+artists:'');
+   if(note.textContent!==label)note.textContent=label;
   }
   async function refreshDevices(){
    const d=(await request('/me/player/devices'))?.devices||[];
@@ -190,7 +196,8 @@ window.NavidadSpotifyConnect = (() => {
   }
   list.href='https://open.spotify.com/playlist/'+preset;
   const recovery=make('details');recovery.append(make('summary','Si Spotify Connect deja de responder'),make('p','Pausa la música directamente en Spotify antes de salir de este modo.'),btn('Ya he pausado Spotify: volver al reproductor integrado',()=>fallback(true)));
-  box.append(header,setup,status,devices,btn('Actualizar salidas',refreshDevices),btn('⏭ Siguiente canción',next),list,note,btn('Volver a la playlist integrada',fallback),recovery);
+  recovery.append(setup);
+  box.append(header,note,status,devices,btn('Actualizar salidas',refreshDevices),btn('⏭ Siguiente canción',next),list,btn('Volver a la playlist integrada',fallback),recovery);
   enable(recovery,room,t=>{status.textContent=t;notify(t)});
   if(!device||!conf){show()}
   void refreshDevices().catch(e=>{status.textContent=e.message});void poll();

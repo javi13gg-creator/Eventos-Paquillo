@@ -12,7 +12,7 @@ const wanted=(config=cfg,media=false,hold=0,fresh=true)=>decision(config,state,m
 const playing=(id='tv',is_playing=true,is_restricted=false)=>({device:{id,is_restricted},is_playing});
 test('embedded DJ defaults are retained; fallback and callback are loaded',()=>{
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
- assert.ok(html.indexOf('spotify-connect.js?v=2')<html.indexOf('phase7-1.js?v=connect-2'));
+ assert.ok(html.indexOf('spotify-connect.js?v=3')<html.indexOf('phase7-1.js?v=connect-2'));
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
  assert.match(dj,/if\(connect\?\.forRoom\(room\)\)return connect\.mount/);
  assert.match(dj,/I\.createController\(mount/);
@@ -51,4 +51,30 @@ test('Connect setup button opens and dismisses a modal outside the clipped panel
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
  assert.ok(dj.indexOf('connect?.enable(box,room,report)')<dj.indexOf('box.append(status,restoreNote,slot'));
  assert.match(dj,/href='\?mode=tv'/);
+});
+
+test('Connect shows the selected Chrome track and artist above buttons, and explains missing data',async()=>{
+ const make=(tag)=>({tag,style:{},children:[],textContent:'',value:'',append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},setAttribute(){},remove(){}});
+ const slot=make('div'),document={body:make('body'),createElement:make,getElementById:()=>slot};
+ const stored=new Map([['auth',{room:'test',access:'mock',until:9000000}]]);
+ const sessionStorage={getItem:k=>JSON.stringify(stored.get(k.split(':').pop())??null),setItem:(k,v)=>stored.set(k.split(':').pop(),JSON.parse(v)),removeItem:k=>stored.delete(k.split(':').pop())};
+ const selected={id:'chrome',name:'Web Player (Chrome)',is_active:true};
+ let playback={device:selected,is_playing:true,item:{name:'Tema de prueba',artists:[{name:'Sol'},{name:'Luna'}]}},now=1000;
+ const sandbox={window:{},document,sessionStorage,URL,location:{href:'https://example.test/jefes-navidad/?mode=tv'},Date:{now:()=>now},AbortSignal,Option:class{},setInterval:()=>0,clearInterval(){},
+  fetch:async url=>({ok:true,status:200,json:async()=>url.endsWith('/devices')?{devices:[selected]}:playback})};
+ vm.runInNewContext(fs.readFileSync(__dirname+'/spotify-connect.js','utf8'),sandbox);
+ const control=sandbox.window.NavidadSpotifyConnect.mount({room:'test',getState:()=>state,notify(){},read:async()=>cfg,set(){},decision,preset:'playlist'});
+ const box=slot.children[0], note=box.children[1], selector=box.children[3];
+ assert.equal(note.textContent,'🎵 Elige una salida de Spotify.');
+ await new Promise(setImmediate);
+ selector.value='chrome';selector.onchange();
+ await new Promise(setImmediate);
+ assert.equal(note.textContent,'🎵 Sonando: Tema de prueba · Sol, Luna');
+ now+=3000;playback={...playback,item:null};
+ await control.reconcile();
+ assert.match(note.textContent,/no indica el título/);
+ now+=3000;playback={...playback,device:{id:'phone'}};
+ await control.reconcile();
+ assert.match(note.textContent,/salida elegida/);
+ control.stop();
 });
