@@ -71,7 +71,7 @@ window.NavidadSpotifyConnect = (() => {
   if(!r.ok)throw Error(r.status===404?'Abre Spotify en la salida de la tele y empieza a escuchar para activarla.':'Spotify no pudo aplicar la orden ('+r.status+').');
   return r.status===204?null:r.json();
  }
- const command=(name,id)=>request('/me/player/'+name+'?device_id='+encodeURIComponent(id),name==='next'?'POST':'PUT');
+ const command=(name,id)=>request('/me/player/'+name+'?device_id='+encodeURIComponent(id),'PUT');
 
  function enable(box,room,report){
   const launch=document.createElement('button'),dialog=document.createElement('dialog'),form=document.createElement('form');
@@ -95,29 +95,86 @@ window.NavidadSpotifyConnect = (() => {
   const notice=get('notice');if(notice){error.textContent=notice;del('notice');dialog.showModal()}
  }
 
- function mount({client,room,getState,notify,read,set,decision,preset}){
+ const spotifyLink=item=>{
+  const url=item?.external_urls?.spotify;
+  return typeof url==='string'&&/^https:\/\/open\.spotify\.com\/(track|episode)\/[a-zA-Z0-9]+(?:[?#].*)?$/.test(url)?url:'';
+ };
+ const coverUrl=item=>{
+  const images=item?.album?.images??item?.images;
+  return Array.isArray(images)?(images.find(im=>typeof im?.url==='string'&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:scdn\.co|spotifycdn\.com)\//i.test(im.url))?.url??''):'';
+ };
+ const itemKey=item=>item?.uri||item?.id||'';
+ const artistNames=item=>Array.isArray(item?.artists)?item.artists.map(a=>a?.name).filter(Boolean).join(', '):item?.show?.name||'';
+ function mount({client,room,getState,notify,read,set,decision}){
   const make=(tag,label)=>{const x=document.createElement(tag);if(label)x.textContent=label;return x};
-  const box=make('section');box.className='panel jj-dj-tv stack';
+  const box=make('section');box.className='panel jj-dj-tv jj-spotify-display';
   const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
-  const header=make('strong','🎧 Spotify Connect · salida de la TV'),status=make('p'),setup=make('p','Pon música en la app de Spotify de la tele o del PC conectado. Selecciona aquí esa salida. Para saltar desde el móvil, deja la misma salida seleccionada en Spotify.');
+  const el=(tag,cls,label)=>{const a=make(tag,label);a.className=cls;return a};
+  const text=(node,value)=>{if(node.textContent!==value)node.textContent=value};
+  const brand=el('img','jj-spotify-brand');brand.src='./spotify-full-logo-white.svg';brand.alt='Spotify';
+  const header=el('div','jj-spotify-head'),stateLabel=el('span','jj-spotify-kicker','Música de fondo');header.append(brand,stateLabel);
+  const art=el('img','jj-spotify-cover');art.alt='';art.hidden=true;art.decoding='async';art.onerror=()=>{art.hidden=true};
+  const main=el('div','jj-spotify-current');
+  const currentTitle=el('a','jj-spotify-title'),currentArtist=el('p','jj-spotify-artist');
+  const currentText=el('div','jj-spotify-current-text');currentText.setAttribute('aria-live','polite');currentText.append(currentTitle,currentArtist);
+  main.append(art,currentText);
+  const upcoming=el('div','jj-spotify-upcoming');upcoming.hidden=true;
+  const upcomingTitle=el('a','jj-spotify-next-title'),upcomingArtist=el('p','jj-spotify-next-artist');
+  const upcomingText=el('div','jj-spotify-next-text');upcomingText.append(el('div','jj-spotify-kicker','A continuación'),upcomingTitle,upcomingArtist);
+  upcoming.append(el('span','jj-spotify-index','02'),upcomingText);
+  const status=el('p','jj-spotify-status');
   const devices=make('select');devices.setAttribute('aria-label','Salida de Spotify para la TV');
-  const note=make('p','Sonando: elige una salida de Spotify.');note.className='jj-spotify-track';
-  note.style.cssText='flex:none;font-weight:700;color:#d9ffe3';
-  note.setAttribute('aria-live','polite');
-  const btn=(name,fn)=>{const b=make('button',name);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){status.textContent=e.message;notify(e.message)}finally{b.disabled=false}};return b};
-  const list=make('a','Abrir la playlist en Spotify');list.target='_blank';list.rel='noopener';
+  const btn=(name,fn)=>{const b=make('button',name);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){settingsNote.textContent=e.message;notify(e.message)}finally{b.disabled=false}};return b};
+  const settings=el('div','jj-spotify-settings'),settingsNote=make('p');
+  let setupMode=new URL(location.href).searchParams.get('spotify_setup')==='1';
+  const done=btn('Dejar solo la pantalla de música',()=>{
+   const page=new URL(location.href);page.searchParams.delete('spotify_setup');history.replaceState(null,'',page.href);setupMode=false;show();
+  });
+  const putLink=(node,item,label)=>{
+   const href=spotifyLink(item);if(href){if(node.getAttribute('href')!==href)node.setAttribute('href',href);node.target='_blank';node.rel='noopener noreferrer'}
+   else if(node.hasAttribute('href'))node.removeAttribute('href');
+   text(node,label);node.title=label;
+  };
+  let shownArt='';
+  function putCover(item){
+   const url=coverUrl(item);if(url===shownArt)return;shownArt=url;
+   art.hidden=!url;
+   if(url)art.src=url;else art.removeAttribute('src');
+  }
+  let pendingQueue=false,queueAfter=0,queueFor='',attemptedKey='',queuedTrack=null;
   let device=get('device')||'',resume=Boolean(device&&get('resume')===device);
   let explicit=false,conf=null,confAt=0,p=null,pAt=0,busy=false,closed=false,recheck=false,confBusy=false,media=false,legacyMedia=false,privateMedia=false,soundUntil=0,alertUntil=0,blockedUntil=0,error='';
   const desired=()=>decision(conf,getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-confAt<12000);
   const saveResume=(v)=>{resume=v;if(v&&device)put('resume',device);else del('resume')};
   function show(){
-   const w=desired(),out=track(p,device);
-   status.textContent=error||(device?(out?(w.play?(out.is_playing?'● Spotify sonando en '+out.device.name:'⏸ Spotify en pausa · '+out.device.name):'⏸ '+w.reason):'Elige aquí la salida que figura como activa en Spotify'):'Elige la salida de la tele.');
-   const item=out?.item;
-   const artists=Array.isArray(item?.artists)?item.artists.map(a=>a?.name).filter(Boolean).join(', '):'';
-   const state=!device?'Elige una salida de Spotify.':!out?'Reproduce una canción en la salida elegida.':!item?.name?'Spotify no indica el título de esta pista.':null;
-   const label=state?'🎵 '+state:(out.is_playing?'🎵 Sonando: ':'⏸ En pausa: ')+item.name+(artists?' · '+artists:'');
-   if(note.textContent!==label)note.textContent=label;
+   const out=track(p,device),item=out?.item,itemName=item?.name||'';
+   const hint=error||(!device?'Selecciona la salida de Spotify.':!out?'Reproduce desde Spotify en la salida elegida.':!itemName?'Spotify no indica el título de esta pista.':'');
+   text(stateLabel,itemName?(out.is_playing?'Sonando ahora':'En pausa'):'Música de fondo');
+   putLink(currentTitle,item,itemName||'Spotify');
+   text(currentArtist,artistNames(item));putCover(item);
+   text(status,hint);status.hidden=!hint;
+   settings.hidden=!(setupMode||!device);
+   done.hidden=!setupMode||!device;
+   const next=out&&itemKey(item)&&queueFor===itemKey(item)?queuedTrack:null;
+   upcoming.hidden=!next?.name;
+   putLink(upcomingTitle,next,next?.name||'');
+   text(upcomingArtist,artistNames(next));
+  }
+  async function updateQueue(out,id){
+   const key=itemKey(out?.item),now=Date.now();
+   if(!key)return;
+   if(pendingQueue||now<queueAfter||closed)return;
+   pendingQueue=true;attemptedKey=key;queueAfter=now+4000;
+   try{
+    const q=await request('/me/player/queue');
+    if(closed||device!==id||itemKey(track(p,id)?.item)!==key)return;
+    const valid=itemKey(q?.currently_playing)===key;
+    queueFor=valid?key:'';
+    queuedTrack=valid&&Array.isArray(q?.queue)?q.queue[0]??null:null;
+    queueAfter=Date.now()+(valid?12000:5000);
+   }catch{
+    if(device===id&&!closed){queueFor='';queuedTrack=null;queueAfter=Date.now()+60000}
+   }finally{pendingQueue=false;if(!closed)show()}
   }
   async function refreshDevices(){
    const d=(await request('/me/player/devices'))?.devices||[];
@@ -133,13 +190,14 @@ window.NavidadSpotifyConnect = (() => {
    device=nextDevice;
    if(device)put('device',device);else del('device');
    saveResume(false);explicit=false;p=null;pAt=0;blockedUntil=0;error='';
+   queueFor='';queuedTrack=null;attemptedKey='';queueAfter=0;
    show();void tick(true);
   };
   async function perform(name,id){
    await command(name,id);
    if(device!==id||closed)return;
-   if(name!=='next'&&p?.device?.id===id)p={...p,is_playing:name==='play'};
-   pAt=Date.now();if(name==='next')pAt=0;
+   if(p?.device?.id===id)p={...p,is_playing:name==='play'};
+   pAt=Date.now();
   }
   async function tick(now=false){
    if(closed||!device)return;
@@ -164,28 +222,20 @@ window.NavidadSpotifyConnect = (() => {
     }else if(want&&matches(p,id)&&p.is_playing){saveResume(false);explicit=false}
     error='';
    }catch(e){error=e.message;blockedUntil=Date.now()+3000}
-   finally{busy=false;show();if(recheck){recheck=false;void tick(true)}}
+   finally{busy=false;show();if(recheck){recheck=false;void tick(true)}
+    const out=track(p,id),key=itemKey(out?.item);
+    if(key&&key!==attemptedKey&&queueAfter-Date.now()<12000)queueAfter=Math.min(queueAfter,Date.now()+1000);
+    if(device===id&&!error&&Date.now()>=queueAfter)void updateQueue(out,id);
+   }
   }
   async function poll(){
    if(closed||confBusy)return;confBusy=true;
    try{
     const previous=conf;conf=await read(client,room);confAt=Date.now();
     if(previous&&previous.enabled!==conf?.enabled)explicit=Boolean(conf?.enabled);
-    if(conf?.playlist_id)list.href='https://open.spotify.com/playlist/'+conf.playlist_id;
     await tick(true);
    }catch(e){error='DJ: '+e.message;void tick(true)}
    finally{confBusy=false}
-  }
-  async function next(){
-   if(busy)throw Error('Hay una orden en curso. Prueba de nuevo en un instante.');
-   if(!device||!desired().play)throw Error('Espera a que termine el aviso, el vídeo o la pausa.');
-   busy=true;const id=device;
-   try{
-    p=await request('/me/player');pAt=Date.now();
-    if(!matches(p,id)||!p.is_playing)throw Error('Reproduce la playlist en la salida de la tele antes de saltar una canción.');
-    if(!desired().play)throw Error('Hay una pausa activa.');
-    await perform('next',id);
-   }finally{busy=false;if(recheck){recheck=false;void tick(true)}}
   }
   async function fallback(manuallyPaused=false){
    if(busy)throw Error('Hay una orden en curso. Prueba en un instante.');
@@ -199,13 +249,12 @@ window.NavidadSpotifyConnect = (() => {
     closed=true;del('auth');del('device');del('resume');location.reload();
    }finally{busy=false}
   }
-  list.href='https://open.spotify.com/playlist/'+preset;
   const recovery=make('details');recovery.append(make('summary','Si Spotify Connect deja de responder'),make('p','Pausa la música directamente en Spotify antes de salir de este modo.'),btn('Ya he pausado Spotify: volver al reproductor integrado',()=>fallback(true)));
-  recovery.append(setup);
-  box.append(header,note,status,devices,btn('Actualizar salidas',refreshDevices),btn('⏭ Siguiente canción',next),list,btn('Volver a la playlist integrada',fallback),recovery);
-  enable(recovery,room,t=>{status.textContent=t;notify(t)});
-  if(!device||!conf){show()}
-  void refreshDevices().catch(e=>{status.textContent=e.message});void poll();
+  settings.append(devices,btn('Actualizar salidas',refreshDevices),done,btn('Volver a la playlist integrada',fallback),recovery,settingsNote);
+  box.append(header,main,upcoming,status,settings);
+  enable(recovery,room,t=>{settingsNote.textContent=t;notify(t)});
+  show();
+  void refreshDevices().catch(e=>{settingsNote.textContent=e.message});void poll();
   const t=setInterval(poll,1800), w=setInterval(()=>tick(),500);
   function activity(a){
    if(typeof a.media==='boolean')media=a.media;if(typeof a.legacyMedia==='boolean')legacyMedia=a.legacyMedia;if(typeof a.privateMedia==='boolean')privateMedia=a.privateMedia;
