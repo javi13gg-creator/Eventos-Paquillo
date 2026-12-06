@@ -169,3 +169,28 @@ body.tv-fixed main:has(#tv-dj-slot > .jj-spotify-display){
 @media(max-height:500px),(max-width:540px){
  .jj-spotify-cover{border-radius:4px}
 }
+
+/* Presentation mode keeps the stage free of browser-side controls and sync diagnostics. */
+.tv-fixed #tv-jj-signoff{display:none;margin:0}
+html:fullscreen body.tv-fixed{grid-template-rows:minmax(0,1fr)}
+html:fullscreen body.tv-fixed>header,
+html:fullscreen .tv-fixed #tv-footer>.status{display:none!important}
+html:fullscreen .tv-fixed #tv-footer{justify-content:center;text-align:center}
+html:fullscreen .tv-fixed #tv-jj-signoff{display:block;color:#e8d7af;font-size:clamp(10px,1vw,17px);line-height:1.2}
+.tv-fixed #stage[data-phase="idle"]{
+ text-align:center;justify-items:center;gap:clamp(9px,2.1cqh,29px);padding-inline:clamp(14px,4cqw,65px)
+}
+.tv-fixed #stage[data-phase="idle"] .eyebrow{color:var(--gold,#ffdf92);letter-spacing:.13em}
+.tv-fixed #stage[data-phase="idle"] h2{
+ max-inline-size:21ch;margin:0;font-size:clamp(24px,min(6.7cqw,10cqh),104px);text-wrap:balance
+}
+.tv-fixed #stage[data-phase="idle"]>.muted{max-inline-size:42ch;margin:0;text-wrap:pretty}
+@media(min-width:900px) and (min-height:670px) and (orientation:landscape){
+ .tv-fixed #tv-side .jj-spotify-display{gap:clamp(8px,1.3cqh,16px)!important;padding:clamp(9px,1.5cqh,21px)}
+ .jj-spotify-current{flex-direction:column;align-items:flex-start;gap:clamp(7px,1.1cqh,14px)}
+ .jj-spotify-cover{width:clamp(76px,min(39cqw,17cqh),150px);max-width:100%}
+ .tv-fixed #tv-side .jj-spotify-display .jj-spotify-title{font-size:clamp(15px,6.6cqw,27px)}
+ .jj-spotify-upcoming{background:#0b2117;padding:clamp(6px,1cqh,13px);border:1px solid #c6ddd030;border-radius:8px}
+ .tv-fixed #tv-side .jj-spotify-display .jj-spotify-next-title{-webkit-line-clamp:2}
+ .tv-fixed #tv-side .jj-spotify-display .jj-spotify-next-artist{display:-webkit-box;font-size:clamp(10px,3.8cqw,15px)}
+}
