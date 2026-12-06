@@ -88,11 +88,8 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  function home(){
   if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
   if(privatePresentation)privatePresentation(pane);
-  if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,go,notify,phase6,phase7});else if(phase6)jj('timer');
-  pane.append(btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'),btn('🎮 Catálogo oficial de los diez juegos',()=>go('official'),'primary'));
-  pane.append(node('h3','¿Qué quieres hacer?'),msg('Cada zona contiene únicamente las herramientas relacionadas. Todo se guarda en la misma sesión.'));
-  const grid=node('div',null,'central-homegrid');for(const g of groups){let c=btn('',()=>go(g.items[0][0]));c.className='central-homecard';c.append(node('span',g.icon,'central-homeicon'),node('strong',g.title),node('small',g.desc,'muted'),node('span',g.items.length+' apartados →','central-linktext'));grid.append(c)}pane.append(grid);
-  const recent=node('div',null,'central-item');recent.append(node('strong','Estado de esta sala'),msg(history.filter(h=>h.closed_at).length+' pruebas finalizadas · '+l.data.games.filter(x=>!history.some(h=>h.game_id===x.id)).length+' pruebas de biblioteca sin lanzar'),btn('Ir al control en directo',()=>go('direct'),'primary'));pane.append(recent)
+  if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,notify,phase6,phase7});else if(phase6)jj('timer');
+  const recent=node('div',null,'central-item');recent.append(node('strong','Estado de esta sala'),msg(history.filter(h=>h.closed_at).length+' pruebas finalizadas · '+l.data.games.filter(x=>!history.some(h=>h.game_id===x.id)).length+' pruebas de biblioteca sin lanzar'));pane.append(recent)
  }
  function direct(){
   pane.append(node('h3','Control del directo'),msg('Usa los mandos de arriba para pruebas de biblioteca. Los juegos oficiales se finalizan desde su propia pantalla. El monitor privado está debajo de la central.'));pane.append(btn('👑 Juegos oficiales / ruleta',()=>go('official'),'primary'),btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'));if(phase7)pane.append(btn('🔔 Lanzar sonido a TV',async()=>{const r=await client.rpc('nav7_command',{p_room:room,p_action:'sound',p_value:'classic'});if(r.error)throw r.error;notify('✓ Señal enviada a la televisión')},'primary'));if(phase6)pane.append(btn('⏱ Temporizador JJ',()=>go('timer')));

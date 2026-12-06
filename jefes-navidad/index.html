@@ -12,7 +12,7 @@
 </main><div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=1"></script>
-<script src="central.js?v=intro-1"></script>
+<script src="central.js?v=home-clean-1"></script>
 <script src="phase3.js?v=3"></script>
 <script src="phase4.js?v=single-1"></script>
 <script src="jj-banks.js?v=6.2"></script>
@@ -22,7 +22,7 @@
 <script src="initial-alert.js?v=intro-sync-1"></script>
 <script src="phase7.js?v=intro-sync-1"></script>
 <script src="tv-layout.js?v=3"></script>
-<script src="quick-control.js?v=single-1"></script>
+<script src="quick-control.js?v=home-clean-1"></script>
 <script src="private-presentation.js?v=single-1"></script>
 <script>
 (()=>{'use strict';
@@ -218,7 +218,6 @@ async function init(){
  if(host&&['host','tv'].includes(mode)&&window.NavidadAlert){alertAudio=window.NavidadAlert.create({client,getAudio:soundContext,notify:say});alertAudio.preload();if(mode==='tv'){finishAudio=window.NavidadAlert.create({client,getAudio:soundContext,notify:say,kind:'finish'});finishAudio.preload();}}
  if(phase6&&host&&mode==='tv')jjProjection=window.NavidadJJ.tvProject({client,mode,stage});
  if(phase4&&host&&['host','tv'].includes(mode))mediaUpdate=window.NavidadPhase4.mediaScreen({client,mode,notify:say,onActivity:a=>dj?.activity(a),isAlertVisible:()=>!$('alert').hidden});
- $('who').textContent+=(room==='rehearsal'?' · ENSAYO':' · SESIÓN REAL');
  $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';if(mode==='tv'&&host)unlockSound();
  // Old room parameters are ignored; all devices share the same session.
  await sync();

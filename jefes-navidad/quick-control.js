@@ -7,7 +7,7 @@ const tones=[['classic','🚨 Alerta de inicio'],['success','👏 Aplausos']];
 const labels={idle:'En espera',playing:'▶ Reproduciendo',paused:'⏸ Pausado',ended:'Finalizado',loading:'Cargando',blocked:'⚠️ Bloqueado: pulsa Play en TV',muted:'🔇 Avisos desactivados en la TV',error:'⚠️ Error de reproducción',unconfirmed:'Abierto · reproducción sin confirmar'};
 const fmt=n=>{n=Math.max(0,Math.ceil(n||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 function confirmed(report,id,type){if(!report||!id||report[type+'_id']!==id)return null;return report[type]||null}
-function mount({client,room,parent,control,getState,go,notify,phase6,phase7}){
+function mount({client,room,parent,control,getState,notify,phase6,phase7}){
  const root=E('section',null,'jj-quick-home stack');parent.append(root);
  const head=E('div',null,'jj-quick-head'),status=E('p','Conectando con la sala…','muted');head.append(E('h3','🎛️ Control rápido en directo'),E('span','SESIÓN ÚNICA','tag'));root.append(head,status);
  const grid=E('div',null,'jj-quick-grid');root.append(grid);
@@ -30,8 +30,8 @@ function mount({client,room,parent,control,getState,go,notify,phase6,phase7}){
   if(s.phase==='open')await action('close');
   if(s.phase!=='idle')await action('idle');
  },'danger');
- const close=button('Cerrar / revelar',()=>action('close'));const repeat=button('🔔 Repetir aviso',()=>action('repeat_alert'));const openGame=E('button','Ver juegos oficiales');openGame.type='button';openGame.onclick=()=>go('official');
- tv.buttons.append(finish,close,repeat,openGame);
+ const close=button('Cerrar / revelar',()=>action('close'));const repeat=button('🔔 Repetir aviso',()=>action('repeat_alert'));
+ tv.buttons.append(finish,close,repeat);
  const timer=phase6?card('⏱ Cuenta atrás'):null;
  let timerStart,timerPause,timerStop,timerLaunch;
  if(timer){timerStart=button('▶ Iniciar',()=>rpc6('start'),'primary');timerPause=button('⏸ Pausar',()=>rpc6('pause'));timerStop=button('⏹ Detener',()=>rpc6('stop'),'danger');timerLaunch=button('🎰 Lanzar ahora',()=>rpc6('launch'),'primary');timer.buttons.append(timerStart,timerPause,timerStop,timerLaunch)}
@@ -56,7 +56,7 @@ function mount({client,room,parent,control,getState,go,notify,phase6,phase7}){
   status.textContent=(fresh()?'🟢 TV conectada y confirmando estados':haveReport?'⚠️ TV sin confirmación reciente':'● Estado de órdenes · sin confirmación de TV')+(lastRead?' · '+new Date(lastRead).toLocaleTimeString('es-ES'):'')+(initError?' · '+initError:'');
   tv.value.textContent=!s?'Sin estado':s.phase==='idle'?'En espera':(active?'🔴 En ejecución · ':s.phase==='ranking'?'🏆 ':'Resultados · ')+(s.title||'Prueba');
   tv.detail.textContent=official?'Juego oficial JJ':s?.phase==='open'?(s.kind==='draw'?'Ruleta / sorteo':'Prueba en directo'):'Estado de la sala';
-  enable(finish,s&&s.phase!=='idle'||official);enable(close,active&&!official);enable(repeat,active);openGame.disabled=working;
+  enable(finish,s&&s.phase!=='idle'||official);enable(close,active&&!official);enable(repeat,active);
   if(timer){const st=session?.status;timer.value.textContent=st==='running'||st==='paused'?fmt(st==='running'?(Date.parse(session.deadline)-Date.now())/1000:session.remaining):st==='playing'?'Juego en curso':st==='finished'?'Detenida':st==='stopped'?'Sin iniciar':'Consultando…';timer.detail.textContent=st==='running'?'🟢 Cuenta atrás en marcha':st==='paused'?'⏸ Cuenta atrás pausada':st==='playing'?'Finaliza el juego para continuar':'Temporizador de los JJ';timerStart.textContent=st==='paused'?'▶ Reanudar':'▶ Iniciar';timerStart.onclick=()=>run(()=>rpc6(st==='paused'?'resume':'start'));enable(timerStart,!!session&&((st==='paused')||(['stopped','finished'].includes(st)&&!active)));enable(timerPause,st==='running');enable(timerStop,['running','paused'].includes(st));enable(timerLaunch,!!session&&!active&&st!=='playing')}
   const out=output||{},actual=fresh()?report.status:null;
   if(music){let v=actual&&actual.playlist_id===dj?.playlist_id&&actual.revision===dj?.revision?actual.dj:null;music.value.textContent=!haveDJ?'DJ no activado':!dj?'Consultando…':v?labels[v]||v:dj.enabled?'▶ Reproducción habilitada':'⏸ Pausa solicitada';music.detail.textContent=dj?.playlist_id==='64TQSQoedKLkFK7GzkTiWu'?'LosReyesDeLaNavidad':dj?'Playlist configurada':'Instala fase 7.1';if(dj?.enabled&&dj.auto_pause)music.detail.textContent+=' · música tras el aviso si no hay multimedia';if(haveDJ&&!v)music.detail.textContent+=' · sin confirmar';enable(djPlay,!!dj&&(!dj.enabled||v!=='playing'));enable(djPause,!!dj&&dj.enabled)}
