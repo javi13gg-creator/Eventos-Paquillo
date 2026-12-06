@@ -114,7 +114,7 @@
    const db=context.client,today=todayKey();
    const results=await Promise.allSettled([
     db.from('group_members').select('id,auth_user_id,display_name,birthday').eq('is_active',true).order('display_name').limit(100),
-    db.from('group_events').select('id,title,event_date,event_time,status,created_at,created_by').gte('event_date',today).order('created_at',{ascending:false}).limit(80),
+    db.from('group_events').select('id,title,event_date,event_time,status,created_at,created_by').gte('event_date',today).order('event_date',{ascending:true}).order('event_time',{ascending:true,nullsFirst:false}).limit(80),
     db.from('group_events').select('id,title,event_date,event_time,status,created_at').gte('event_date',today).order('event_date',{ascending:true}).limit(80),
     db.from('polls').select('id,title,status,created_at,closes_at,vote_visibility').eq('status','open').order('created_at',{ascending:false}).limit(60),
     db.from('group_memories').select('id,title,created_at,group_members(display_name)').order('created_at',{ascending:false}).limit(40)
@@ -189,9 +189,9 @@
    }
    const items=[];
    (recentEvents||[]).forEach(x=>{
-    if(!x.created_at||!x.event_date||x.event_date<today||x.status==='cancelled')return;
+    if(!x.created_at||!x.event_date||x.event_date<today||['cancelled','completed','draft'].includes(x.status))return;
     const id=String(x.id);
-    items.push({kind:'event',icon:'📅',category:'Planes',title:x.title,at:x.created_at,eventDate:x.event_date||'',status:x.status,
+    items.push({kind:'event',icon:'📅',category:'Planes',title:x.title,at:x.created_at,eventDate:x.event_date||'',eventTime:x.event_time||'',status:x.status,
       yesCount:yesCounts.has(id)?yesCounts.get(id):null,
       tab:x.status==='completed'?'pasados':'planes',entity:x.id,linkLabel:'plan'});
    });
@@ -204,7 +204,11 @@
     items.push({kind:'memory',icon:'📸',category:'Recuerdos',title:x.title,description:'Compartido por '+(x.group_members?.display_name||'un Paquillo'),at:x.created_at,tab:'horno',entity:x.id,linkLabel:'recuerdo'});
    });
    // Evitar duplicados: las confirmaciones ya se muestran como recuentos en cada plan.
-   state.items=items.filter(x=>safeDate(x.at)).sort((a,b)=>new Date(b.at)-new Date(a.at));
+   state.items=items.filter(x=>safeDate(x.at)).sort((a,b)=>{
+    if(a.kind==='event'&&b.kind==='event')return a.eventDate.localeCompare(b.eventDate)||(a.eventTime||'99:99').localeCompare(b.eventTime||'99:99')||new Date(b.at)-new Date(a.at);
+    if(a.kind==='event'||b.kind==='event')return a.kind==='event'?-1:1;
+    return new Date(b.at)-new Date(a.at);
+   });
    state.lastFetch=Date.now();
    drawFeed();
    const sectionsMissing=data.map((x,i)=>x===null?['miembros','planes recientes','agenda','encuestas','recuerdos'][i]:null).filter(Boolean);
