@@ -127,23 +127,45 @@ body.tv-fixed main,body.tv-fixed.media-active main{
 @media(max-width:850px) and (orientation:portrait){body.tv-fixed main,body.tv-fixed.media-active main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,1.1fr) auto;grid-template-areas:"brand" "content" "side" "footer"}.tv-fixed #hero,.tv-fixed #hero.compact{grid-template-columns:42px minmax(0,1fr)}.tv-fixed #hero p{display:none}.tv-fixed #hero h1,.tv-fixed #hero.compact h1{font-size:clamp(18px,4vw,36px)}.tv-fixed #tv-side-inner{display:flex;flex-direction:row}.tv-fixed #tv-countdown-slot{flex:0 0 29%}.tv-fixed #tv-dj-slot{flex:1 1 0}}
 @media(max-width:650px) and (orientation:landscape){body.tv-fixed main,body.tv-fixed.media-active main{grid-template-columns:minmax(0,1fr) minmax(185px,43%)}.tv-fixed .jj-dj-tv .eyebrow{font-size:9px}.tv-fixed .jj-dj-tv strong{font-size:12px}}
 
-/* Connect: a read-only display while the DJ runs from Spotify. */
+/* Connect remains secondary to the active challenge, without shrinking the integrated player. */
+body.tv-fixed main:has(#tv-dj-slot > .jj-spotify-display){
+ grid-template-columns:minmax(0,1fr) clamp(220px,21%,390px);
+}
+.tv-fixed #tv-dj-slot:has(> .jj-spotify-display){flex:0 0 auto;min-width:0}
 .jj-spotify-display [hidden]{display:none!important}
-.tv-fixed #tv-side .jj-spotify-display{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:clamp(7px,1.3cqh,20px)!important;text-align:left;background:linear-gradient(145deg,#173e2b,#101e19 68%);padding:clamp(10px,2.1cqh,26px)}
-.jj-spotify-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.jj-spotify-brand{width:clamp(72px,21cqw,126px);height:auto;object-fit:contain}
-.jj-spotify-kicker{font-size:clamp(9px,min(3cqw,2.2cqh),17px);font-weight:750;letter-spacing:.11em;text-transform:uppercase;color:#b8e4c9}
-.jj-spotify-current{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(6px,1.4cqh,18px);min-height:0;min-width:0;overflow:hidden}
-.jj-spotify-cover{min-height:0;flex:0 1 auto;width:auto;height:clamp(52px,27cqh,375px);max-width:100%;aspect-ratio:1;object-fit:contain;object-position:left center;border-radius:8px}
+.tv-fixed #tv-side .jj-spotify-display{
+ flex:0 0 auto;display:grid;grid-auto-rows:max-content;
+ gap:clamp(4px,.65cqh,8px)!important;text-align:left;
+ background:linear-gradient(145deg,#173e2b,#101e19 68%);padding:clamp(6px,1.05cqh,13px);
+}
+.jj-spotify-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.jj-spotify-brand{width:clamp(70px,24cqw,92px);height:auto;object-fit:contain}
+.jj-spotify-kicker{font-size:clamp(9px,3.2cqw,13px);font-weight:750;letter-spacing:.07em;text-transform:uppercase;color:#b8e4c9}
+.jj-spotify-current{display:flex;align-items:center;gap:clamp(5px,2.4cqw,11px);min-width:0}
+.jj-spotify-cover{flex:0 0 auto;width:clamp(35px,19cqw,65px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:8px}
 .jj-spotify-current-text,.jj-spotify-next-text{min-width:0;width:100%;text-align:left}
-.tv-fixed #tv-side .jj-spotify-display :is(.jj-spotify-title,.jj-spotify-next-title){display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;align-self:start;justify-self:start;padding:0;background:none;border:0;border-radius:0;color:#fff4d8;text-decoration:none;overflow-wrap:anywhere;line-height:1.04}
-.tv-fixed #tv-side .jj-spotify-display .jj-spotify-title{font-size:clamp(20px,min(8.9cqw,6.4cqh),82px);font-weight:850;-webkit-line-clamp:3}
-.tv-fixed #tv-side .jj-spotify-display .jj-spotify-next-title{font-size:clamp(12px,min(4.5cqw,3cqh),33px);font-weight:750;-webkit-line-clamp:2}
-.tv-fixed #tv-side .jj-spotify-display :is(.jj-spotify-artist,.jj-spotify-next-artist){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;color:#c6ddd0;margin:.24em 0 0;font-size:clamp(12px,min(4.7cqw,3.8cqh),34px)}
-.tv-fixed #tv-side .jj-spotify-display .jj-spotify-next-artist{font-size:clamp(10px,min(3.2cqw,2.1cqh),21px)}
+.tv-fixed #tv-side .jj-spotify-display :is(.jj-spotify-title,.jj-spotify-next-title){
+ display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;padding:0;background:none;border:0;border-radius:0;color:#fff4d8;text-decoration:none;overflow-wrap:anywhere;line-height:1.12
+}
+.tv-fixed #tv-side .jj-spotify-display .jj-spotify-title{font-size:clamp(13px,5.8cqw,23px);font-weight:800;-webkit-line-clamp:2}
+.tv-fixed #tv-side .jj-spotify-display .jj-spotify-next-title{font-size:clamp(11px,3.7cqw,15px);font-weight:700;-webkit-line-clamp:1}
+.tv-fixed #tv-side .jj-spotify-display :is(.jj-spotify-artist,.jj-spotify-next-artist){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;color:#c6ddd0;margin:.12em 0 0;font-size:clamp(10px,4cqw,16px)}
+.tv-fixed #tv-side .jj-spotify-display .jj-spotify-next-artist{display:none}
 .jj-spotify-artist:empty,.jj-spotify-next-artist:empty{display:none!important}
-.jj-spotify-upcoming{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:clamp(7px,2.4cqw,20px);padding:clamp(6px,1.1cqh,14px);border:1px solid #c6ddd030;border-radius:10px;background:#0a17146e}
-.jj-spotify-index{color:#b8e4c9;font-weight:720;font-size:clamp(12px,4cqw,30px);font-variant-numeric:tabular-nums}
-.jj-spotify-settings{max-height:min(33cqh,260px);overflow:auto;display:grid;gap:5px}
-@media(min-width:851px) and (max-height:690px){.jj-spotify-current{flex-direction:row;align-items:center}.jj-spotify-cover{height:auto;width:clamp(48px,24cqw,145px);max-width:31%}}
-@media(max-height:460px),(max-width:540px){.jj-spotify-cover{border-radius:4px}.tv-fixed #tv-side .jj-spotify-display .jj-spotify-title{-webkit-line-clamp:2}.jj-spotify-index{display:none}.jj-spotify-upcoming{grid-template-columns:minmax(0,1fr)}}
+.jj-spotify-upcoming{min-width:0;padding:4px 0 0;border-top:1px solid #c6ddd030}
+.jj-spotify-index{display:none}
+.jj-spotify-settings{max-height:min(37cqh,260px);overflow:auto;display:grid;gap:5px}
+@media(max-width:850px) and (orientation:portrait){
+ body.tv-fixed main:has(#tv-dj-slot > .jj-spotify-display){
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) clamp(125px,18vh,170px) auto;
+ }
+ body.tv-fixed main:has(.jj-spotify-settings:not([hidden])){grid-template-rows:auto minmax(0,1fr) clamp(170px,28vh,245px) auto}
+ .tv-fixed #tv-side-inner:has(.jj-spotify-display){align-items:flex-start}
+ .tv-fixed #tv-dj-slot:has(> .jj-spotify-display){flex:1 1 0}
+}
+@media(max-width:650px) and (orientation:landscape){
+ body.tv-fixed main:has(#tv-dj-slot > .jj-spotify-display){grid-template-columns:minmax(0,1fr) clamp(142px,25%,180px)}
+}
+@media(max-height:500px),(max-width:540px){
+ .jj-spotify-cover{border-radius:4px}
+}
