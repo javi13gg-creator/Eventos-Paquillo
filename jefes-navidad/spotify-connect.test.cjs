@@ -12,7 +12,7 @@ const wanted=(config=cfg,media=false,hold=0,fresh=true)=>decision(config,state,m
 const playing=(id='tv',is_playing=true,is_restricted=false)=>({device:{id,is_restricted},is_playing});
 test('embedded DJ defaults are retained; fallback and callback are loaded',()=>{
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
- assert.ok(html.indexOf('spotify-connect.js?v=5')<html.indexOf('phase7-1.js?v=connect-3'));
+ assert.ok(html.indexOf('spotify-connect.js?v=6')<html.indexOf('phase7-1.js?v=connect-4'));
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
  assert.match(dj,/if\(connect\?\.forRoom\(room\)\)return connect\.mount/);
  assert.match(dj,/I\.createController\(mount/);

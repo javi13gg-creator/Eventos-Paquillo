@@ -143,7 +143,7 @@ window.NavidadSpotifyConnect = (() => {
   }
   let pendingQueue=false,queueAfter=0,queueFor='',attemptedKey='',queuedTrack=null;
   let device=get('device')||'',resume=Boolean(device&&get('resume')===device);
-  let explicit=false,conf=null,confAt=0,p=null,pAt=0,busy=false,closed=false,recheck=false,confBusy=false,media=false,legacyMedia=false,privateMedia=false,soundUntil=0,alertUntil=0,blockedUntil=0,error='';
+  let explicit=false,conf=null,confAt=0,p=null,pAt=0,busy=false,closed=false,recheck=false,confBusy=false,media=false,legacyMedia=false,privateMedia=false,soundUntil=0,alertUntil=0,blockedUntil=0,error='',lastTransportAt=0,pausePending=false,playPending=false;
   const desired=()=>decision(conf,getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-confAt<12000);
   const saveResume=(v)=>{resume=v;if(v&&device)put('resume',device);else del('resume')};
   function show(){
@@ -189,15 +189,14 @@ window.NavidadSpotifyConnect = (() => {
    if(busy){devices.value=device;notify('Hay una consulta u orden en curso. Vuelve a elegir la salida en un instante.');return}
    device=nextDevice;
    if(device)put('device',device);else del('device');
-   saveResume(false);explicit=false;p=null;pAt=0;blockedUntil=0;error='';
+   saveResume(false);explicit=false;p=null;pAt=0;blockedUntil=0;error='';lastTransportAt=0;pausePending=false;playPending=false;
    queueFor='';queuedTrack=null;attemptedKey='';queueAfter=0;
    show();void tick(true);
   };
   async function perform(name,id){
    await command(name,id);
    if(device!==id||closed)return;
-   if(p?.device?.id===id)p={...p,is_playing:name==='play'};
-   pAt=Date.now();
+   lastTransportAt=Date.now();pAt=0;
   }
   async function tick(now=false){
    if(closed||!device)return;
@@ -209,17 +208,26 @@ window.NavidadSpotifyConnect = (() => {
    const id=device;
    try{
     if(refresh){const snapshot=await request('/me/player');if(id!==device||closed)return;p=snapshot;pAt=Date.now()}
-    const want=desired().play;
-    const cmd=action(want,p,id,resume,explicit);
-    if(cmd==='pause'){
-     await perform('pause',id);
-     if(!closed&&id===device)saveResume(true);
-     if(desired().play)recheck=true;
-    }else if(cmd==='play'){
-     await perform('play',id);
-     if(!closed&&id===device){saveResume(false);explicit=false}
-     if(!desired().play)recheck=true;
-    }else if(want&&matches(p,id)&&p.is_playing){saveResume(false);explicit=false}
+    const want=desired().play,matched=matches(p,id),elapsed=Date.now()-lastTransportAt;
+     if(matched&&!p.is_playing)pausePending=false;
+     if(want&&matched&&p.is_playing&&refresh&&!pausePending){
+      if(!playPending||elapsed>=1200){saveResume(false);explicit=false;playPending=false}
+     }
+     // Keep the resume token until a fresh snapshot confirms actual playback.
+     if(elapsed>=1500||!lastTransportAt){
+      let cmd=action(want,p,id,resume,explicit);
+      if(want&&pausePending&&resume&&matched&&elapsed>=2200)cmd='play';
+      if(want&&!p&&resume&&elapsed>=2200)cmd='play';
+      if(cmd==='pause'){
+       saveResume(true);pausePending=true;playPending=false;
+       await perform('pause',id);
+       if(desired().play)recheck=true;
+      }else if(cmd==='play'){
+       await perform('play',id);
+       pausePending=false;playPending=true;
+       if(!desired().play)recheck=true;
+      }
+     }
     error='';
    }catch(e){error=e.message;blockedUntil=Date.now()+3000}
    finally{busy=false;show();if(recheck){recheck=false;void tick(true)}
@@ -232,7 +240,7 @@ window.NavidadSpotifyConnect = (() => {
    if(closed||confBusy)return;confBusy=true;
    try{
     const previous=conf;conf=await read(client,room);confAt=Date.now();
-    if(previous&&previous.enabled!==conf?.enabled)explicit=Boolean(conf?.enabled);
+    if(previous&&previous.enabled!==conf?.enabled){explicit=Boolean(conf?.enabled);if(!conf?.enabled){playPending=false;}}
     await tick(true);
    }catch(e){error='DJ: '+e.message;void tick(true)}
    finally{confBusy=false}

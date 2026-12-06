@@ -107,7 +107,8 @@ function tv({client,room,getState,notify}){
   if(!ready||!controller){display(d);return}
   const changed=lastWanted!==d.play||lastRev!==config?.revision;
   if(changed){lastWanted=d.play;lastRev=config?.revision;lastCommand=Date.now();try{if(d.play){if(!localStart&&paused!==false)start();localStart=false}else{localStart=false;controller.pause()}}catch(e){error='Spotify: '+(e.message||e)}}
-  // Si alguien pulsa Play en el iframe mientras hay una pausa automática, detenerlo.
+  if(d.play&&paused===true&&!changed&&Date.now()-lastCommand>3500){lastCommand=Date.now();try{start()}catch(e){error='Spotify: '+(e.message||e)}}
+   // Si alguien pulsa Play en el iframe mientras hay una pausa automática, detenerlo.
   if(!d.play&&paused===false&&Date.now()-lastCommand>1200){lastCommand=Date.now();try{controller.pause()}catch(_){}}
   display(d)
  }
