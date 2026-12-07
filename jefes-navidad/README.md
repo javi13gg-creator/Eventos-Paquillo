@@ -12,9 +12,9 @@ Solo los Jefes pueden preparar la sesión cerrada. La Central permite abrir/cerr
 
 ## Versión visible
 
-El pie de `index.html` (`#jj-release`) indica la versión desplegada y la fecha de la última publicación. También se ve en TV en ventana; la proyección a pantalla completa conserva solo el mensaje de JJ.
+El pie de `index.html` (`#jj-release`) indica la versión desplegada y la fecha y hora del último cambio publicado. También se ve en TV en ventana; la proyección a pantalla completa conserva solo el mensaje de JJ.
 
-En cada publicación de cambios solicitados para Los Jefes, actualiza el pie en el mismo commit: aumenta el segundo número (`10.3 → 10.4`), o aumenta el primero y vuelve a cero si es un cambio de gran alcance (`10.3 → 11.0`). Usa la fecha de publicación en España: `AAAA-MM-DD` en `datetime` y `DD/MM/AAAA` en el texto. No confundas esta versión de la aplicación con los parámetros de caché de CSS/JS.
+En cada publicación de cambios solicitados para Los Jefes, actualiza el pie en el mismo commit: aumenta el segundo número (`10.4 → 10.5`), o aumenta el primero y vuelve a cero si es un cambio de gran alcance (`10.4 → 11.0`). Usa la fecha y hora del cambio en la zona `Europe/Madrid`: en `datetime`, ISO 8601 con el desplazamiento UTC correspondiente (por ejemplo `2026-12-07T13:07+01:00`), y en el texto, `DD/MM/AAAA a las HH:mm`. No uses la hora de carga del navegador. No confundas esta versión de la aplicación con los parámetros de caché de CSS/JS.
 
 ### Base histórica del número
 
@@ -33,7 +33,7 @@ La primera numeración visible se recalculó a partir de los **175 commits previ
 | 9 | Paquillo Live integrado en la Central y en la TV compartida | `fb60695` |
 | 10 | Mando contextual para el directo | `65b0fdd` |
 
-Desde el Mando: **10.1** reorganización de Configuración, **10.2** Spotify Connect por defecto y **10.3** pie con fecha y versión. Esta recalibración corrige la etiqueta inicial del pie, no cuenta como una función adicional.
+Desde el Mando: **10.1** reorganización de Configuración, **10.2** Spotify Connect por defecto **10.3** pie con fecha y versión, y **10.4** hora en el pie. La recalibración de 10.3 corrigió la etiqueta inicial, sin contar como una función adicional.
 
 ## Historial de implementación anterior
 
