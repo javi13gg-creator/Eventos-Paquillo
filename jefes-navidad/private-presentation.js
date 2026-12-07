@@ -93,7 +93,7 @@ function host({client,room,user,parent,notify,getState=()=>null,phase6=false,ale
  }
  const saveButton=button('Guardar presentación privada',save,report,'primary');
  const preview=button('👁 Vista previa SOLO en este dispositivo',async()=>{alertAudio?.unlock();if(dirty)await save();view?.close();view=presentation({client,data:current,preview:true,alertAudio})},report);
- const launch=button('▶ Lanzar a TV de esta sala',async()=>{if(roundActive||getState()?.phase==='open')throw Error('Finaliza primero la prueba activa desde Control rápido.');if(dirty)await save();if(!confirm('¿Lanzar ahora en la televisión?'))return;await command(client,room,'play');report('✓ Lanzamiento enviado a tu televisión');await poll()},report,'primary');
+ const launch=button('▶ Lanzar a TV de esta sala',async()=>{if(roundActive||getState()?.phase==='open')throw Error('Finaliza primero la prueba activa desde Mando.');if(dirty)await save();if(!confirm('¿Lanzar ahora en la televisión?'))return;await command(client,room,'play');report('✓ Lanzamiento enviado a tu televisión');await poll()},report,'primary');
  const stop=button('⏹ Retirar de TV',async()=>{await command(client,room,'stop');report('✓ Retirada solicitada');await poll()},report,'danger');
  const finishLink=E('button','↓ Ir a finalizar la prueba activa');finishLink.type='button';finishLink.hidden=true;finishLink.onclick=()=>parent.querySelector('.jj-quick-home')?.scrollIntoView({behavior:'smooth',block:'start'});const editor=E('details',null,'central-fold');editor.append(E('summary','✎ Editar textos y archivos privados'),form,saveButton);root.append(preview,launch,finishLink,stop,editor);
  form.hidden=true;for(const b of [saveButton,preview,launch,stop])b.disabled=true;

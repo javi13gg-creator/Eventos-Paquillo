@@ -69,19 +69,11 @@ window.NavidadRemote=(()=>{
   const random=action('🎲 Al azar',()=>launch(''),'primary'),picked=action('Lanzar elegido',()=>{if(!choice.value)throw Error('Selecciona un juego.');return launch(choice.value)});
   const cancel=button('Cancelar',()=>{expanded=false;paint();row.firstElementChild?.focus()});
   choice.addEventListener('change',()=>paint());picker.append(random,choice,picked,cancel);
-  const extra=E('details',null,'central-fold remote-extra'),inner=E('div',null,'stack');extra.append(E('summary','Más controles'),inner);
-  const introBox=E('details',null,'central-fold remote-extra'),introContent=E('div',null,'stack');introBox.append(E('summary','Configurar archivos de la intro'),introContent);
   const privateBox=E('details',null,'central-fold remote-extra'),privateContent=E('div',null,'stack');
   if(privatePresentation){privateBox.append(E('summary','🔒 Presentación privada'),privateContent);privateBox.addEventListener('toggle',()=>{if(privateBox.open&&!privateContent.childNodes.length)privatePresentation(privateContent)})}
-  extra.addEventListener('toggle',()=>{if(extra.open&&!inner.childNodes.length){
-   window.NavidadQuick?.mount({client,room,parent:inner,control,getState,notify,phase6,phase7});
-   inner.append(link('Ver monitor y respuestas','#stage'));
-  }});
-  introBox.addEventListener('toggle',()=>{if(introBox.open&&!introContent.childNodes.length)window.NavidadIntro?.mount({client,room,parent:introContent,notify,getState});if(!introBox.open)void poll(true)});
   root.append(head,main,shortcuts);
   if(phase7)root.append(music);
-  root.append(status,feedback,extra);
-  if(phase7)root.append(introBox);
+  root.append(status,feedback);
   if(privatePresentation)root.append(privateBox);
   function paint(){
    if(!root.isConnected)return;
@@ -126,7 +118,7 @@ window.NavidadRemote=(()=>{
     skip.title=skip.disabled?'Disponible cuando Spotify Connect está sonando en la salida de la TV.':'Saltar canción en la salida de la TV';
    }
   }
-  async function poll(config=false){
+  async function poll(){
    if(polling||!root.isConnected)return;polling=true;
    try{
     const promises=[
@@ -134,7 +126,7 @@ window.NavidadRemote=(()=>{
      phase7?read(client,'nav7_output',room,'media'):null,
      phase7?read(client,'nav71_dj',room,'enabled,revision'):null,
      phase7?read(client,'nav72_tv_status',room,'status,updated_at'):null,
-     phase7&&(!intro||config)?rpc('nav_intro_configure'):intro
+     phase7&&!intro?rpc('nav_intro_configure'):intro
     ];
     const [se,ou,djResult,re,inc]=await Promise.allSettled(promises);
     if(se.status==='rejected'||ou.status==='rejected')throw Error('No se pudo actualizar el estado de la TV.');

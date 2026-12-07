@@ -15,9 +15,9 @@ function decision(config,state,media,holdUntil,now,fresh){
  if(config.auto_pause&&now<holdUntil)return {play:false,reason:'Pausa automática por alerta o sonido'};
  return {play:true,reason:'Música de fondo activada'};
 }
-function host({client,room,parent,notify}){
+function host({client,room,parent,notify,settingsOnly=false}){
  const root=E('section',null,'central-item jj-dj-host');parent.append(root);
- root.append(E('h3','🎧 DJ Paquillero'),E('p','Playlist persistente en la TV: no se reinicia al cambiar de juego. El botón Pausar deja la música detenida hasta que pulses Reproducir.','muted'));
+ root.append(E('h3','🎧 DJ Paquillero'),E('p','Playlist persistente en la TV: no se reinicia al cambiar de juego. Pausa, reanuda o cambia de canción desde Mando.','muted'));
  const status=E('p','Comprobando fase 7.1…','central-note');root.append(status);const report=t=>{status.textContent=t;notify(t)};
  let row=null,editing=false,loading=false;
  async function refresh(){if(loading||!root.isConnected)return;loading=true;try{row=await read(client,room);paint()}catch(e){status.textContent='DJ: '+e.message}finally{loading=false}}
@@ -31,7 +31,7 @@ function host({client,room,parent,notify}){
  const send=async(a,v)=>{await set(client,room,a,v);await refresh();report(a==='play'?'✓ Orden de reproducción enviada. Comprueba el reproductor en TV.':a==='pause'?'✓ Playlist pausada por JJ':'✓ Configuración guardada')};
  const buttons=E('div',null,'buttons');buttons.append(B('▶ Activar / reanudar playlist',()=>send('play'),report,'primary'),B('⏸ Pausar playlist',()=>send('pause'),report));
  const tvLink=E('a','📺 Configurar Spotify Connect en la vista TV','action');tvLink.href='?mode=tv&spotify_setup=1';tvLink.target='_blank';tvLink.rel='noopener';
- root.append(name,link,tvLink,buttons,label,input,B('Guardar otra playlist',async()=>{await set(client,room,'playlist',playlistId(input.value));editing=false;await refresh();report('✓ Nueva playlist guardada y pausada')},report),E('p','Las pruebas escritas permiten música de fondo tras el aviso. Los vídeos y canciones especiales interrumpen siempre la música. En la TV pulsa Play de Spotify si el navegador bloquea el arranque automático.','muted'));
+ root.append(name,link,tvLink,...(settingsOnly?[]:[buttons]),label,input,B('Guardar otra playlist',async()=>{await set(client,room,'playlist',playlistId(input.value));editing=false;await refresh();report('✓ Nueva playlist guardada y pausada')},report),E('p','Las pruebas escritas permiten música de fondo tras el aviso. Los vídeos y canciones especiales interrumpen siempre la música. En la TV pulsa Play de Spotify si el navegador bloquea el arranque automático.','muted'));
  paint=()=>{name.textContent=row.playlist_id===preset?'🎵 LosReyesDeLaNavidad':'🎵 Playlist configurada';link.href='https://open.spotify.com/playlist/'+row.playlist_id;if(!editing)input.value=link.href;auto.checked=row.auto_pause;status.textContent=(row.enabled?'🟢 Música habilitada':'⏸ Música pausada')+' · '+(row.auto_pause?'Interrupciones automáticas':'Sin pausa automática en avisos')+' · '+'SESIÓN ÚNICA'};
  paint();const timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)refresh()},2500);
  }catch(e){report('DJ: '+e.message)}})();

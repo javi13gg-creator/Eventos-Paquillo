@@ -19,3 +19,7 @@
 @media(max-width:480px){.remote-screen .remote-controls button{flex-basis:100%}.remote-links>.action,.remote-links>button{flex-basis:calc(50% - .45rem)}}
 #controls .remote-live-menu[hidden]{display:none!important}
 @media(max-width:600px){#controls .central-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+#controls .central-config-submenu{flex:1 0 100%;padding-left:.6rem;border-left:2px solid var(--line);margin:0}
+@media(min-width:701px){#controls .central-tabs{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}}
+#controls .central-tabs button,#controls .central-subnav button{min-height:44px}

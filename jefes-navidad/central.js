@@ -4,7 +4,8 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  const node=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
  const btn=(text,fn,cls)=>{let b=node('button',text,cls);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){notify(e.message||String(e))}finally{b.disabled=false}};return b};
  const uid=()=>crypto.randomUUID(), copy=x=>JSON.parse(JSON.stringify(x));
- let w=null,l=null,history=[],gate=false,tab=new URLSearchParams(location.search).get('section')==='official'?'official':'home',editing=null,loading=false,saving=false,signature='',gameFilter='',gameSearch='';
+ let w=null,l=null,history=[],gate=false,tab=new URLSearchParams(location.search).get('section');if(!['official','settings','introfiles','sounddesk','manualtests'].includes(tab))tab='home';
+ let editing=null,loading=false,saving=false,signature='',gameFilter='',gameSearch='';
  root.hidden=false;root.replaceChildren();
  const style=node('style');style.textContent='.central-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem}.central-tabs button.active{background:#e8c981;color:#20170c}.central-list{display:grid;gap:.55rem}.central-item{padding:.8rem;border:1px solid #b897574d;border-radius:12px;background:#102219;display:grid;gap:.55rem}.central-item .buttons>*{min-width:0}.central-item img{width:42px;height:42px;border-radius:50%;object-fit:cover}.central-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}.central-row strong{flex:1}.central-number{font-variant-numeric:tabular-nums;color:#ffdf92;font-weight:900}.central-form{display:grid;gap:.7rem}.central-form label{display:grid;gap:.25rem}.central-note{border-left:3px solid #e8c981;padding:.65rem;background:#25382b}.central-scroll{max-height:420px;overflow:auto}.central-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}.central-metrics div{background:#102219;padding:.7rem;border-radius:10px;text-align:center}.central-metrics strong{display:block;color:#ffdf92;font-size:1.5rem}.central-section h3{margin:.5rem 0}.central-section hr{border:0;border-top:1px solid #b897574d;margin:1rem 0}';
  root.append(style,node('div','CENTRAL DE OPERACIONES · SESIÓN ÚNICA','eyebrow'),node('h2','👑 Central de los Jefes'));
@@ -56,15 +57,16 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  function anchor(label,href){let a=node('a',label,'action');a.href=href;return a}
  const a=anchor('📺 Abrir televisión',nav('tv',room));a.target='_blank';a.rel='noopener';
  const mobile=anchor('📱 Probar móvil',nav('play',room));mobile.target='_blank';mobile.rel='noopener';
- const closeRound=btn('Cerrar / revelar',()=>control('close'),'danger'),repeatAlert=btn('Repetir aviso',()=>control('repeat_alert')),idleRound=btn('Pantalla de espera',()=>control('idle'));
- const monitor=node('div',null,'central-live-monitor');actions.append(monitor,a,mobile,closeRound,repeatAlert,idleRound);
- function liveStatus(){let s=getState();let label=s?.phase==='open'?'🔴 Prueba activa':s?.phase==='closed'?'Resultados':s?.phase==='ranking'?'Clasificación':'En espera';monitor.textContent=label+(s?.title?' · '+s.title:'');const official=phase6&&!!s?.jj_show;closeRound.disabled=s?.phase!=='open'||official;repeatAlert.disabled=s?.phase!=='open';idleRound.disabled=!s||s.phase==='idle'||s.phase==='open'||official}
+ const closeRound=btn('Cerrar / revelar',()=>control('close'),'danger'),idleRound=btn('Pantalla de espera',()=>control('idle'));
+ const monitor=node('div',null,'central-live-monitor');actions.append(monitor,a,mobile,closeRound,idleRound);
+ function liveStatus(){let s=getState();let label=s?.phase==='open'?'🔴 Prueba activa':s?.phase==='closed'?'Resultados':s?.phase==='ranking'?'Clasificación':'En espera';monitor.textContent=label+(s?.title?' · '+s.title:'');const official=phase6&&!!s?.jj_show;closeRound.disabled=s?.phase!=='open'||official;idleRound.disabled=!s||s.phase==='idle'||s.phase==='open'||official}
  const groups=[
- {id:'direct',icon:'📺',title:'En directo',desc:'Control del espectáculo y lanzamiento rápido',items:[['direct','Control TV'],['sounddesk','Mesa de sonido y vídeo'],['official','Juegos oficiales JJ'],...(phase6?[['timer','Temporizador']]:[]),['surprise','Ruletas y sorpresas'],...(phase3?[['missions','Misiones secretas']]:[])]},
- {id:'prepare',icon:'🎮',title:'Preparar juegos',desc:'Biblioteca, material y agenda',items:[['preparejj','Preparar juegos JJ'],['soundlibrary','Sonidos y multimedia'],['games','Biblioteca de pruebas'],...(phase4?[['agenda','Agenda automática']]:[])]},
- {id:'group',icon:'👥',title:'Participantes',desc:'Asistentes y equipos',items:[['people','Asistencia'],['teams','Equipos']]},
+ {id:'direct',icon:'📺',title:'En directo',desc:'Control del espectáculo y lanzamiento rápido',items:[['direct','Control TV'],['official','Juegos oficiales JJ'],...(phase6?[['timer','Temporizador']]:[]),['surprise','Ruletas y sorpresas'],...(phase3?[['missions','Misiones secretas']]:[])]},
  {id:'results',icon:'🏆',title:'Puntos y premios',desc:'Clasificación, retos y gala',items:[...(phase6?[['quickjj','Repartir puntos rápidos']]:[]),['score','Puntos y clasificación'],['penalties','Penalizaciones independientes'],...(phase4?[['gala','Gala y gran final']]:[])]},
- {id:'admin',icon:'⚙️',title:'Configuración',desc:'Sala, historial y exportación',items:[['settings','Configuración de la sala'],['history','Historial y registros']]}
+ {id:'admin',icon:'⚙️',title:'Configuración',desc:'Sala, archivos y pruebas manuales',items:[['settings','Sala'],['introfiles','Archivos de la intro'],['sounddesk','Vídeo y sonido manual'],['manualtests','Pruebas manuales'],['history','Historial y registros']],subgroups:[
+  {title:'Participantes',items:[['people','Asistencia'],['teams','Equipos']]},
+  {title:'Preparar juegos',items:[['preparejj','Preparar juegos JJ'],['soundlibrary','Sonidos y multimedia'],['games','Biblioteca de pruebas'],...(phase4?[['agenda','Agenda automática']]:[])]}
+ ]}
  ];
  function go(id){if(id===tab)return;if(pane.querySelector('form[data-dirty="1"]')&&!confirm('Hay cambios sin guardar. ¿Salir de esta sección?'))return;tab=id;editing=null;draw();root.scrollIntoView({block:'start',behavior:'smooth'})}
  function navButton(id,title){const b=btn(title,()=>go(id));b.dataset.tab=id;b.setAttribute('aria-current',tab===id?'page':'false');return b}
@@ -107,19 +109,34 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  }
  function draw(){
   if(!w||!l)return;
-  const g=groups.find(g=>g.items.some(([id])=>id===tab));tabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.tab===tab||b.dataset.group===g?.id;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false')});
-  subnav.replaceChildren();subnav.hidden=!g;if(g)for(const [id,title] of g.items){const b=navButton(id,title);b.classList.toggle('active',id===tab);subnav.append(b)}
+  const current=items=>items.find(([id])=>id===tab);
+  const g=groups.find(g=>current(g.items)||g.subgroups?.some(sub=>current(sub.items)));
+  const nested=g?.subgroups?.find(sub=>current(sub.items));
+  tabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.tab===tab||b.dataset.group===g?.id;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false')});
+  subnav.replaceChildren();subnav.hidden=!g;
+  if(g){
+   for(const [id,title] of g.items){const b=navButton(id,title);b.classList.toggle('active',id===tab);subnav.append(b)}
+   for(const sub of g.subgroups||[]){
+    const b=navButton(sub.items[0][0],sub.title);b.classList.toggle('active',sub===nested);
+    b.setAttribute('aria-expanded',sub===nested?'true':'false');b.setAttribute('aria-controls','central-config-submenu');subnav.append(b);
+   }
+   if(g.subgroups){
+    const children=node('div',null,'central-subnav central-config-submenu');children.id='central-config-submenu';children.hidden=!nested;
+    if(nested)for(const [id,title] of nested.items){const b=navButton(id,title);b.classList.toggle('active',id===tab);children.append(b)}
+    subnav.append(children);
+   }
+  }
   metrics.hidden=gateBox.hidden=liveProjectionBox.hidden=liveTab.hidden=tab==='home';
   actions.hidden=tab!=='direct';liveStatus();
   if(tab==='home'&&pane.querySelector('.central-remote'))return;
   pane.replaceChildren();
-  if(tab!=='home'){const head=node('div',null,'central-panehead');head.append(node('span',g?.title+' / '+(g?.items.find(x=>x[0]===tab)?.[1]||''),'muted'),btn('↻ Actualizar',()=>{if(!pane.querySelector('form[data-dirty="1"]')||confirm('¿Descartar cambios sin guardar y actualizar?'))return refresh(true)}));pane.append(head)}
-  ({home:home,direct:direct,games:games,people:people,teams:teams,score:score,penalties:penalties,surprise:surprise,history:hist,settings:settings,missions:missions,agenda:agenda,gala:gala,official:()=>jj('official'),timer:()=>jj('timer'),preparejj:()=>jj('prepare'),quickjj:()=>jj('quick'),sounddesk:()=>soundDesk('desk'),soundlibrary:()=>soundDesk('library')}[tab])();
+  if(tab!=='home'){const head=node('div',null,'central-panehead');head.append(node('span',[g?.title,nested?.title,current(nested?.items||g?.items||[])?.[1]].filter(Boolean).join(' / '),'muted'),btn('↻ Actualizar',()=>{if(!pane.querySelector('form[data-dirty="1"]')||confirm('¿Descartar cambios sin guardar y actualizar?'))return refresh(true)}));pane.append(head)}
+  ({home:home,direct:direct,games:games,people:people,teams:teams,score:score,penalties:penalties,surprise:surprise,history:hist,settings:settings,introfiles:introFiles,manualtests:manualTests,missions:missions,agenda:agenda,gala:gala,official:()=>jj('official'),timer:()=>jj('timer'),preparejj:()=>jj('prepare'),quickjj:()=>jj('quick'),sounddesk:()=>soundDesk('desk'),soundlibrary:()=>soundDesk('library')}[tab])();
   pane.querySelectorAll('form').forEach(f=>{f.addEventListener('input',()=>{f.dataset.dirty='1'})});
  }
 
  function soundDesk(section){
-  if(phase7&&window.NavidadPhase7){window.NavidadPhase7.mount({client,room,pane,notify,section});return}
+  if(phase7&&window.NavidadPhase7){window.NavidadPhase7.mount({client,room,pane,notify,section,openLibrary:()=>go('soundlibrary')});return}
   const box=card(pane);box.append(node('h3','🔊 Mesa de sonido y vídeo'),msg(phase7Reason||'Ejecuta phase7.sql para activar los efectos y la biblioteca multimedia.'));
   const migration=anchor('📄 Abrir phase7.sql','https://raw.githubusercontent.com/javi13gg-creator/Eventos-Paquillo/28ca9e01c39a79f38f69cd5cb16d45ec46d2b7ab/jefes-navidad/phase7.sql');migration.target='_blank';migration.rel='noopener';box.append(migration,btn('↻ Comprobar activación',()=>location.reload(),'primary'));
  }
@@ -137,18 +154,25 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
     getLive:()=>({known:liveKnown,data:liveKnown?liveProjection:null}),refreshLive:refreshLiveProjection,notify,go,privatePresentation});
    return;
   }
-  if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
+  pane.append(node('h3','Mando en directo'),msg('No se pudo cargar el mando. Recarga la página o abre Control TV.'),btn('Control TV',()=>go('direct')));
   if(privatePresentation)privatePresentation(pane);
-  window.NavidadQuick?.mount({client,room,parent:pane,control,getState,notify,phase6,phase7});
+ }
+ function introFiles(){
+  if(phase7&&window.NavidadIntro){window.NavidadIntro.mount({client,room,parent:pane,notify});return}
+  pane.append(node('h3','Archivos de la intro'),msg(phase7Reason||'La configuración de la intro no está disponible. Recarga la página.'));
  }
  function direct(){
-  pane.append(node('h3','Control del directo'),msg('Usa los mandos de arriba para pruebas de biblioteca. Los juegos oficiales se finalizan desde su propia pantalla. El monitor privado está debajo de la central.'));pane.append(btn('👑 Juegos oficiales / ruleta',()=>go('official'),'primary'),btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'));if(phase7)pane.append(btn('🔔 Lanzar sonido a TV',async()=>{const r=await client.rpc('nav7_command',{p_room:room,p_action:'sound',p_value:'classic'});if(r.error)throw r.error;notify('✓ Señal enviada a la televisión')},'primary'));if(phase6)pane.append(btn('⏱ Temporizador JJ',()=>go('timer')));
-  const preview=btn('Ver monitor y respuestas ↓',()=>document.getElementById('stage').scrollIntoView({behavior:'smooth',block:'start'}));pane.append(preview);
-  const next=l.data.games.filter(g=>!history.some(h=>h.game_id===g.id));
-  pane.append(node('h3','Pruebas de biblioteca pendientes'),msg(next.length+' sin lanzar en esta sala. Los juegos oficiales están en Juegos oficiales JJ.'));
-  if(!next.length)pane.append(msg('No hay pruebas pendientes. Crea una desde Preparar juegos.'));
-  for(const g of next){const c=card(pane);c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s'),btn('⚡ Lanzar ahora',()=>launch(g),'primary'))}
-  pane.append(btn('Ir a biblioteca',()=>go('games')));
+  pane.append(node('h3','Control del directo'),msg('Usa los mandos de arriba para cerrar pruebas de biblioteca. Los juegos oficiales se controlan desde su propia pantalla. El monitor privado está debajo de la central.'),btn('👑 Juegos oficiales / ruleta',()=>go('official'),'primary'));
+  if(phase6)pane.append(btn('⏱ Temporizador JJ',()=>go('timer')));
+  pane.append(btn('Ver monitor y respuestas ↓',()=>document.getElementById('stage').scrollIntoView({behavior:'smooth',block:'start'})));
+ }
+ function manualTests(){
+  pane.append(node('h3','Pruebas manuales de biblioteca'),msg('Se lanzan en la sesión real y aparecen en la TV. Los juegos oficiales siguen en Mando.'),btn('Editar biblioteca',()=>go('games')));
+  if(!l.data.games.length){pane.append(msg('No hay pruebas en la biblioteca.'));return}
+  const played=new Set(history.map(h=>h.game_id)),list=node('div',null,'central-list');pane.append(list);
+  for(const g of [...l.data.games].sort((a,b)=>Number(played.has(a.id))-Number(played.has(b.id)))){
+   const c=card(list);c.append(node('strong',g.title),msg(played.has(g.id)?'Ya lanzada en esta sala':'Pendiente'),btn('⚡ '+(played.has(g.id)?'Repetir':'Lanzar')+' en TV',()=>launch(g),'primary'));
+  }
  }
  function penalties(){
   pane.append(node('h3','Penalizaciones independientes'),msg('Registra retos o sanciones sin modificar la clasificación. Los Jefes deciden si se proyectan y cuándo se completan.'));
@@ -186,7 +210,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   const filters=node('div',null,'central-library-filter');const search=input('search',gameSearch,'Buscar por nombre…');const typeFilter=select([['','Todos los tipos'],['vote','Votación'],['quiz','Quiz'],['challenge','Presencial'],['announcement','Aviso'],['text','Escrita'],['buzzer','Pulsador']]);typeFilter.value=gameFilter;filters.append(search,typeFilter);pane.append(filters);const list=node('div',null,'central-list');pane.append(list);
   function filterList(){const term=gameSearch.toLocaleLowerCase('es');let visible=0;for(const c of list.children){const show=(!gameFilter||c.dataset.kind===gameFilter)&&(!term||c.dataset.title.includes(term));c.hidden=!show;if(show)visible++}empty.hidden=visible!==0}
   for(const g of l.data.games){let c=card(list), used=history.some(h=>h.game_id===g.id);c.dataset.kind=g.kind;c.dataset.title=g.title.toLocaleLowerCase('es');c.append(node('strong',g.title),msg(g.kind+' · '+g.seconds+' s · '+(used?'Ya lanzada en esta sala':'Pendiente')+(g.random?' · Ruleta':'')+(g.media_path?' · 🎬 Multimedia':'')+(g.gala?' · 🏆 Gala':'')));
-   let b=node('div',null,'buttons');b.append(btn('⚡ Lanzar',()=>launch(g)),btn('Editar',()=>{editing=g.id;draw();pane.scrollIntoView({block:'start'})}),btn('Eliminar',()=>{if(confirm('¿Eliminar esta prueba de la biblioteca?'))return mutate('library',data=>data.games=data.games.filter(x=>x.id!==g.id))},'danger'));c.append(b)}
+   let b=node('div',null,'buttons');b.append(btn('Editar',()=>{editing=g.id;draw();pane.scrollIntoView({block:'start'})}),btn('Eliminar',()=>{if(confirm('¿Eliminar esta prueba de la biblioteca?'))return mutate('library',data=>data.games=data.games.filter(x=>x.id!==g.id))},'danger'));c.append(b)}
   const empty=msg('No hay pruebas que coincidan.');pane.append(empty);search.oninput=()=>{gameSearch=search.value;filterList()};typeFilter.onchange=()=>{gameFilter=typeFilter.value;filterList()};filterList();
  }
  async function launch(g){if(getState()?.phase==='open')throw Error('Cierra primero la prueba actual');if(confirm('¿Lanzar '+g.title+' en la sesión de Navidad?')){const ok=await control('launch',{...g,game_id:g.id});await refresh(true);if(ok&&tab!=='direct'){tab='direct';editing=null;draw();root.scrollIntoView({block:'start',behavior:'smooth'})}}}

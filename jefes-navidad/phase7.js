@@ -17,7 +17,7 @@ function normalize(source,value){
  throw Error('Origen inválido');
 }
 const cmd=async(client,room,action,value='')=>ck(await client.rpc('nav7_command',{p_room:room,p_action:action,p_value:value}));
-function mount({client,room,pane,notify,section='desk'}){
+function mount({client,room,pane,notify,section='desk',openLibrary}){
  const root=E('section',null,'stack jj-section');pane.append(root);let assets=[];
  const status=E('p','Cargando mesa de sonido…','central-note');root.append(status);
  const report=(t,error=false)=>{status.textContent=t;status.classList.toggle('jj-media-error',error);notify(t)};
@@ -26,11 +26,15 @@ function mount({client,room,pane,notify,section='desk'}){
  const send=async(a,v)=>{await cmd(client,room,a,v);report('✓ Orden enviada a TV · '+'SESIÓN ÚNICA'+'.')};
  async function load(){assets=ck(await client.from('nav7_assets').select('*').order('title'))||[]}
  function draw(){
-  root.replaceChildren(E('h3',section==='desk'?'🔊 Mesa de sonido y vídeo':'🎬 Biblioteca de sonidos y multimedia'),status);
-  window.NavidadAlert?.settings({client,parent:root,notify});
-  window.NavidadAlert?.settings({client,parent:root,notify,kind:'finish'});
+  root.replaceChildren(E('h3',section==='desk'?'🔊 Vídeo y sonido manual':'🎬 Biblioteca de sonidos y multimedia'),status);
   if(section==='desk'){
-   if(window.NavidadDJ)window.NavidadDJ.host({client,room,parent:root,notify});
+   const settings=E('details',null,'central-fold'),content=E('div',null,'stack');
+   settings.append(E('summary','Ajustes de Spotify y avisos automáticos'),content);root.append(settings);
+   settings.addEventListener('toggle',()=>{if(!settings.open||content.childNodes.length)return;
+    window.NavidadAlert?.settings({client,parent:content,notify});
+    window.NavidadAlert?.settings({client,parent:content,notify,kind:'finish'});
+    window.NavidadDJ?.host({client,room,parent:content,notify,settingsOnly:true});
+   });
    root.append(E('p','Envía efectos o multimedia a la TV de esta sala sin cerrar ni cambiar la prueba activa.','muted'));
    const sound=sel(soundOptions(),'classic');root.append(field('Tono / audio breve',sound));
    const b=E('div',null,'buttons');b.append(B('🔊 Lanzar sonido a la TV',()=>send('sound',sound.value),'primary'),B('🔇 Detener sonido',()=>send('stop_sound')));root.append(b);
@@ -38,7 +42,7 @@ function mount({client,room,pane,notify,section='desk'}){
    root.append(E('h3','🎬 Lanzar vídeo o canción'));
    {
     const test=E('div',null,'central-item');
-    test.append(E('strong','🎵 Canción de prueba · Spotify'),E('p','Acceso rápido al enlace elegido por JJ. Se guarda en la biblioteca si aún no existe y se envía al PC de la televisión.','muted'));
+    test.append(E('strong','🧪 Vídeo y canción de prueba'),E('p','Acceso rápido al enlace elegido por JJ. Se guarda en la biblioteca si aún no existe y se envía al PC de la televisión.','muted'));
     test.append(B('▶ Lanzar canción de prueba a TV',async()=>{
      const locator='track/6Pp2WnsJXifHKj0k2ea8T5';
      const found=ck(await client.from('nav7_assets').select('id').eq('source','spotify').eq('locator',locator).limit(1));
@@ -56,7 +60,7 @@ function mount({client,room,pane,notify,section='desk'}){
 
    const media=sel([['','Selecciona un archivo o enlace'],...assets.map(a=>[a.id,(a.kind==='video'?'🎬 ':'🎵 ')+a.title])]);
    root.append(media,B('▶ Reproducir en TV',()=>{if(!media.value)throw Error('Selecciona multimedia');return send('play',media.value)},'primary'),B('⏹ Detener / cerrar reproductor',()=>send('stop'),'danger'));
-   if(!assets.length)root.append(E('p','Añade archivos en Preparar juegos → Sonidos y multimedia.','muted'));
+   if(openLibrary)root.append(B('Abrir biblioteca para añadir archivos',openLibrary));
    root.append(E('p','En YouTube y Spotify puede ser necesario pulsar reproducir en el PC. MP3/MP4 propios son la opción recomendada.','muted'),B('↻ Actualizar biblioteca',async()=>{await load();draw();report('✓ Biblioteca actualizada')}));
    return;
   }
@@ -69,7 +73,7 @@ function mount({client,room,pane,notify,section='desk'}){
    if(source.value==='storage'){const x=file.files[0];if(!x||!allowed[x.type]||!x.size||x.size>26214400||x.type.split('/')[0]!==kind.value)throw Error('Selecciona un archivo del tipo indicado de hasta 25 MiB');locator=crypto.randomUUID()+'.'+allowed[x.type];report('Subiendo archivo privado…');ck(await client.storage.from('navidad-media').upload(locator,x,{contentType:x.type,upsert:false}))}else locator=normalize(source.value,url.value);
    ck(await client.rpc('nav7_asset_add',{p_title:t,p_kind:kind.value,p_source:source.value,p_locator:locator}));await load();draw();report('✓ Multimedia guardada');
   },'primary'));root.append(box);
-  const lib=E('details',null,'central-fold');lib.append(E('summary','Biblioteca · '+assets.length+' archivos'));for(const a of assets){let c=E('div',null,'central-item');c.append(E('strong',(a.kind==='video'?'🎬 ':'🎵 ')+a.title),E('small',({storage:'Archivo privado',direct:'Enlace directo',youtube:'YouTube',spotify:'Spotify'})[a.source],'muted'),B('▶ Probar en TV',()=>send('play',a.id)));lib.append(c)}root.append(lib);
+  const lib=E('details',null,'central-fold');lib.append(E('summary','Biblioteca · '+assets.length+' archivos'));for(const a of assets){let c=E('div',null,'central-item');c.append(E('strong',(a.kind==='video'?'🎬 ':'🎵 ')+a.title),E('small',({storage:'Archivo privado',direct:'Enlace directo',youtube:'YouTube',spotify:'Spotify'})[a.source],'muted'));lib.append(c)}root.append(lib);
 
  }
  load().then(()=>{if(!root.isConnected)return;status.textContent='Biblioteca disponible · '+'SESIÓN ÚNICA';draw()}).catch(e=>{report(e.message,true);root.append(B('Reintentar',async()=>{await load();draw()}))});
