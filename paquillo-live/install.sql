@@ -42,6 +42,22 @@ do $$begin
  end if;
 end$$;
 
+-- Single source of truth: the current attendance list in the Christmas Central.
+-- For compatibility with existing saved options, the nominee key is the member ID
+-- when present, otherwise the manual attendee's workspace ID.
+create or replace function paqui_live_private.attendees()
+returns table(id uuid,name text,avatar text,auth_user_id uuid)
+language sql stable security invoker set search_path='' as $$
+ select distinct on (coalesce(nullif(p->>'member_id',''),nullif(p->>'id',''))::uuid)
+  coalesce(nullif(p->>'member_id',''),nullif(p->>'id',''))::uuid,
+  p->>'name',nullif(p->>'avatar',''),nullif(p->>'auth_user_id','')::uuid
+ from public.nav2_workspace w cross join lateral jsonb_array_elements(coalesce(w.data->'participants','[]'::jsonb)) p
+ where w.room='rehearsal' and coalesce((p->>'active')::boolean,true)
+ and coalesce(nullif(p->>'member_id',''),nullif(p->>'id','')) is not null
+ order by coalesce(nullif(p->>'member_id',''),nullif(p->>'id',''))::uuid
+$$;
+revoke all on function paqui_live_private.attendees() from public,anon,authenticated;
+
 create or replace function paqui_live_private.validate_config(c jsonb) returns jsonb
 language plpgsql security invoker set search_path='' as $$
 declare k text:=c->>'kind'; n integer; t integer; o jsonb; mid uuid; correct integer; base integer; bonus integer;
@@ -56,10 +72,14 @@ begin
    if length(trim(coalesce(o->>'label',''))) not between 1 and 150 then raise exception 'Opción no válida'; end if;
    if nullif(o->>'member_id','') is not null then
     mid:=(o->>'member_id')::uuid;
-    if not exists(select 1 from public.group_members where id=mid and is_active) then raise exception 'Nominado no válido'; end if;
+    if k<>'award' and not exists(select 1 from public.group_members where id=mid and is_active) then raise exception 'Nominado no válido'; end if;
    end if;
-   if k='award' and (nullif(o->>'member_id','') is null or not exists(select 1 from public.event_attendance a join public.group_events e on e.id=a.event_id join public.group_members m on m.id=a.member_id where e.source_key='cena-navidad' and e.event_date=date '2026-12-19' and a.status='yes' and m.is_active and m.id=mid)) then raise exception 'Selecciona solo asistentes confirmados a la cena'; end if;
+   if k='award' and (mid is null or not exists(select 1 from paqui_live_private.attendees() a where a.id=mid)) then raise exception 'Selecciona solo personas marcadas como presentes en la Central de los Jefes'; end if;
   end loop;
+  if k='award' then
+   if (select count(distinct value->>'member_id') from jsonb_array_elements(c->'options'))<>n then raise exception 'Nominados duplicados'; end if;
+   select jsonb_set(c,'{options}',jsonb_agg(opt.value||jsonb_build_object('label',a.name,'avatar',a.avatar) order by opt.ord)) into c from jsonb_array_elements(c->'options') with ordinality opt(value,ord) join paqui_live_private.attendees() a on a.id=(opt.value->>'member_id')::uuid;
+  end if;
   if (select count(distinct lower(trim(value->>'label'))) from jsonb_array_elements(c->'options'))<>n then raise exception 'Opciones duplicadas'; end if;
  end if;
  if k='quiz' then
@@ -79,6 +99,7 @@ begin
  if u is null or not public.navidad_member() then raise exception 'Acceso no autorizado'; end if;
  if a in ('join','answer') then
   if not public.nav2_can_play('rehearsal') then raise exception 'El evento todavía no está abierto'; end if;
+  if not exists(select 1 from paqui_live_private.attendees() a where a.auth_user_id=u) then raise exception 'No estás marcado como presente en la Central de los Jefes'; end if;
  else
   if not h then raise exception 'Solo los Jefes pueden controlar el directo'; end if;
  end if;
@@ -136,8 +157,8 @@ begin
     if exists(select 1 from public.nav2_state where room='rehearsal' and phase='open') then raise exception 'Finaliza primero el juego activo de Navidad'; end if;
     select config into c from paqui_live_private.rounds where id=rid and session_id=s.id and phase='queued';
     if c is null then raise exception 'Pregunta no disponible'; end if;
-    perform paqui_live_private.validate_config(c);
-    update paqui_live_private.rounds set phase='open',ends_at=t+make_interval(secs=>(config->>'seconds')::integer) where id=rid and session_id=s.id and phase='queued';
+    c:=paqui_live_private.validate_config(c);
+    update paqui_live_private.rounds set config=c,phase='open',ends_at=t+make_interval(secs=>(config->>'seconds')::integer) where id=rid and session_id=s.id and phase='queued';
     if not found then raise exception 'Pregunta no disponible'; end if;
     update paqui_live_private.sessions set current_round=rid where id=s.id;
     update public.paqui_live_signal set projected_round=rid where scope='navidad';
@@ -155,7 +176,7 @@ begin
       txt:=trim(coalesce(p->>'answer','')); if length(txt) not between 1 and 300 then raise exception 'Escribe una respuesta (máximo 300 caracteres)'; end if;
      else
       idx:=(p->>'choice')::integer; if idx is null or idx<0 or idx>=jsonb_array_length(c->'options') then raise exception 'Opción no válida'; end if;
-      if (c->>'no_self')::boolean and exists(select 1 from public.group_members where id=(nullif(c->'options'->idx->>'member_id',''))::uuid and auth_user_id=u) then raise exception 'No puedes votarte a ti mismo'; end if;
+      if (c->>'no_self')::boolean and exists(select 1 from paqui_live_private.attendees() a where a.id=(nullif(c->'options'->idx->>'member_id',''))::uuid and a.auth_user_id=u) then raise exception 'No puedes votarte a ti mismo'; end if;
       if c->>'kind'='quiz' and idx=(c->>'correct')::integer then
        pts:=coalesce((c->>'base')::integer,500)+floor(coalesce((c->>'bonus')::integer,500)*least(1,greatest(0,extract(epoch from r.ends_at-t)/(c->>'seconds')::integer)))::integer;
       end if;
@@ -199,15 +220,15 @@ begin
  if not public.nav2_can_play('rehearsal') then return jsonb_build_object('locked',true); end if;
  if h then
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'title',title,'status',status) order by created_at desc),'[]') into all_sessions from paqui_live_private.sessions where scope='navidad';
-  select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',display_name,'avatar',avatar_url) order by display_name),'[]') into nominees from public.group_members m where m.is_active and exists(select 1 from public.event_attendance a join public.group_events e on e.id=a.event_id where a.member_id=m.id and e.source_key='cena-navidad' and e.event_date=date '2026-12-19' and a.status='yes');
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',display_name,'avatar',avatar_url) order by display_name),'[]') into nominees from (select id,name as display_name,avatar as avatar_url from paqui_live_private.attendees()) m;
  end if;
  if h and requested is not null then select * into s from paqui_live_private.sessions where id=requested and scope='navidad';
  else select * into s from paqui_live_private.sessions where scope='navidad' and status in ('live','finished') order by (status='live') desc,created_at desc limit 1; end if;
- result:=jsonb_build_object('host',h,'sessions',all_sessions,'nominees',nominees,'server_now',clock_timestamp(),'session',null,'projected_round',(select projected_round from public.paqui_live_signal where scope='navidad'));
+ result:=jsonb_build_object('host',h,'sessions',all_sessions,'nominees',nominees,'server_now',clock_timestamp(),'session',null,'eligible',exists(select 1 from paqui_live_private.attendees() a where a.auth_user_id=u),'expected_count',(select count(*) from paqui_live_private.attendees()),'projected_round',(select projected_round from public.paqui_live_signal where scope='navidad'));
  if s.id is null then return result; end if;
  select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
- select coalesce(jsonb_agg(jsonb_build_object('name',coalesce(m.display_name,p.username),'avatar',m.avatar_url,'team',j.team,'user',case when h then j.user_id else null end) order by coalesce(m.display_name,p.username)),'[]') into people
- from paqui_live_private.participants j join public.user_profiles p on p.user_id=j.user_id left join lateral(select display_name,avatar_url from public.group_members where auth_user_id=j.user_id and is_active limit 1)m on true where j.session_id=s.id;
+ select coalesce(jsonb_agg(jsonb_build_object('name',a.name,'avatar',a.avatar,'team',j.team,'joined',j.user_id is not null,'user',case when h then j.user_id else null end) order by a.name),'[]') into people
+ from paqui_live_private.attendees() a left join paqui_live_private.participants j on j.session_id=s.id and j.user_id=a.auth_user_id;
  result:=result||jsonb_build_object('session',jsonb_build_object('id',s.id,'title',s.title,'status',s.status),'people',people,'joined',exists(select 1 from paqui_live_private.participants where session_id=s.id and user_id=u));
  if h then
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'position',position,'phase',phase,'config',config) order by position),'[]') into bank from paqui_live_private.rounds where session_id=s.id;
