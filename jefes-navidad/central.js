@@ -87,7 +87,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   const grid=node('div',null,'jj-catalog');for(const title of Object.values(window.NavidadCatalog.entries)){const c=card(grid);c.append(node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
-  const liveCard=node('div',null,'central-item');liveCard.style.borderColor='#e8c981';liveCard.append(node('h3','🔴 Paquillo Live'),msg('Prepara preguntas, lanza votaciones en directo y organiza la gala desde el móvil.'));const liveActions=node('div',null,'buttons');const present=anchor('👑 Abrir Paquillo Live','../paquillo-live/?mode=host');present.classList.add('primary');const tv=anchor('📺 Pantalla Live','../paquillo-live/?mode=tv');tv.target='_blank';tv.rel='noopener';liveActions.append(present,tv);liveCard.append(liveActions);pane.append(liveCard);
+  const liveCard=node('div',null,'central-item');liveCard.style.borderColor='#e8c981';liveCard.append(node('h3','🔴 Paquillo Live'),msg('Prepara preguntas, lanza votaciones en directo y organiza la gala desde el móvil.'));const liveActions=node('div',null,'buttons');const present=anchor('👑 Abrir Paquillo Live','../paquillo-live/?mode=host');present.classList.add('primary');const tv=anchor('📺 Abrir TV de los Jefes','?mode=tv');tv.target='_blank';tv.rel='noopener';liveActions.append(present,tv);liveCard.append(liveActions);pane.append(liveCard);
   if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
   if(privatePresentation)privatePresentation(pane);
   if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,notify,phase6,phase7});else if(phase6)jj('timer');
