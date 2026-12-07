@@ -140,6 +140,14 @@ begin
    if not found then raise exception 'Participante no encontrado'; end if;
   elsif a='hide_tv' then
    update public.paqui_live_signal set projected_round=null where scope='navidad';
+  elsif a='recall' then
+   if s.status<>'live' then raise exception 'La sesión debe estar activa'; end if;
+   if exists(select 1 from paqui_live_private.rounds where id=s.current_round and phase in ('open','paused')) then raise exception 'Cierra la pregunta actual primero'; end if;
+   if exists(select 1 from public.nav2_state where room='rehearsal' and phase='open') then raise exception 'Finaliza primero el juego activo de Navidad'; end if;
+   rid:=(p->>'round')::uuid;
+   if not exists(select 1 from paqui_live_private.rounds where id=rid and session_id=s.id and phase in ('closed','revealed')) then raise exception 'Pregunta no disponible'; end if;
+   update paqui_live_private.sessions set current_round=rid where id=s.id;
+   update public.paqui_live_signal set projected_round=rid where scope='navidad';
   elsif a='show_tv' then
    if s.status<>'live' or s.current_round is null then raise exception 'No hay pregunta activa'; end if;
    if exists(select 1 from public.nav2_state where room='rehearsal' and phase='open') then raise exception 'Finaliza primero el juego activo de Navidad'; end if;
@@ -152,7 +160,7 @@ begin
    if s.status<>'live' then raise exception 'Inicia primero la sesión'; end if;
    select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
    if a in ('launch','launch_now') then
-    if r.id is not null and r.phase<>'revealed' then raise exception 'Cierra y revela la pregunta anterior primero'; end if;
+    if r.id is not null and r.phase not in ('closed','revealed') then raise exception 'Cierra la pregunta anterior antes de lanzar otra'; end if;
     if a='launch' then rid:=(p->>'round')::uuid; end if;
     if exists(select 1 from public.nav2_state where room='rehearsal' and phase='open') then raise exception 'Finaliza primero el juego activo de Navidad'; end if;
     select config into c from paqui_live_private.rounds where id=rid and session_id=s.id and phase='queued';
@@ -163,7 +171,7 @@ begin
     update paqui_live_private.sessions set current_round=rid where id=s.id;
     update public.paqui_live_signal set projected_round=rid where scope='navidad';
    elsif a='finish' then
-    if r.id is not null and r.phase<>'revealed' then raise exception 'Revela primero la última pregunta'; end if;
+    if r.id is not null and r.phase not in ('closed','revealed') then raise exception 'Cierra primero la última pregunta'; end if;
     update paqui_live_private.sessions set status='finished' where id=s.id;
     update public.paqui_live_signal set projected_round=null where scope='navidad';
    else
