@@ -29,6 +29,7 @@ alter table paqui_live_private.participants enable row level security;
 alter table paqui_live_private.answers enable row level security;
 revoke all on all tables in schema paqui_live_private from public,anon,authenticated;
 create table if not exists public.paqui_live_signal (scope text primary key, revision bigint not null default 0);
+alter table public.paqui_live_signal add column if not exists projected_round uuid;
 insert into public.paqui_live_signal(scope) values ('navidad') on conflict do nothing;
 alter table public.paqui_live_signal enable row level security;
 revoke all on public.paqui_live_signal from public,anon,authenticated;
@@ -51,12 +52,13 @@ begin
   if jsonb_typeof(c->'options') is distinct from 'array' then raise exception 'Faltan opciones'; end if;
   n:=jsonb_array_length(c->'options'); if n not between 2 and 30 then raise exception 'Se requieren entre 2 y 30 opciones'; end if;
   for o in select value from jsonb_array_elements(c->'options') loop
+   mid:=null;
    if length(trim(coalesce(o->>'label',''))) not between 1 and 150 then raise exception 'Opción no válida'; end if;
    if nullif(o->>'member_id','') is not null then
     mid:=(o->>'member_id')::uuid;
     if not exists(select 1 from public.group_members where id=mid and is_active) then raise exception 'Nominado no válido'; end if;
    end if;
-   if k='award' and nullif(o->>'member_id','') is null and coalesce((c->>'no_self')::boolean,false) then raise exception 'Selecciona nominados del directorio para impedir autovoto'; end if;
+   if k='award' and (nullif(o->>'member_id','') is null or not exists(select 1 from public.event_attendance a join public.group_events e on e.id=a.event_id join public.group_members m on m.id=a.member_id where e.source_key='cena-navidad' and e.event_date=date '2026-12-19' and a.status='yes' and m.is_active and m.id=mid)) then raise exception 'Selecciona solo asistentes confirmados a la cena'; end if;
   end loop;
   if (select count(distinct lower(trim(value->>'label'))) from jsonb_array_elements(c->'options'))<>n then raise exception 'Opciones duplicadas'; end if;
  end if;
@@ -115,18 +117,34 @@ begin
    txt:=trim(coalesce(p->>'team','')); if length(txt)>50 then raise exception 'Nombre de equipo demasiado largo'; end if;
    update paqui_live_private.participants set team=nullif(txt,'') where session_id=s.id and user_id=(p->>'user')::uuid;
    if not found then raise exception 'Participante no encontrado'; end if;
+  elsif a='hide_tv' then
+   update public.paqui_live_signal set projected_round=null where scope='navidad';
+  elsif a='show_tv' then
+   if s.status<>'live' or s.current_round is null then raise exception 'No hay pregunta activa'; end if;
+   if exists(select 1 from public.nav2_state where room='rehearsal' and phase='open') then raise exception 'Finaliza primero el juego activo de Navidad'; end if;
+   update public.paqui_live_signal set projected_round=s.current_round where scope='navidad';
   elsif a in ('launch','launch_now','close','reveal','pause','resume','extend','answer','finish','tie') then
+   if a in ('launch','launch_now') and s.status='draft' then
+    if exists(select 1 from paqui_live_private.sessions where scope='navidad' and status='live') then raise exception 'Ya hay otro directo activo. Finalízalo primero'; end if;
+    update paqui_live_private.sessions set status='live' where id=s.id; s.status:='live';
+   end if;
    if s.status<>'live' then raise exception 'Inicia primero la sesión'; end if;
    select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
    if a in ('launch','launch_now') then
     if r.id is not null and r.phase<>'revealed' then raise exception 'Cierra y revela la pregunta anterior primero'; end if;
     if a='launch' then rid:=(p->>'round')::uuid; end if;
+    if exists(select 1 from public.nav2_state where room='rehearsal' and phase='open') then raise exception 'Finaliza primero el juego activo de Navidad'; end if;
+    select config into c from paqui_live_private.rounds where id=rid and session_id=s.id and phase='queued';
+    if c is null then raise exception 'Pregunta no disponible'; end if;
+    perform paqui_live_private.validate_config(c);
     update paqui_live_private.rounds set phase='open',ends_at=t+make_interval(secs=>(config->>'seconds')::integer) where id=rid and session_id=s.id and phase='queued';
     if not found then raise exception 'Pregunta no disponible'; end if;
     update paqui_live_private.sessions set current_round=rid where id=s.id;
+    update public.paqui_live_signal set projected_round=rid where scope='navidad';
    elsif a='finish' then
     if r.id is not null and r.phase<>'revealed' then raise exception 'Revela primero la última pregunta'; end if;
     update paqui_live_private.sessions set status='finished' where id=s.id;
+    update public.paqui_live_signal set projected_round=null where scope='navidad';
    else
     if r.id is null then raise exception 'No hay pregunta activa'; end if;
     c:=r.config;
@@ -181,11 +199,11 @@ begin
  if not public.nav2_can_play('rehearsal') then return jsonb_build_object('locked',true); end if;
  if h then
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'title',title,'status',status) order by created_at desc),'[]') into all_sessions from paqui_live_private.sessions where scope='navidad';
-  select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',display_name,'avatar',avatar_url) order by display_name),'[]') into nominees from public.group_members where is_active;
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',display_name,'avatar',avatar_url) order by display_name),'[]') into nominees from public.group_members m where m.is_active and exists(select 1 from public.event_attendance a join public.group_events e on e.id=a.event_id where a.member_id=m.id and e.source_key='cena-navidad' and e.event_date=date '2026-12-19' and a.status='yes');
  end if;
  if h and requested is not null then select * into s from paqui_live_private.sessions where id=requested and scope='navidad';
  else select * into s from paqui_live_private.sessions where scope='navidad' and status in ('live','finished') order by (status='live') desc,created_at desc limit 1; end if;
- result:=jsonb_build_object('host',h,'sessions',all_sessions,'nominees',nominees,'server_now',clock_timestamp(),'session',null);
+ result:=jsonb_build_object('host',h,'sessions',all_sessions,'nominees',nominees,'server_now',clock_timestamp(),'session',null,'projected_round',(select projected_round from public.paqui_live_signal where scope='navidad'));
  if s.id is null then return result; end if;
  select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
  select coalesce(jsonb_agg(jsonb_build_object('name',coalesce(m.display_name,p.username),'avatar',m.avatar_url,'team',j.team,'user',case when h then j.user_id else null end) order by coalesce(m.display_name,p.username)),'[]') into people
@@ -232,3 +250,16 @@ create or replace function public.paqui_live_state(p_session uuid default null,p
 language sql security invoker set search_path='' as $$select paqui_live_private.snapshot(p_session,p_host)$$;
 revoke all on function public.paqui_live_state(uuid,boolean) from public,anon,authenticated;
 grant execute on function public.paqui_live_state(uuid,boolean) to authenticated;
+
+-- Normal Christmas games always take precedence over a Live projection.
+create or replace function paqui_live_private.release_for_jj() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ if new.room='rehearsal' and (new.phase is distinct from old.phase or new.round_id is distinct from old.round_id or new.jj_show is distinct from old.jj_show) and (new.phase<>'idle' or new.jj_show is not null) then
+  update public.paqui_live_signal set projected_round=null,revision=revision+1 where scope='navidad' and projected_round is not null;
+ end if;
+ return new;
+end$$;
+revoke all on function paqui_live_private.release_for_jj() from public,anon,authenticated;
+drop trigger if exists paqui_live_release_for_jj on public.nav2_state;
+create trigger paqui_live_release_for_jj after update on public.nav2_state for each row execute function paqui_live_private.release_for_jj();
