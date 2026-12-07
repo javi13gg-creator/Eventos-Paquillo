@@ -1,4 +1,4 @@
-/* JJ · DJ Spotify persistente. API oficial de embeds, sin OAuth ni credenciales. */
+/* JJ · DJ Spotify persistente. Connect por defecto; reproductor integrado de respaldo. */
 window.NavidadDJ=(()=>{
 'use strict';
 const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
@@ -58,7 +58,10 @@ function savedTrack(room,id){
 }
 function tv({client,room,getState,notify}){
  const connect=window.NavidadSpotifyConnect;
- if(connect?.forRoom(room))return connect.mount({client,room,getState,notify,read,set,decision,preset});
+ if(connect?.preferConnect()){
+  if(connect.forRoom(room))return connect.mount({client,room,getState,notify,read,set,decision,preset});
+  return connect.setup({room,notify});
+ }
  const box=E('section',null,'panel jj-dj-tv stack');box.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
  const status=E('p','Cargando playlist de Spotify…','muted'),title=E('strong','LosReyesDeLaNavidad'),slot=E('div',null,'jj-dj-embed'),link=E('a','Abrir en Spotify','action');link.target='_blank';link.rel='noopener';
  const report=t=>{status.textContent=t;notify(t)};

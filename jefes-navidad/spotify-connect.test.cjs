@@ -10,11 +10,11 @@ const {decision}=ctx.window.NavidadDJ;
 const state={phase:'open'},cfg={enabled:true,auto_pause:true};
 const wanted=(config=cfg,media=false,hold=0,fresh=true)=>decision(config,state,media,hold,1000,fresh).play;
 const playing=(id='tv',is_playing=true,is_restricted=false)=>({device:{id,is_restricted},is_playing});
-test('embedded DJ defaults are retained; fallback and callback are loaded',()=>{
+test('Connect is the default TV mode; embedded fallback and callback are available',()=>{
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
  assert.match(html,/<script src="spotify-connect\.js\?[^"]+"><\/script>[\s\S]*<script src="phase7-1\.js\?[^"]+"><\/script>/);
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
- assert.match(dj,/if\(connect\?\.forRoom\(room\)\)return connect\.mount/);
+ assert.match(dj,/if\(connect\?\.preferConnect\(\)\)\s*\{[\s\S]*?return connect\.setup\(/);
  assert.match(dj,/I\.createController\(mount/);
  assert.match(fs.readFileSync(__dirname+'/spotify-connect-callback.html','utf8'),/NavidadSpotifyConnect\.callback\(\)/);
 });
@@ -45,14 +45,30 @@ test('Connect setup button opens and dismisses a modal outside the clipped panel
  const document={body:make(),createElement:make}, sandbox={window:{},document,URL,location:{href:'https://example.test/jefes-navidad/?mode=tv'},sessionStorage:{getItem(){return null}}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/spotify-connect.js','utf8'),sandbox);
  const box=make();sandbox.window.NavidadSpotifyConnect.enable(box,'rehearsal',()=>{});
- assert.equal(box.children[0].textContent,'Probar Spotify Connect (Premium)');
+ assert.equal(box.children[0].textContent,'Conectar Spotify (Premium)');
  box.children[0].onclick();assert.equal(document.body.children[0].open,true);
+ assert.equal(document.body.children[0].children[0].children[1].children[0].value,'a9dc3fde43f34a11ac687043dbea9fc5');
  document.body.children[0].children[0].children[3].onclick();assert.equal(document.body.children[0].open,false);
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
  assert.ok(dj.indexOf('connect?.enable(box,room,report)')<dj.indexOf('box.append(status,restoreNote,slot'));
  assert.match(dj,/href='\?mode=tv&spotify_setup=1'/);
 });
 
+test('fresh TV tab prepares Connect without autoplay; playlist is an explicit choice',()=>{
+ const make=()=>({style:{},children:[],append(...c){this.children.push(...c)},setAttribute(){},remove(){}});
+ const slot=make(),document={body:make(),createElement:make,getElementById:()=>slot};
+ const stored=new Map(),sessionStorage={getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
+ let reloads=0;
+ const sandbox={window:{},document,URL,location:{href:'https://example.test/jefes-navidad/?mode=tv',reload(){reloads++}},sessionStorage,
+  fetch(){throw Error('Fresh setup must not call Spotify or start an embed')}};
+ for(const f of ['spotify-connect.js','phase7-1.js'])vm.runInNewContext(fs.readFileSync(__dirname+'/'+f,'utf8'),sandbox);
+ const connect=sandbox.window.NavidadSpotifyConnect;
+ const api=sandbox.window.NavidadDJ.tv({room:'rehearsal',notify(){}});
+ assert.equal(connect.preferConnect(),true);assert.equal(connect.forRoom('rehearsal'),false);
+ assert.equal(slot.children[0].children[0].textContent,'🎧 Spotify Connect');assert.equal(api.status().dj_can_skip,false);
+ slot.children[0].children.at(-1).onclick();
+ assert.equal(reloads,1);assert.equal(connect.preferConnect(),false);
+});
 test('TV renders large attributed song and actual queue; follows mobile skips without controls',async()=>{
  const make=(tag)=>({tag,style:{},children:[],textContent:'',value:'',attrs:{},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},hasAttribute(k){return Object.hasOwn(this.attrs,k)},removeAttribute(k){delete this.attrs[k];if(k==='src')delete this.src},remove(){}});
  const slot=make('div'),document={body:make('body'),createElement:make,getElementById:()=>slot};

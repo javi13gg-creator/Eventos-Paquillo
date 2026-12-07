@@ -1,8 +1,9 @@
-/* Los Jefes: Spotify Connect is opt-in on the authenticated TV tab only.
+/* Los Jefes: Spotify Connect is the default TV mode; OAuth still requires consent.
  * OAuth and speaker selection are scoped to this tab, never sent to Supabase. */
 window.NavidadSpotifyConnect = (() => {
  'use strict';
  const KEY='jj:spotify-connect:v1:', ACC='https://accounts.spotify.com', API='https://api.spotify.com/v1';
+ const DEFAULT_CLIENT_ID='a9dc3fde43f34a11ac687043dbea9fc5'; // Public OAuth app identifier, not a secret.
  const path=()=>new URL('./spotify-connect-callback.html',location.href).href;
  const get=k=>{try{return JSON.parse(sessionStorage.getItem(KEY+k))}catch{return null}};
  const put=(k,v)=>sessionStorage.setItem(KEY+k,JSON.stringify(v));
@@ -19,6 +20,7 @@ window.NavidadSpotifyConnect = (() => {
   if(!/^[a-f0-9]{32}$/i.test(clientId))throw Error('Introduce el Client ID de tu app de Spotify.');
   const verifier=rand(), state=rand(), returnTo=location.pathname+location.search+location.hash, redirect=path();
   const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  put('mode','connect');
   put('pending',{clientId,verifier,state,returnTo,redirect,room,at:Date.now()});
   const args=new URLSearchParams({client_id:clientId,response_type:'code',redirect_uri:redirect,
    scope:'user-read-playback-state user-modify-playback-state',code_challenge_method:'S256',code_challenge:challenge,state,show_dialog:'true'});
@@ -39,13 +41,15 @@ window.NavidadSpotifyConnect = (() => {
    const t=await exchange({grant_type:'authorization_code',code:q.get('code'),redirect_uri:pending.redirect,client_id:pending.clientId,code_verifier:pending.verifier});
    if(!t.access_token||!t.refresh_token)throw Error('Spotify no devolvió una autorización renovable.');
    put('auth',{clientId:pending.clientId,room:pending.room,access:t.access_token,refresh:t.refresh_token,until:Date.now()+1000*t.expires_in});
-   del('device'); del('resume');
+   put('mode','connect');del('device');del('resume');
   }catch(e){put('notice',e.message||'No se pudo conectar Spotify.')}
   const dest=new URL(pending.returnTo,location.origin);
   if(dest.origin!==location.origin||!dest.pathname.startsWith(new URL('.',location.href).pathname)||dest.pathname===location.pathname)throw Error('No se pudo volver al modo TV.');
   location.replace(dest.href);
  }
  const forRoom=room=>get('auth')?.room===room;
+ const preferConnect=()=>get('mode')!=='playlist';
+ const usePlaylist=()=>{put('mode','playlist');location.reload()};
  let apiAfter=0,refreshInFlight=null;
  async function token(){
   const a=get('auth');
@@ -77,13 +81,13 @@ window.NavidadSpotifyConnect = (() => {
   const launch=document.createElement('button'),dialog=document.createElement('dialog'),form=document.createElement('form');
   const heading=document.createElement('h2'),label=document.createElement('label'),input=document.createElement('input');
   const button=document.createElement('button'),cancel=document.createElement('button'),error=document.createElement('p'),desc=document.createElement('p');
-  launch.type='button';launch.textContent='Probar Spotify Connect (Premium)';
+  launch.type='button';launch.textContent='Conectar Spotify (Premium)';
   launch.style.flex='0 0 auto';launch.style.whiteSpace='normal';
   heading.textContent='Spotify Connect (Premium)';
   dialog.style.cssText='width:min(92vw,38rem);max-height:88vh;overflow:auto;background:#102219;color:#fff4d8;border:2px solid #d5b66e;border-radius:14px;padding:1.2rem';
   form.style.cssText='display:grid;gap:.8rem;text-align:left';
   desc.style.overflowWrap='anywhere';desc.textContent='URL de retorno en Spotify for Developers: '+path();
-  label.textContent='Client ID de la app de Spotify ';input.type='text';input.autocomplete='off';input.required=true;
+  label.textContent='Client ID de la app de Spotify ';input.type='text';input.autocomplete='off';input.required=true;input.value=forRoom(room)?get('auth')?.clientId||DEFAULT_CLIENT_ID:DEFAULT_CLIENT_ID;
   input.style.cssText='display:block;width:100%;margin-top:.4rem';label.append(input);
   cancel.type='button';cancel.textContent='Cancelar';cancel.onclick=()=>dialog.close();
   button.type='submit';button.textContent='Conectar Spotify en esta pestaña';
@@ -93,6 +97,18 @@ window.NavidadSpotifyConnect = (() => {
   launch.onclick=()=>{if(!dialog.open){dialog.showModal();input.focus()}};
   box.append(launch);
   const notice=get('notice');if(notice){error.textContent=notice;del('notice');dialog.showModal()}
+ }
+
+ function setup({room,notify}){
+  const box=document.createElement('section');box.className='panel jj-dj-tv stack';
+  const title=document.createElement('strong');title.textContent='🎧 Spotify Connect';
+  const help=document.createElement('p');help.className='muted';help.textContent='Autoriza Spotify en esta pestaña y elige la salida de la TV.';
+  const fallback=document.createElement('button');fallback.type='button';fallback.textContent='Usar la playlist integrada';
+  fallback.onclick=()=>{try{usePlaylist()}catch(e){notify(e.message)}};
+  box.append(title,help);
+  const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
+  enable(box,room,notify);box.append(fallback);
+  return {activity(){},poll(){},reconcile(){},status:()=>({dj_can_skip:false}),stop:()=>box.remove()};
  }
 
  const spotifyLink=item=>{
@@ -267,7 +283,7 @@ window.NavidadSpotifyConnect = (() => {
      if(matches(current,device)&&current.is_playing)await command('pause',device);
     }
     await set(client,room,'pause'); // Do not start a second audio source on reload.
-    closed=true;del('auth');del('device');del('resume');location.reload();
+    closed=true;del('auth');del('device');del('resume');usePlaylist();
    }finally{busy=false}
   }
   const recovery=make('details');recovery.append(make('summary','Si Spotify Connect deja de responder'),make('p','Pausa la música directamente en Spotify antes de salir de este modo.'),btn('Ya he pausado Spotify: volver al reproductor integrado',()=>fallback(true)));
@@ -285,5 +301,5 @@ window.NavidadSpotifyConnect = (() => {
   return {activity,poll,reconcile:()=>tick(true),status:()=>Date.now()-confAt>10000?{}:{playlist_id:conf?.playlist_id,revision:conf?.revision??null,dj_can_skip:canSkip(),dj:error?'error':!device?'loading':!matches(p,device)?'unconfirmed':p.is_playing?'playing':'paused'},stop:()=>{closed=true;clearInterval(t);clearInterval(w);box.remove()}};
  }
  // also allows deterministic local tests of the pure routing predicate
- return Object.freeze({enable,mount,forRoom,callback,action});
+ return Object.freeze({enable,mount,setup,forRoom,preferConnect,callback,action});
 })();
