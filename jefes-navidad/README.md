@@ -14,7 +14,26 @@ Solo los Jefes pueden preparar la sesión cerrada. La Central permite abrir/cerr
 
 El pie de `index.html` (`#jj-release`) indica la versión desplegada y la fecha de la última publicación. También se ve en TV en ventana; la proyección a pantalla completa conserva solo el mensaje de JJ.
 
-En cada publicación de cambios solicitados para Los Jefes, actualiza el pie en el mismo commit: aumenta el segundo número (`1.0 → 1.1 → 1.2`), o aumenta el primero y vuelve a cero si es un cambio de gran alcance (`1.9 → 2.0`). Usa la fecha de publicación en España: `AAAA-MM-DD` en `datetime` y `DD/MM/AAAA` en el texto. No confundas esta versión de la aplicación con los parámetros de caché de CSS/JS.
+En cada publicación de cambios solicitados para Los Jefes, actualiza el pie en el mismo commit: aumenta el segundo número (`10.3 → 10.4`), o aumenta el primero y vuelve a cero si es un cambio de gran alcance (`10.3 → 11.0`). Usa la fecha de publicación en España: `AAAA-MM-DD` en `datetime` y `DD/MM/AAAA` en el texto. No confundas esta versión de la aplicación con los parámetros de caché de CSS/JS.
+
+### Base histórica del número
+
+La primera numeración visible se recalculó a partir de los **175 commits previos** que tocaron `jefes-navidad/` en la rama principal, hasta `c5ed979`. Es una reconstrucción aproximada, no un número de commit: una entrega puede incluir varios commits de código, estilos o documentación.
+
+| Versión mayor | Hito que abre la etapa | Primer commit de referencia |
+| --- | --- | --- |
+| 1 | Primera web: votaciones en directo, TV, Jefes y participantes | `89d28fc` |
+| 2 | Central privada: biblioteca, asistentes, equipos y puntuación | `d002437` |
+| 3 | Respuestas escritas, pulsador y misiones privadas | `a722620` |
+| 4 | Multimedia privada, agenda de sorpresas y gala | `4b11fa5` |
+| 5 | Rediseño de la Central por zonas, biblioteca y podio | `33be86b` |
+| 6 | Juegos oficiales, ruleta y reloj persistente | `8dd8e12` |
+| 7 | Mesa de sonido, DJ de Spotify y TV fija | `28ca9e0` |
+| 8 | Sesión única, Spotify Connect e intro de JJ | `8a9b885` |
+| 9 | Paquillo Live integrado en la Central y en la TV compartida | `fb60695` |
+| 10 | Mando contextual para el directo | `65b0fdd` |
+
+Desde el Mando: **10.1** reorganización de Configuración, **10.2** Spotify Connect por defecto y **10.3** pie con fecha y versión. Esta recalibración corrige la etiqueta inicial del pie, no cuenta como una función adicional.
 
 ## Historial de implementación anterior
 
