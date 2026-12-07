@@ -58,8 +58,9 @@ function avatar(m){
  // MariaG es una persona distinta de María: nunca cruzar sus avatares.
  if(/^(?:maria g|mariag)(?: |$)/.test(normalized))aliases.push('MariaG');
  else if(/^maria(?: |$)/.test(normalized))aliases.push('María');
- const preferProfile=/^andres(?: |$)/.test(normalized)||/^(?:maria g|mariag)(?: |$)/.test(normalized);
- const sources=[...new Set((preferProfile?[m?.avatar_url,...aliases.map(n=>characters?.imageFor(n))]:[...aliases.map(n=>characters?.imageFor(n)),m?.avatar_url]).filter(Boolean))];
+ const preferProfile=/^andres(?: |$)/.test(normalized)||/^(?:maria g|mariag)(?: |$)/.test(normalized)||/^(?:lydia|lidia)(?: |$)/.test(normalized);
+ const original= /^andres(?: |$)/.test(normalized)?'cumples-andres.webp':/^(?:maria g|mariag)(?: |$)/.test(normalized)?'cumples-mariag.webp':/^(?:lydia|lidia)(?: |$)/.test(normalized)?'cumples-lydia.webp':null;
+ const sources=[...new Set((preferProfile?[m?.avatar_url,original,...aliases.map(n=>characters?.imageFor(n))]:[...aliases.map(n=>characters?.imageFor(n)),m?.avatar_url]).filter(Boolean))];
  const img=node('img');img.alt='Avatar de '+(name||'Paquillo');img.loading='lazy';
  let index=0;
  img.onerror=()=>{if(index<sources.length)img.src=sources[index++];else{img.remove();box.append(node('span','avatar-fallback','🦸'))}};

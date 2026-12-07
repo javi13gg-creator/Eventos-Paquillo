@@ -254,7 +254,7 @@ async function init(){
     if(round===liveProjection)return;
     liveProjection=round;
     if(round){
-     if(!liveFrame){liveFrame=document.createElement('iframe');liveFrame.title='Paquillo Live';liveFrame.src='../paquillo-live/?mode='+mode+'&embed=1&v=shared-tv-1';liveFrame.allow='autoplay; fullscreen';liveFrame.style.cssText='width:100%;height:100%;border:0;display:block';overlay.append(liveFrame)}
+     if(!liveFrame){liveFrame=document.createElement('iframe');liveFrame.title='Paquillo Live';liveFrame.src='../paquillo-live/?mode='+mode+'&embed=1&v=shared-tv-avatars-2';liveFrame.allow='autoplay; fullscreen';liveFrame.style.cssText='width:100%;height:100%;border:0;display:block';overlay.append(liveFrame)}
      overlay.hidden=false;if(mode==='tv')dj?.activity({liveMedia:true});
     }else{
      overlay.hidden=true;if(liveFrame){liveFrame.remove();liveFrame=null}if(mode==='tv')dj?.activity({liveMedia:false});
