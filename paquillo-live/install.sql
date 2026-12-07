@@ -24,6 +24,7 @@ create table if not exists paqui_live_private.answers (
 );
 alter table paqui_live_private.sessions enable row level security;
 alter table paqui_live_private.rounds enable row level security;
+alter table paqui_live_private.participants add column if not exists team text;
 alter table paqui_live_private.participants enable row level security;
 alter table paqui_live_private.answers enable row level security;
 revoke all on all tables in schema paqui_live_private from public,anon,authenticated;
@@ -108,6 +109,12 @@ begin
    update paqui_live_private.sessions set status='live' where id=s.id;
   elsif a='join' then
    insert into paqui_live_private.participants(session_id,user_id) values(s.id,u) on conflict do nothing;
+  elsif a='team' then
+   if s.status<>'live' then raise exception 'La sesión debe estar activa'; end if;
+   if exists(select 1 from paqui_live_private.rounds where session_id=s.id and phase<>'queued') then raise exception 'Configura los equipos antes de lanzar la primera pregunta'; end if;
+   txt:=trim(coalesce(p->>'team','')); if length(txt)>50 then raise exception 'Nombre de equipo demasiado largo'; end if;
+   update paqui_live_private.participants set team=nullif(txt,'') where session_id=s.id and user_id=(p->>'user')::uuid;
+   if not found then raise exception 'Participante no encontrado'; end if;
   elsif a in ('launch','launch_now','close','reveal','pause','resume','extend','answer','finish','tie') then
    if s.status<>'live' then raise exception 'Inicia primero la sesión'; end if;
    select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
@@ -168,7 +175,7 @@ grant execute on function public.paqui_live_act(text,jsonb) to authenticated;
 
 create or replace function paqui_live_private.snapshot(requested uuid,host_view boolean) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare u uuid:=auth.uid(); h boolean:=public.navidad_is_host() and host_view; s paqui_live_private.sessions%rowtype; r paqui_live_private.rounds%rowtype; c jsonb; result jsonb; own jsonb; scores jsonb; counts jsonb; texts jsonb; named jsonb; winners jsonb; people jsonb; bank jsonb; all_sessions jsonb; nominees jsonb; history jsonb; total bigint;
+declare u uuid:=auth.uid(); h boolean:=public.navidad_is_host() and host_view; s paqui_live_private.sessions%rowtype; r paqui_live_private.rounds%rowtype; c jsonb; result jsonb; own jsonb; scores jsonb; counts jsonb; texts jsonb; named jsonb; winners jsonb; people jsonb; bank jsonb; all_sessions jsonb; nominees jsonb; history jsonb; library jsonb; teams jsonb; total bigint;
 begin
  if u is null or not public.navidad_member() then raise exception 'Acceso no autorizado'; end if;
  if not public.nav2_can_play('rehearsal') then return jsonb_build_object('locked',true); end if;
@@ -181,14 +188,15 @@ begin
  result:=jsonb_build_object('host',h,'sessions',all_sessions,'nominees',nominees,'server_now',clock_timestamp(),'session',null);
  if s.id is null then return result; end if;
  select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
- select coalesce(jsonb_agg(jsonb_build_object('name',coalesce(m.display_name,p.username),'avatar',m.avatar_url) order by coalesce(m.display_name,p.username)),'[]') into people
+ select coalesce(jsonb_agg(jsonb_build_object('name',coalesce(m.display_name,p.username),'avatar',m.avatar_url,'team',j.team,'user',case when h then j.user_id else null end) order by coalesce(m.display_name,p.username)),'[]') into people
  from paqui_live_private.participants j join public.user_profiles p on p.user_id=j.user_id left join lateral(select display_name,avatar_url from public.group_members where auth_user_id=j.user_id and is_active limit 1)m on true where j.session_id=s.id;
  result:=result||jsonb_build_object('session',jsonb_build_object('id',s.id,'title',s.title,'status',s.status),'people',people,'joined',exists(select 1 from paqui_live_private.participants where session_id=s.id and user_id=u));
  if h then
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'position',position,'phase',phase,'config',config) order by position),'[]') into bank from paqui_live_private.rounds where session_id=s.id;
   select coalesce(jsonb_agg(jsonb_build_object('title',q.config->>'title','kind',q.config->>'kind','option',o.value->>'label','votes',(select count(*) from paqui_live_private.answers a where a.round_id=q.id and a.choice=o.ord-1)) order by q.position,o.ord),'[]') into history
    from paqui_live_private.rounds q cross join lateral jsonb_array_elements(q.config->'options') with ordinality o(value,ord) where q.session_id=s.id and q.phase='revealed';
-  result:=result||jsonb_build_object('bank',bank,'history',history);
+  select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'session_title',ss.title,'config',q.config) order by ss.created_at desc,q.position),'[]') into library from paqui_live_private.rounds q join paqui_live_private.sessions ss on ss.id=q.session_id where ss.scope='navidad' and ss.id<>s.id;
+  result:=result||jsonb_build_object('bank',bank,'history',history,'library',library);
  end if;
  if r.id is null then return result; end if;
  c:=r.config;
@@ -213,7 +221,8 @@ begin
    from paqui_live_private.answers a join paqui_live_private.rounds q on q.id=a.round_id join public.user_profiles p on p.user_id=a.user_id
    left join lateral(select display_name,avatar_url from public.group_members where auth_user_id=a.user_id and is_active limit 1)m on true
    where q.session_id=s.id and q.phase='revealed' and q.config->>'kind'='quiz' group by a.user_id,p.username,m.display_name,m.avatar_url) z;
-  result:=result||jsonb_build_object('scores',scores);
+  select coalesce(jsonb_agg(to_jsonb(z) order by z.points desc,z.name),'[]') into teams from (select j.team name,sum(a.points) points from paqui_live_private.answers a join paqui_live_private.rounds q on q.id=a.round_id join paqui_live_private.participants j on j.session_id=q.session_id and j.user_id=a.user_id where q.session_id=s.id and q.phase='revealed' and q.config->>'kind'='quiz' and j.team is not null group by j.team) z;
+  result:=result||jsonb_build_object('scores',scores,'teams',teams);
  end if;
  return result;
 end$$;
