@@ -177,7 +177,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',display_name,'avatar',avatar_url) order by display_name),'[]') into nominees from public.group_members where is_active;
  end if;
  if h and requested is not null then select * into s from paqui_live_private.sessions where id=requested and scope='navidad';
- else select * into s from paqui_live_private.sessions where scope='navidad' and status='live'; end if;
+ else select * into s from paqui_live_private.sessions where scope='navidad' and status in ('live','finished') order by (status='live') desc,created_at desc limit 1; end if;
  result:=jsonb_build_object('host',h,'sessions',all_sessions,'nominees',nominees,'server_now',clock_timestamp(),'session',null);
  if s.id is null then return result; end if;
  select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
