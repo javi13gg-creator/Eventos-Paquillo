@@ -27,6 +27,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  function go(id){if(id===tab)return;if(pane.querySelector('form[data-dirty="1"]')&&!confirm('Hay cambios sin guardar. ¿Salir de esta sección?'))return;tab=id;editing=null;draw();root.scrollIntoView({block:'start',behavior:'smooth'})}
  function navButton(id,title){const b=btn(title,()=>go(id));b.dataset.tab=id;b.setAttribute('aria-current',tab===id?'page':'false');return b}
  const homeBtn=navButton('home','⌂ Inicio');tabs.append(homeBtn);
+ const liveTab=anchor('🔴 Paquillo Live','../paquillo-live/?mode=host');liveTab.style.cssText='background:#762938;border-color:#e8c981;color:#fff4d8;display:grid;place-items:center;min-height:44px';tabs.append(liveTab);
  for(const g of groups){const b=navButton(g.items[0][0],g.icon+' '+g.title);b.dataset.group=g.id;tabs.append(b)}
  const subnav=node('div',null,'central-subnav');tabs.after(subnav);
  function msg(t){return node('p',t,'muted')}
@@ -86,6 +87,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   const grid=node('div',null,'jj-catalog');for(const title of Object.values(window.NavidadCatalog.entries)){const c=card(grid);c.append(node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
+  const liveCard=node('div',null,'central-item');liveCard.style.borderColor='#e8c981';liveCard.append(node('h3','🔴 Paquillo Live'),msg('Prepara preguntas, lanza votaciones en directo y organiza la gala desde el móvil.'));const liveActions=node('div',null,'buttons');const present=anchor('👑 Abrir Paquillo Live','../paquillo-live/?mode=host');present.classList.add('primary');const tv=anchor('📺 Pantalla Live','../paquillo-live/?mode=tv');tv.target='_blank';tv.rel='noopener';liveActions.append(present,tv);liveCard.append(liveActions);pane.append(liveCard);
   if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
   if(privatePresentation)privatePresentation(pane);
   if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,notify,phase6,phase7});else if(phase6)jj('timer');
