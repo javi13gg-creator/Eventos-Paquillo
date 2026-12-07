@@ -73,6 +73,7 @@ body.tv-fixed main,body.tv-fixed.media-active main{display:grid;grid-template-co
 .tv-fixed #tv-special-viewport p,.tv-fixed #tv-legacy-viewport p{font-size:clamp(10px,1.5cqw,18px)}
 .tv-fixed #tv-footer{grid-area:footer;display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0;min-height:1.1em}
 .tv-fixed #tv-footer .status{min-width:0;max-width:50%;font-size:clamp(9px,.8vw,15px);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-fixed #tv-footer #jj-release{margin-inline-start:auto;font-size:clamp(9px,.8vw,15px);line-height:1.2;white-space:nowrap}
 .tv-fixed #tv-footer #message:empty{display:none}
 .tv-fixed #tv-footer #message:not(:empty){text-align:right}
 .tv-fixed .alert{z-index:8}
@@ -174,7 +175,8 @@ body.tv-fixed main:has(#tv-dj-slot > .jj-spotify-display){
 .tv-fixed #tv-jj-signoff{display:none;margin:0}
 html:fullscreen body.tv-fixed{grid-template-rows:minmax(0,1fr)}
 html:fullscreen body.tv-fixed>header,
-html:fullscreen .tv-fixed #tv-footer>.status{display:none!important}
+html:fullscreen .tv-fixed #tv-footer>.status,
+html:fullscreen .tv-fixed #jj-release{display:none!important}
 html:fullscreen .tv-fixed #tv-footer{justify-content:center;text-align:center}
 html:fullscreen .tv-fixed #tv-jj-signoff{display:block;color:#e8d7af;font-size:clamp(10px,1vw,17px);line-height:1.2}
 .tv-fixed #stage[data-phase="idle"]{

@@ -10,6 +10,12 @@ Ejecutar [single-session.sql](single-session.sql) en Supabase tras las fases ins
 
 Solo los Jefes pueden preparar la sesión cerrada. La Central permite abrir/cerrar el acceso del grupo explícitamente; la apertura requiere que la pantalla esté en espera. La agenda, reloj, música y presentaciones de los Jefes funcionan incluso con acceso cerrado. Antes de abrir, comprobar que no quedan datos de prueba o contenido que no se quiera mostrar. El acceso requiere una cuenta autorizada de Paquillo Events. No hay push ni apertura automática.
 
+## Versión visible
+
+El pie de `index.html` (`#jj-release`) indica la versión desplegada y la fecha de la última publicación. También se ve en TV en ventana; la proyección a pantalla completa conserva solo el mensaje de JJ.
+
+En cada publicación de cambios solicitados para Los Jefes, actualiza el pie en el mismo commit: aumenta el segundo número (`1.0 → 1.1 → 1.2`), o aumenta el primero y vuelve a cero si es un cambio de gran alcance (`1.9 → 2.0`). Usa la fecha de publicación en España: `AAAA-MM-DD` en `datetime` y `DD/MM/AAAA` en el texto. No confundas esta versión de la aplicación con los parámetros de caché de CSS/JS.
+
 ## Historial de implementación anterior
 
 # Los Jefes de la Navidad · edición 2026

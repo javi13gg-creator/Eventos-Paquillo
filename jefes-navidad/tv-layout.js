@@ -12,7 +12,7 @@ function mount(stage){
  const side=make('aside','tv-side',main);
  const inner=make('div','tv-side-inner',side);
  make('div','tv-countdown-slot',inner);make('div','tv-dj-slot',inner);
- const foot=make('footer','tv-footer',main);foot.append(connection,message);
+ const foot=document.getElementById('jj-release-footer')||make('footer','tv-footer');foot.id='tv-footer';main.append(foot);foot.prepend(connection,message);
  const signoff=make('p','tv-jj-signoff',foot);signoff.textContent='🎄 JJ avisa: el turrón no se reparte solo. Los puntos, tampoco.';
  document.body.classList.add('tv-fixed');
  const viewports=[stageViewport,legacy,special],observed=new Set();let frame=0;
