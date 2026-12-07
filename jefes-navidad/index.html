@@ -5,7 +5,7 @@
 </style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=6"></head>
 <body><header><a href="../">← Paquillo Events</a><span class="mark">Edición especial · 19.12.2026</span><div class="buttons" id="tvtools" hidden><button id="unlockAudio" hidden>🔊 Activar audio en esta TV</button><button id="sound">🔊 Avisos ON · Silenciar</button><button id="fullscreen">⛶ Pantalla completa</button><button id="tvSync">↻ Sincronizar ahora</button></div><span id="who" class="status"></span></header>
 <main><div class="hero" id="hero"><img class="jj-brand-logo" src="jj-logo.svg" alt="Emblema oficial JJ"><div class="eyebrow">Paquillo · Christmas edition</div><h1>Los Jefes<br> de la Navidad</h1><p class="muted" style="margin-top:.65rem">JJ organizan. Vosotros obedecéis. La dignidad es opcional.</p></div>
-<div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a></div>
+<div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a><a class="action" href="../paquillo-live/?mode=play" id="paquiLiveLink" style="border-color:#e4bd70;color:#ffe1a0">🔴 Paquillo Live</a></div>
 <section class="panel stack" id="stage" aria-live="polite"><h2>Conectando con Paquillo…</h2><p class="muted">Recuperando tu sesión.</p></section>
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
@@ -220,7 +220,7 @@ async function init(){
  if(host&&['host','tv'].includes(mode)&&window.NavidadAlert){alertAudio=window.NavidadAlert.create({client,getAudio:soundContext,notify:say});alertAudio.preload();if(mode==='tv'){finishAudio=window.NavidadAlert.create({client,getAudio:soundContext,notify:say,kind:'finish'});finishAudio.preload();}}
  if(phase6&&host&&mode==='tv')jjProjection=window.NavidadJJ.tvProject({client,mode,stage});
  if(phase4&&host&&['host','tv'].includes(mode))mediaUpdate=window.NavidadPhase4.mediaScreen({client,mode,notify:say,onActivity:a=>dj?.activity(a),isAlertVisible:()=>!$('alert').hidden});
- $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('tvtools').hidden=mode!=='tv';if(mode==='tv'&&host)unlockSound();
+ $('modes').hidden=false;$('hostlink').hidden=!host;$('tvlink').hidden=!host;$('paquiLiveLink').href='../paquillo-live/?mode='+(host?mode:'play');$('tvtools').hidden=mode!=='tv';if(mode==='tv'&&host)unlockSound();
  // Old room parameters are ignored; all devices share the same session.
  await sync();
  let privateAccess=false;
