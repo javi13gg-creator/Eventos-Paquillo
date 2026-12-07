@@ -68,8 +68,8 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  ];
  function go(id){if(id===tab)return;if(pane.querySelector('form[data-dirty="1"]')&&!confirm('Hay cambios sin guardar. ¿Salir de esta sección?'))return;tab=id;editing=null;draw();root.scrollIntoView({block:'start',behavior:'smooth'})}
  function navButton(id,title){const b=btn(title,()=>go(id));b.dataset.tab=id;b.setAttribute('aria-current',tab===id?'page':'false');return b}
- const homeBtn=navButton('home','⌂ Inicio');tabs.append(homeBtn);
- const liveTab=anchor('🔴 Paquillo Live','../paquillo-live/?mode=host');liveTab.style.cssText='background:#762938;border-color:#e8c981;color:#fff4d8;display:grid;place-items:center;min-height:44px';tabs.append(liveTab);
+ const homeBtn=navButton('home','🎛️ Mando');tabs.append(homeBtn);
+ const liveTab=anchor('🔴 Paquillo Live','../paquillo-live/?mode=host');liveTab.classList.add('remote-live-menu');liveTab.style.cssText='background:#762938;border-color:#e8c981;color:#fff4d8;display:grid;place-items:center;min-height:44px';tabs.append(liveTab);
  for(const g of groups){const b=navButton(g.items[0][0],g.icon+' '+g.title);b.dataset.group=g.id;tabs.append(b)}
  const subnav=node('div',null,'central-subnav');tabs.after(subnav);
  function msg(t){return node('p',t,'muted')}
@@ -109,7 +109,10 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   if(!w||!l)return;
   const g=groups.find(g=>g.items.some(([id])=>id===tab));tabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.tab===tab||b.dataset.group===g?.id;b.classList.toggle('active',active);b.setAttribute('aria-current',active?'page':'false')});
   subnav.replaceChildren();subnav.hidden=!g;if(g)for(const [id,title] of g.items){const b=navButton(id,title);b.classList.toggle('active',id===tab);subnav.append(b)}
-  actions.hidden=tab!=='direct';liveStatus();pane.replaceChildren();
+  metrics.hidden=gateBox.hidden=liveProjectionBox.hidden=liveTab.hidden=tab==='home';
+  actions.hidden=tab!=='direct';liveStatus();
+  if(tab==='home'&&pane.querySelector('.central-remote'))return;
+  pane.replaceChildren();
   if(tab!=='home'){const head=node('div',null,'central-panehead');head.append(node('span',g?.title+' / '+(g?.items.find(x=>x[0]===tab)?.[1]||''),'muted'),btn('↻ Actualizar',()=>{if(!pane.querySelector('form[data-dirty="1"]')||confirm('¿Descartar cambios sin guardar y actualizar?'))return refresh(true)}));pane.append(head)}
   ({home:home,direct:direct,games:games,people:people,teams:teams,score:score,penalties:penalties,surprise:surprise,history:hist,settings:settings,missions:missions,agenda:agenda,gala:gala,official:()=>jj('official'),timer:()=>jj('timer'),preparejj:()=>jj('prepare'),quickjj:()=>jj('quick'),sounddesk:()=>soundDesk('desk'),soundlibrary:()=>soundDesk('library')}[tab])();
   pane.querySelectorAll('form').forEach(f=>{f.addEventListener('input',()=>{f.dataset.dirty='1'})});
@@ -129,11 +132,14 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
   const grid=node('div',null,'jj-catalog');for(const title of Object.values(window.NavidadCatalog.entries)){const c=card(grid);c.append(node('strong',title),msg('Pendiente de activar · solo consulta'));}pane.append(grid)
  }
  function home(){
-  const liveCard=node('div',null,'central-item');liveCard.style.borderColor='#e8c981';liveCard.append(node('h3','🔴 Paquillo Live'),msg('Prepara preguntas, lanza votaciones en directo y organiza la gala desde el móvil.'));const liveActions=node('div',null,'buttons');const present=anchor('👑 Abrir Paquillo Live','../paquillo-live/?mode=host');present.classList.add('primary');const tv=anchor('📺 Abrir TV de los Jefes','?mode=tv');tv.target='_blank';tv.rel='noopener';liveActions.append(present,tv);liveCard.append(liveActions);pane.append(liveCard);
+  if(window.NavidadRemote){
+   window.NavidadRemote.mount({parent:pane,client,room,phase6,phase7,control,getState,
+    getLive:()=>({known:liveKnown,data:liveKnown?liveProjection:null}),refreshLive:refreshLiveProjection,notify,go,privatePresentation});
+   return;
+  }
   if(phase7)window.NavidadIntro?.mount({client,room,parent:pane,notify,getState});
   if(privatePresentation)privatePresentation(pane);
-  if(window.NavidadQuick)window.NavidadQuick.mount({client,room,parent:pane,control,getState,notify,phase6,phase7});else if(phase6)jj('timer');
-  const recent=node('div',null,'central-item');recent.append(node('strong','Estado de esta sala'),msg(history.filter(h=>h.closed_at).length+' pruebas finalizadas · '+l.data.games.filter(x=>!history.some(h=>h.game_id===x.id)).length+' pruebas de biblioteca sin lanzar'));pane.append(recent)
+  window.NavidadQuick?.mount({client,room,parent:pane,control,getState,notify,phase6,phase7});
  }
  function direct(){
   pane.append(node('h3','Control del directo'),msg('Usa los mandos de arriba para pruebas de biblioteca. Los juegos oficiales se finalizan desde su propia pantalla. El monitor privado está debajo de la central.'));pane.append(btn('👑 Juegos oficiales / ruleta',()=>go('official'),'primary'),btn('🔊 Mesa de sonido y vídeo',()=>go('sounddesk'),'primary'));if(phase7)pane.append(btn('🔔 Lanzar sonido a TV',async()=>{const r=await client.rpc('nav7_command',{p_room:room,p_action:'sound',p_value:'classic'});if(r.error)throw r.error;notify('✓ Señal enviada a la televisión')},'primary'));if(phase6)pane.append(btn('⏱ Temporizador JJ',()=>go('timer')));

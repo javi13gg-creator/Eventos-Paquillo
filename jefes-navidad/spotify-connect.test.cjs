@@ -12,7 +12,7 @@ const wanted=(config=cfg,media=false,hold=0,fresh=true)=>decision(config,state,m
 const playing=(id='tv',is_playing=true,is_restricted=false)=>({device:{id,is_restricted},is_playing});
 test('embedded DJ defaults are retained; fallback and callback are loaded',()=>{
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
- assert.ok(html.indexOf('spotify-connect.js?v=6')<html.indexOf('phase7-1.js?v=connect-4'));
+ assert.match(html,/<script src="spotify-connect\.js\?[^"]+"><\/script>[\s\S]*<script src="phase7-1\.js\?[^"]+"><\/script>/);
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
  assert.match(dj,/if\(connect\?\.forRoom\(room\)\)return connect\.mount/);
  assert.match(dj,/I\.createController\(mount/);
@@ -61,11 +61,11 @@ test('TV renders large attributed song and actual queue; follows mobile skips wi
  const selected={id:'chrome',name:'Web Player (Chrome)',is_active:true}, laptop={id:'laptop',name:'Portátil',is_active:true}, calls=[];
  const first={uri:'spotify:track:abc',name:'Tema de prueba',artists:[{name:'Sol'},{name:'Luna'}],external_urls:{spotify:'https://open.spotify.com/track/abc'},album:{images:[{url:'https://i.scdn.co/image/test'}]}};
  const second={uri:'spotify:track:def',name:'Siguiente tema',artists:[{name:'Luna'}]};
- let playback={device:selected,is_playing:true,item:first},queue={currently_playing:first,queue:[second]},now=1000,queueStatus=200;
- const sandbox={window:{},document,sessionStorage,URL,location:{href:'https://example.test/jefes-navidad/?mode=tv'},Date:{now:()=>now},AbortSignal,Option:class{},setInterval:()=>0,clearInterval(){},
-  fetch:async (url,args)=>{calls.push(args.method);const isQueue=url.endsWith('/queue');return {ok:!isQueue||queueStatus===200,status:isQueue?queueStatus:200,json:async()=>url.endsWith('/devices')?{devices:[selected,laptop]}:isQueue?queue:playback}}};
+ let djConfig=cfg,claims=[],playback={device:selected,is_playing:true,item:first},queue={currently_playing:first,queue:[second]},now=1000,queueStatus=200;
+ const sandbox={window:{},document,sessionStorage,URL,location:{href:'https://example.test/jefes-navidad/?mode=tv'},Date:{now:()=>now,parse:Date.parse},AbortSignal,Option:class{},setInterval:()=>0,clearInterval(){},
+  fetch:async (url,args)=>{calls.push(args.method);if(url.includes('/next?device_id='))return {ok:true,status:204};const isQueue=url.endsWith('/queue');return {ok:!isQueue||queueStatus===200,status:isQueue?queueStatus:200,json:async()=>url.endsWith('/devices')?{devices:[selected,laptop]}:isQueue?queue:playback}}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/spotify-connect.js','utf8'),sandbox);
- const control=sandbox.window.NavidadSpotifyConnect.mount({room:'test',getState:()=>state,notify(){},read:async()=>cfg,set(){},decision,preset:'playlist'});
+ const control=sandbox.window.NavidadSpotifyConnect.mount({client:{rpc:async(fn,args)=>{claims.push([fn,args]);return {data:true}}},room:'test',getState:()=>state,notify(){},read:async()=>djConfig,set(){},decision,preset:'playlist'});
  const box=slot.children[0], [brand,label]=box.children[0].children,[art,copy]=box.children[1].children,[title,artist]=copy.children,upcoming=box.children[2],settings=box.children[4],selector=settings.children[0],nextTitle=upcoming.children[1].children[1];
  await new Promise(setImmediate);
  assert.equal(brand.alt,'Spotify');
@@ -98,6 +98,16 @@ test('TV renders large attributed song and actual queue; follows mobile skips wi
  assert.equal(stored.has('resume'),false);
  assert.equal(title.textContent,'Tema del portátil');
  assert.ok(calls.every(m=>m==='GET'),'Switching devices does not transfer or change playback');
+ assert.equal(control.status().dj_can_skip,true);
+ djConfig={...cfg,skip_token:'test-skip',skip_at:new Date(now).toISOString()};
+ await control.poll();await new Promise(setImmediate);
+ assert.equal(calls.filter(x=>x==='POST').length,1);
+ assert.deepEqual(JSON.parse(JSON.stringify(claims)),[['nav74_spotify_skip',{p_room:'test',p_token:'test-skip'}]]);
+ await control.poll();await new Promise(setImmediate);
+ assert.equal(calls.filter(x=>x==='POST').length,1,'An already claimed order must never be replayed');
+ now+=20000;djConfig={...cfg,skip_token:'expired',skip_at:new Date(now-9000).toISOString()};
+ await control.poll();await new Promise(setImmediate);
+ assert.equal(claims.length,1,'Only a recent skip request reaches the selected TV');
  selector.value='';selector.onchange();
  assert.equal(stored.has('device'),false);
  assert.equal(settings.hidden,false);

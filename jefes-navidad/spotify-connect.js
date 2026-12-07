@@ -144,7 +144,9 @@ window.NavidadSpotifyConnect = (() => {
   let pendingQueue=false,queueAfter=0,queueFor='',attemptedKey='',queuedTrack=null;
   let device=get('device')||'',resume=Boolean(device&&get('resume')===device);
   let explicit=false,conf=null,confAt=0,p=null,pAt=0,busy=false,closed=false,recheck=false,confBusy=false,media=false,legacyMedia=false,privateMedia=false,soundUntil=0,alertUntil=0,blockedUntil=0,error='',lastTransportAt=0,pausePending=false,playPending=false;
+  let liveMedia=false, lastSkipToken=null;
   const desired=()=>decision(conf,getState(),media||legacyMedia||privateMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-confAt<12000);
+  const canSkip=()=>!!(device&&matches(p,device)&&p.is_playing&&Date.now()-pAt<6500&&!liveMedia&&!error&&desired().play);
   const saveResume=(v)=>{resume=v;if(v&&device)put('resume',device);else del('resume')};
   function show(){
    const out=track(p,device),item=out?.item,itemName=item?.name||'';
@@ -209,6 +211,17 @@ window.NavidadSpotifyConnect = (() => {
    try{
     if(refresh){const snapshot=await request('/me/player');if(id!==device||closed)return;p=snapshot;pAt=Date.now()}
     const want=desired().play,matched=matches(p,id),elapsed=Date.now()-lastTransportAt;
+    const token=conf?.skip_token,age=token?Date.now()-Date.parse(conf?.skip_at):Infinity;
+    if(token&&token!==lastSkipToken&&age>=-1000&&age<8000&&canSkip()){
+     lastSkipToken=token;
+     const claim=await client.rpc('nav74_spotify_skip',{p_room:room,p_token:token});
+     if(claim.error)throw Error(claim.error.message);
+     if(claim.data===true&&device===id&&!closed&&canSkip()){
+      await request('/me/player/next?device_id='+encodeURIComponent(id),'POST');
+      lastTransportAt=Date.now();pAt=0;queueAfter=0;queueFor='';queuedTrack=null;
+      return;
+     }
+    }
      if(matched&&!p.is_playing)pausePending=false;
      if(want&&matched&&p.is_playing&&refresh&&!pausePending){
       if(!playPending||elapsed>=1200){saveResume(false);explicit=false;playPending=false}
@@ -265,11 +278,11 @@ window.NavidadSpotifyConnect = (() => {
   void refreshDevices().catch(e=>{settingsNote.textContent=e.message});void poll();
   const t=setInterval(poll,1800), w=setInterval(()=>tick(),500);
   function activity(a){
-   if(typeof a.media==='boolean')media=a.media;if(typeof a.legacyMedia==='boolean')legacyMedia=a.legacyMedia;if(typeof a.privateMedia==='boolean')privateMedia=a.privateMedia;
+   if(typeof a.media==='boolean')media=a.media;if(typeof a.legacyMedia==='boolean')legacyMedia=a.legacyMedia;if(typeof a.privateMedia==='boolean')privateMedia=a.privateMedia;if(typeof a.liveMedia==='boolean')liveMedia=a.liveMedia;
    if(typeof a.soundMs==='number')soundUntil=a.soundMs>0?Date.now()+a.soundMs:0;if(a.alertMs)alertUntil=Math.max(alertUntil,Date.now()+a.alertMs);
    void tick(true);
   }
-  return {activity,poll,reconcile:()=>tick(true),status:()=>Date.now()-confAt>10000?{}:{playlist_id:conf?.playlist_id,revision:conf?.revision??null,dj:error?'error':!device?'loading':!matches(p,device)?'unconfirmed':p.is_playing?'playing':'paused'},stop:()=>{closed=true;clearInterval(t);clearInterval(w);box.remove()}};
+  return {activity,poll,reconcile:()=>tick(true),status:()=>Date.now()-confAt>10000?{}:{playlist_id:conf?.playlist_id,revision:conf?.revision??null,dj_can_skip:canSkip(),dj:error?'error':!device?'loading':!matches(p,device)?'unconfirmed':p.is_playing?'playing':'paused'},stop:()=>{closed=true;clearInterval(t);clearInterval(w);box.remove()}};
  }
  // also allows deterministic local tests of the pure routing predicate
  return Object.freeze({enable,mount,forRoom,callback,action});
