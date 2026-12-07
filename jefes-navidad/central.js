@@ -10,6 +10,48 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  root.append(style,node('div','CENTRAL DE OPERACIONES · SESIÓN ÚNICA','eyebrow'),node('h2','👑 Central de los Jefes'));
  const metrics=node('div',null,'central-metrics'), gateBox=node('div',null,'central-note'), tabs=node('div',null,'central-tabs'), pane=node('div',null,'central-section stack'), actions=node('div',null,'buttons');
  root.append(metrics,gateBox,tabs,actions,pane);actions.classList.add('central-live-actions');
+ // Shared Paquillo Live projection control stays visible in every Central section.
+ const liveProjectionBox=node('section',null,'central-item central-live-projection');
+ liveProjectionBox.style.borderColor='#e8c981';
+ const liveProjectionTitle=node('strong','🔴 Paquillo Live · Control TV'),liveProjectionStatus=node('p','Consultando televisión…','muted'),liveProjectionFeedback=node('p','','muted');
+ liveProjectionFeedback.setAttribute('role','status');
+ const liveProjectionButtons=node('div',null,'buttons');
+ let liveProjection=null,liveReading=false,liveAgain=false,liveHiding=false,liveKnown=false;
+ const liveHide=node('button','↩ Retirar Live de TV / volver a juegos','primary');liveHide.type='button';liveHide.disabled=true;
+ liveProjectionButtons.append(liveHide);
+ liveProjectionBox.append(liveProjectionTitle,liveProjectionStatus,liveProjectionButtons,liveProjectionFeedback);
+ tabs.before(liveProjectionBox);
+ function paintLiveProjection(){
+  const projected=!!liveProjection?.projected_round;
+  const phase=liveProjection?.round?.phase;
+  liveProjectionBox.style.borderColor=projected?'#e8c981':'#b897574d';
+  liveProjectionStatus.textContent=!liveKnown?'Estado de TV no disponible. Reintentando…':projected?'🔴 En TV · '+(liveProjection?.round?.config?.title||'Paquillo Live')+(phase?' · '+({open:'Abierta',paused:'Pausada',closed:'Cerrada',revealed:'Resultado revelado'}[phase]||phase):''):'🟢 Live fuera de TV · puedes continuar con los juegos';
+  liveHide.disabled=liveHiding||!liveKnown||!projected||!liveProjection?.session?.id;
+ }
+ async function refreshLiveProjection(){
+  if(liveReading){liveAgain=true;return}liveReading=true;
+  try{
+   const {data,error}=await client.rpc('paqui_live_state',{p_session:null,p_host:false});
+   if(error)throw error;
+   liveProjection=data;liveKnown=!!data&&!data.locked;
+  }catch(e){liveKnown=false;console.warn('Central Live:',e.message)}
+  finally{liveReading=false;paintLiveProjection();if(liveAgain){liveAgain=false;void refreshLiveProjection()}}
+ }
+ liveHide.onclick=async()=>{
+  if(liveHide.disabled)return;
+  liveHiding=true;paintLiveProjection();liveProjectionFeedback.textContent='';
+  try{
+   // Read fresh state before acting so another host's changes are reflected.
+   const {data,error}=await client.rpc('paqui_live_state',{p_session:null,p_host:false});if(error)throw error;
+   if(data?.projected_round){
+    if(!data.session?.id)throw Error('No se encuentra la sesión de Live');
+    const r=await client.rpc('paqui_live_act',{p_action:'hide_tv',p_payload:{session:data.session.id}});if(r.error)throw r.error;
+   }
+   liveProjectionFeedback.textContent='✓ Proyección retirada. La pregunta y sus respuestas se conservan.';
+   notify('✓ Paquillo Live retirado de la televisión');
+  }catch(e){liveProjectionFeedback.textContent=e.message||String(e);notify(liveProjectionFeedback.textContent)}
+  finally{liveHiding=false;await refreshLiveProjection()}
+ };
  const nav=m=>'?mode='+m;
  function anchor(label,href){let a=node('a',label,'action');a.href=href;return a}
  const a=anchor('📺 Abrir televisión',nav('tv',room));a.target='_blank';a.rel='noopener';
@@ -179,6 +221,9 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  const pointsLog=fold(pane,'🏆 Registro de puntos · '+w.data.ledger.length);for(const e of [...w.data.ledger].reverse()){let c=card(pointsLog);c.append(node('strong',(e.delta>0?'+':'')+e.delta+' · '+(e.target==='person'?personName(e.target_id):teamName(e.target_id))),msg(e.reason+' · '+new Date(e.at).toLocaleString('es-ES')));c.append(btn('Compensar movimiento',()=>{if(!confirm('¿Añadir un movimiento de compensación?'))return;return mutate(room,d=>{if(d.ledger.some(x=>x.reversal_of===e.id))throw Error('Este movimiento ya fue compensado');d.ledger.push({...e,id:uid(),delta:-e.delta,reason:'Compensación: '+e.reason,at:new Date().toISOString(),reversal_of:e.id})})}))}}
  function settings(){pane.append(node('h3','Configuración de la noche'),msg('Una sola sesión para preparar y celebrar el evento. El acceso de participantes se controla por separado.'),accessButton());if(!unifiedReady){const migration=anchor('📄 Activar sesión única en Supabase','https://github.com/javi13gg-creator/Eventos-Paquillo/blob/main/jefes-navidad/single-session.sql');migration.target='_blank';migration.rel='noopener';pane.append(migration,msg('Ejecuta el SQL completo y recarga la central.'));}pane.append(btn('Exportar datos de la sesión (JSON)',()=>{let blob=new Blob([JSON.stringify({room,workspace:w.data,history},null,2)],{type:'application/json'}),a=node('a');a.href=URL.createObjectURL(blob);a.download='jefes-navidad.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}))}
  await refresh(true);
+ void refreshLiveProjection();
+ client.channel('paqui_live_central_'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'paqui_live_signal',filter:'scope=eq.navidad'},()=>refreshLiveProjection()).subscribe(()=>refreshLiveProjection());
+ setInterval(()=>{if(!document.hidden)refreshLiveProjection()},3000);window.addEventListener('focus',refreshLiveProjection);window.addEventListener('online',refreshLiveProjection);
  client.channel('nav2_central_'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_workspace'},()=>refresh()).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_gate'},()=>refresh()).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_state',filter:'room=eq.'+room},()=>refresh()).subscribe();
  setInterval(()=>{if(!document.hidden)refresh()},7000);setInterval(()=>{if(!document.hidden&&tab==='direct')liveStatus()},700);
 };
