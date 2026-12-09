@@ -383,3 +383,13 @@ body.tv-fixed {
   font-size:clamp(12px,4.2cqw,19px);
  }
 }
+
+/* Live replaces only the game canvas; the TV clock, DJ and header stay visible. */
+.tv-fixed #tv-live-stage {
+ position:absolute;inset:0;z-index:5;overflow:hidden;
+ border:1px solid #cba560a0;border-radius:clamp(12px,1.4vw,25px);
+ background:#10271e;
+}
+.tv-fixed #tv-content:has(>#tv-live-stage:not([hidden])) > :is(#tv-stage-viewport,#tv-legacy-viewport,#tv-special-viewport) {
+ visibility:hidden;
+}
