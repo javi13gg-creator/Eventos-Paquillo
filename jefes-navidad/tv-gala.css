@@ -77,6 +77,27 @@ body.tv-fixed {
  aspect-ratio:1;
  object-fit:contain;
  filter:drop-shadow(0 0 1.4rem #edc77a46);
+ /* Enlarge toward the empty upper area without changing the grid footprint. */
+ transform-origin:center bottom;
+ transform:scale(var(--tv-wait-logo-scale,1.14));
+}
+@container (min-height:360px) {
+ .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:1.42}
+}
+@container (min-height:500px) {
+ .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:1.6}
+}
+@container (min-height:700px) {
+ .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:1.7}
+}
+@container (min-height:1100px) {
+ .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:2.1}
+}
+@container (min-height:1500px) {
+ .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:2.65}
+}
+@container (min-height:1800px) {
+ .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:3.15}
 }
 .tv-fixed #stage:has(.tv-gala-wait-logo) h2 {
  font-size:clamp(24px,min(6.6cqw,9cqh),98px);
