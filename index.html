@@ -759,6 +759,7 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 </section>
 <section class="panel" id="p-gastos" hidden>
 <h2>💸 Gastos y caja común</h2><p class="sub">Reparte los gastos de cada plan al estilo Settle, sin tener que salir de Paquillo Events.</p>
+<div class="f6-card"><h3>📊 Histórico de gastos</h3><p class="f6-muted">Los pagos entre amigos no se suman al gasto. Los importes se agrupan por fecha del plan.</p><div class="f6-form"><div class="f6-row" style="flex-wrap:wrap"><label style="flex:1">Periodo<select id="expenseHistoryPeriod"><option value="month">Mes</option><option value="year">Año</option><option value="all">Todo el histórico</option></select></label><label style="flex:1" id="expenseHistoryMonthLabel">Mes<input id="expenseHistoryMonth" type="month"></label><label style="flex:1" id="expenseHistoryYearLabel" hidden>Año<input id="expenseHistoryYear" type="number" min="1900" max="2200"></label></div></div><div id="expenseHistorySummary" aria-live="polite"></div></div>
 <div class="f6-card"><h3>Gastos de un plan</h3><form id="expenseForm" class="f6-form"><label>Plan<select name="event_id" id="expenseEvent" required><option value="">Selecciona un plan</option></select></label><label>Concepto<input name="description" required maxlength="140" placeholder="Alojamiento, comida, gasolina…"></label><label>Importe total (€)<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Quién ha pagado<select name="paid_by" id="expensePayer" required></select></label><label>Repartir entre miembros<select name="participants" id="expenseParticipants" multiple size="6"></select><small>Mantén pulsado para seleccionar varios en móvil. Si no seleccionas a nadie, se reparte entre todos.</small></label><button class="btn" type="submit">Añadir gasto y repartir</button><p id="expenseMsg" class="form-msg" aria-live="polite"></p></form><div id="expenseSummary"></div></div>
 <div class="f6-card"><h3>🪙 Caja común del grupo</h3><p class="f6-muted">Apunta ingresos y gastos compartidos (regalos, bote, reservas, compras comunes…).</p><form id="fundForm" class="f6-form"><div class="f6-row"><label style="flex:1">Tipo<select name="kind"><option value="income">Ingreso</option><option value="expense">Gasto</option></select></label><label style="flex:2">Concepto<input name="description" required maxlength="140"></label></div><label>Importe (€)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="btn" type="submit">Guardar movimiento</button><p id="fundMsg" class="form-msg" aria-live="polite"></p></form><div id="fundSummary"></div></div>
 </section>
@@ -2532,25 +2533,81 @@ showTab(location.hash.slice(1));
  });
  window.PaquilloRenderAttendanceCounts=renderAttendanceCounts;
  async function renderFinance(selectedEvent=null){try{const [members,events]=await Promise.all([getActiveMembers(),client.from('group_events').select('id,title,event_date').order('event_date',{ascending:false})]);const evs=events.data||[];$id('expenseEvent').innerHTML='<option value="">Selecciona un plan</option>'+evs.map(e=>'<option value="'+e.id+'">'+esc(e.title)+' · '+esc(e.event_date||'sin fecha')+'</option>').join('');if(selectedEvent)$id('expenseEvent').value=selectedEvent;$id('expensePayer').innerHTML=members.map(m=>'<option value="'+m.id+'" '+(m.auth_user_id===currentAuthUser.id?'selected':'')+'>'+esc(m.display_name)+'</option>').join('');$id('expenseParticipants').innerHTML=members.map(m=>'<option value="'+m.id+'" selected>'+esc(m.display_name)+'</option>').join('');await loadEventExpenses();await loadFund();}catch(e){$id('expenseSummary').innerHTML='<p class="form-msg">No se pudo cargar: '+esc(e.message)+'</p>';}}
- function settlementHtml(balance){const debtors=balance.filter(x=>x.v<-.009).map(x=>({name:x.name,v:-x.v})),creditors=balance.filter(x=>x.v>.009).map(x=>({name:x.name,v:x.v}));const transfers=[];let i=0,j=0;while(i<debtors.length&&j<creditors.length){const amount=Math.min(debtors[i].v,creditors[j].v);if(amount>.009)transfers.push('<div class="f6-item"><span>👉 <b>'+esc(debtors[i].name)+'</b> paga a <b>'+esc(creditors[j].name)+'</b></span><strong>'+amount.toFixed(2)+' €</strong></div>');debtors[i].v-=amount;creditors[j].v-=amount;if(debtors[i].v<.009)i++;if(creditors[j].v<.009)j++;}return '<h4>🤝 Propuesta para saldar cuentas</h4><div class="f6-list">'+(transfers.join('')||'<p class="f6-muted">Todo está saldado.</p>')+'</div><p class="f6-muted">Es una propuesta de compensación calculada a partir de los gastos registrados; no realiza pagos.</p>';}
+ const expenseMoney=cents=>(cents/100).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+ const expenseCents=value=>Math.round(Number(value)*100);
+ function expenseTransfers(balance){
+  const debtors=balance.filter(x=>x.cents<0).map(x=>({...x,left:-x.cents})),creditors=balance.filter(x=>x.cents>0).map(x=>({...x,left:x.cents})),transfers=[];
+  let i=0,j=0;while(i<debtors.length&&j<creditors.length){const from=debtors[i],to=creditors[j],cents=Math.min(from.left,to.left);if(cents>0)transfers.push({from,to,cents});from.left-=cents;to.left-=cents;if(!from.left)i++;if(!to.left)j++;}
+  return transfers;
+ }
+ async function expenseAllRows(table,columns,filter){
+  const rows=[];for(let start=0;;start+=500){let q=client.from(table).select(columns).order('id').range(start,start+499);if(filter)q=filter(q);const {data,error}=await q;if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)return rows;}
+ }
+ let expenseHistoryRows=[],expenseHistoryRequest=0,expenseDetailRequest=0;
+ function expenseLocalDate(value){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));}
+ function paintExpenseHistory(){
+  const period=$id('expenseHistoryPeriod').value,month=$id('expenseHistoryMonth').value,year=$id('expenseHistoryYear').value;
+  $id('expenseHistoryMonthLabel').hidden=period!=='month';$id('expenseHistoryYearLabel').hidden=period!=='year';
+  const plans=new Map();let total=0,mine=0;
+  for(const x of expenseHistoryRows){const date=x.group_events?.event_date||expenseLocalDate(x.created_at);if(period==='month'&&!date.startsWith(month)||period==='year'&&!date.startsWith(year+'-'))continue;
+   const key=x.event_id,p=plans.get(key)||{id:key,title:x.group_events?.title||'Plan',date,total:0,mine:0,count:0};
+   const amount=expenseCents(x.amount),share=(x.event_expense_splits||[]).filter(sp=>sp.member_id===currentMemberId).reduce((a,sp)=>a+expenseCents(sp.share_amount),0);
+   p.total+=amount;p.mine+=share;p.count++;total+=amount;mine+=share;plans.set(key,p);
+  }
+  $id('expenseHistorySummary').innerHTML='<div class="f6-stat"><small>GASTO TOTAL DEL GRUPO</small><b>'+expenseMoney(total)+'</b></div><div class="f6-stat"><small>MI PARTE DEL GASTO</small><b>'+ (currentMemberId?expenseMoney(mine):'—')+'</b></div><p class="f6-muted">'+plans.size+' planes con gastos · incluye tanto saldados como pendientes</p><div class="f6-list">'+([...plans.values()].sort((a,b)=>b.date.localeCompare(a.date)).map(p=>'<div class="f6-item" style="align-items:center;gap:.5rem;flex-wrap:wrap"><span style="flex:1"><b>'+esc(p.title)+'</b><br><small>'+esc(p.date)+' · '+p.count+' gastos'+(currentMemberId?' · Mi parte: '+expenseMoney(p.mine):'')+'</small></span><b>'+expenseMoney(p.total)+'</b><button type="button" class="btn secondary" data-expense-history-plan="'+esc(p.id)+'">Ver plan</button></div>').join('')||'<p class="f6-muted">No hay gastos registrados en este periodo.</p>')+'</div>';
+  $id('expenseHistorySummary').querySelectorAll('[data-expense-history-plan]').forEach(btn=>btn.onclick=()=>{const select=$id('expenseEvent');select.value=btn.dataset.expenseHistoryPlan;if(!select.value){renderFinance(btn.dataset.expenseHistoryPlan);return;}loadEventExpenses();$id('expenseForm').scrollIntoView({behavior:'smooth',block:'start'});});
+ }
+ async function loadExpenseHistory(){
+  const request=++expenseHistoryRequest;
+  try{const rows=await expenseAllRows('event_expenses','id,event_id,amount,created_at,group_events(title,event_date),event_expense_splits(member_id,share_amount)');if(request!==expenseHistoryRequest)return;expenseHistoryRows=rows;paintExpenseHistory();}
+  catch(e){if(request===expenseHistoryRequest)$id('expenseHistorySummary').innerHTML='<p class="form-msg">No se pudo cargar el histórico: '+esc(e.message)+'</p>';}
+ }
+ const expenseHistoryToday=expenseLocalDate(new Date());
+ $id('expenseHistoryMonth').value=expenseHistoryToday.slice(0,7);$id('expenseHistoryYear').value=expenseHistoryToday.slice(0,4);
+ for(const key of ['expenseHistoryPeriod','expenseHistoryMonth','expenseHistoryYear'])$id(key).onchange=()=>{if(!$id('expenseHistoryMonth').value)$id('expenseHistoryMonth').value=expenseHistoryToday.slice(0,7);if(!$id('expenseHistoryYear').value)$id('expenseHistoryYear').value=expenseHistoryToday.slice(0,4);loadExpenseHistory();};
  async function loadEventExpenses(){
-  const id=$id('expenseEvent').value;
+  const request=++expenseDetailRequest,id=$id('expenseEvent').value;
+  void loadExpenseHistory();
   if(!id){$id('expenseSummary').innerHTML='<p class="f6-muted">Selecciona un plan para consultar su balance.</p>';return;}
   const {data,error}=await client.from('event_expenses').select('id,event_id,description,amount,paid_by,created_by,created_at,group_members:group_members!event_expenses_paid_by_fkey(display_name),event_expense_splits(member_id,share_amount,group_members(display_name))').eq('event_id',id).order('created_at',{ascending:false});
+  if(request!==expenseDetailRequest)return;
   if(error){$id('expenseSummary').innerHTML='<p class="form-msg">'+esc(error.message)+'</p>';return;}
-  const totals={};(data||[]).forEach(x=>{totals[x.paid_by]=(totals[x.paid_by]||0)+Number(x.amount);(x.event_expense_splits||[]).forEach(sp=>{totals[sp.member_id]=(totals[sp.member_id]||0)-Number(sp.share_amount);});});
-  const names=await getActiveMembers(),event=EV.find(x=>String(x.dbId)===String(id)),eventCreator=event?.createdBy;
+  const [paymentResult,memberResult,eventResult]=await Promise.all([client.from('event_expense_settlements').select('id,from_member_id,to_member_id,amount,created_by,created_at').eq('event_id',id).order('created_at',{ascending:false}),client.from('group_members').select('id,display_name,auth_user_id,is_active'),client.from('group_events').select('title,created_by').eq('id',id).single()]);
+  if(request!==expenseDetailRequest)return;
+  if(paymentResult.error||memberResult.error||eventResult.error){$id('expenseSummary').innerHTML='<p class="form-msg">No se pudo calcular el saldo: '+esc((paymentResult.error||memberResult.error||eventResult.error).message)+'</p>';return;}
+  const payments=paymentResult.data||[],names=memberResult.data||[],event=EV.find(x=>String(x.dbId)===String(id)),eventCreator=eventResult.data?.created_by;
+  const myMember=names.find(m=>m.auth_user_id===currentAuthUser?.id&&m.is_active)?.id;
+  const nameOf=memberId=>names.find(m=>m.id===memberId)?.display_name||'Miembro';
+  const totals={},add=(memberId,cents)=>{totals[memberId]=(totals[memberId]||0)+cents;};
+  let spent=0,myShare=0;
+  (data||[]).forEach(x=>{const amount=expenseCents(x.amount);spent+=amount;add(x.paid_by,amount);(x.event_expense_splits||[]).forEach(sp=>{const share=expenseCents(sp.share_amount);add(sp.member_id,-share);if(sp.member_id===myMember)myShare+=share;});});
+  payments.forEach(p=>{add(p.from_member_id,expenseCents(p.amount));add(p.to_member_id,-expenseCents(p.amount));});
   const canManageExpense=x=>!!currentAuthUser&&(currentProfile?.role==='admin'||x.created_by===currentAuthUser.id||eventCreator===currentAuthUser.id);
-  const balance=Object.entries(totals).map(([memberId,v])=>({name:names.find(m=>m.id===memberId)?.display_name||'Miembro',v}));
+  const balance=Object.entries(totals).map(([memberId,cents])=>({memberId,name:nameOf(memberId),cents})).sort((a,b)=>a.memberId.localeCompare(b.memberId));
+  const transfers=expenseTransfers(balance),pending=balance.reduce((sum,b)=>sum+Math.max(0,-b.cents),0),validBalance=balance.reduce((sum,b)=>sum+b.cents,0)===0;
+  const canSettle=t=>!!currentAuthUser&&(currentProfile?.role==='admin'||(myMember&&(eventCreator===currentAuthUser.id||[t.from.memberId,t.to.memberId].includes(myMember))));
+  const canUndo=p=>currentProfile?.role==='admin'||p.created_by===currentAuthUser?.id;
+  const paymentHtml=payments.map(p=>'<div class="f6-item" style="flex-wrap:wrap;gap:.5rem"><span style="flex:1">✅ '+esc(nameOf(p.from_member_id))+' → '+esc(nameOf(p.to_member_id))+'<br><small>'+new Date(p.created_at).toLocaleDateString('es-ES')+'</small></span><b>'+expenseMoney(expenseCents(p.amount))+'</b>'+(canUndo(p)?'<button class="btn secondary" type="button" data-undo-expense-payment="'+esc(p.id)+'">Deshacer</button>':'')+'</div>').join('');
+  const transferHtml=transfers.map((t,i)=>'<div class="f6-item" style="flex-wrap:wrap;gap:.5rem"><span style="flex:1"><b>'+esc(t.from.name)+'</b> paga a <b>'+esc(t.to.name)+'</b></span><strong>'+expenseMoney(t.cents)+'</strong>'+(validBalance&&canSettle(t)?'<button class="btn secondary" type="button" data-settle-expense="'+i+'">✓ Marcar saldada</button>':'')+'</div>').join('');
   const movements=(data||[]).map(x=>'<div class="f6-item" style="align-items:center;gap:.7rem"><span style="flex:1;min-width:0"><b>'+esc(x.description)+'</b><br><small>Pagó '+esc(x.group_members?.display_name||'—')+' · '+(x.event_expense_splits||[]).length+' participantes</small></span><span style="white-space:nowrap"><b>'+Number(x.amount).toFixed(2)+' €</b></span>'+(canManageExpense(x)?'<span class="expense-manage" style="display:flex;gap:.35rem;flex-wrap:wrap"><button class="btn secondary" type="button" data-edit-event-expense="'+esc(x.id)+'">✏️ Editar</button><button class="btn danger" type="button" data-delete-event-expense="'+esc(x.id)+'">🗑️ Borrar</button></span>':'')+'</div>').join('');
-  $id('expenseSummary').innerHTML='<h4>Movimientos</h4><div class="f6-list">'+(movements||'<p class="f6-muted">Todavía no hay gastos para este plan.</p>')+'</div><h4>Balance por persona</h4>'+balance.map(b=>'<div class="f6-item"><span>'+esc(b.name)+'</span><b class="'+(b.v>=0?'f6-positive':'f6-negative')+'">'+(b.v>0?'+':'')+b.v.toFixed(2)+' €</b></div>').join('')+settlementHtml(balance)+'<div class="idea-actions"><button class="btn secondary" type="button" id="shareEventExpenses">📲 Compartir gastos y balances</button></div>';
-  const shareLines=['💸 GASTOS PAQUILLO · '+(event?.t||'Plan'),...(data||[]).map(x=>'• '+x.description+': '+Number(x.amount).toFixed(2)+' € (pagó '+(x.group_members?.display_name||'—')+')'),'','BALANCE POR PERSONA',...balance.map(b=>(b.v>0?'A favor: ':b.v<0?'Debe: ':'Saldado: ')+b.name+' · '+Math.abs(b.v).toFixed(2)+' €'),'','Propuesta orientativa para saldar cuentas; no se realizan pagos.','Detalle en Paquillo Events → Gastos y caja común: '+paquiShareUrl('gastos')];
-  const shareBtn=$id('shareEventExpenses');if(shareBtn)shareBtn.onclick=()=>shareWhatsAppText(shareLines.join('\\n'));
+  $id('expenseSummary').innerHTML='<h4>Resumen del plan</h4><div class="f6-stat"><small>GASTO HISTÓRICO</small><b>'+expenseMoney(spent)+'</b></div><div class="f6-stat"><small>PENDIENTE DE SALDAR</small><b>'+expenseMoney(pending)+'</b></div>'+(myMember?'<p class="f6-muted">Mi parte: '+expenseMoney(myShare)+'</p>':'')+'<h4>🤝 Deudas pendientes</h4><div class="f6-list">'+(!validBalance?'<p class="form-msg">Los repartos no cuadran. Revisa los gastos antes de saldar cuentas.</p>':transferHtml||'<p class="f6-muted">✅ Todo está saldado.</p>')+'</div><p class="f6-muted">Marca solo pagos realmente efectuados. No se envía dinero.</p><h4>Balance pendiente por persona</h4>'+balance.map(b=>'<div class="f6-item"><span>'+esc(b.name)+'</span><b class="'+(b.cents>=0?'f6-positive':'f6-negative')+'">'+(b.cents>0?'+':'')+expenseMoney(b.cents)+(b.cents===0?' · Saldado':'')+'</b></div>').join('')+'<h4>Pagos registrados</h4><div class="f6-list">'+(paymentHtml||'<p class="f6-muted">Todavía no hay liquidaciones.</p>')+'</div><h4>Movimientos originales</h4><div class="f6-list">'+(movements||'<p class="f6-muted">Todavía no hay gastos para este plan.</p>')+'</div><div class="idea-actions"><button class="btn secondary" type="button" id="shareEventExpenses">📲 Compartir gastos y balances</button></div>';
+  const shareLines=['💸 GASTOS PAQUILLO · '+(event?.t||eventResult.data?.title||'Plan'),'Total gastado: '+expenseMoney(spent),'Pendiente: '+expenseMoney(pending),...(data||[]).map(x=>'• '+x.description+': '+expenseMoney(expenseCents(x.amount))+' (pagó '+(x.group_members?.display_name||'—')+')'),'','BALANCE PENDIENTE',...balance.map(b=>(b.cents>0?'A favor: ':b.cents<0?'Debe: ':'Saldado: ')+b.name+' · '+expenseMoney(Math.abs(b.cents))),'','Detalle en Paquillo Events → Gastos y caja común: '+paquiShareUrl('gastos')];
+  $id('shareEventExpenses').onclick=()=>shareWhatsAppText(shareLines.join('\n'));
+  $id('expenseSummary').querySelectorAll('[data-settle-expense]').forEach(btn=>btn.onclick=async()=>{
+   const t=transfers[Number(btn.dataset.settleExpense)];if(!t||!canSettle(t)||!confirm('¿Confirmar que '+t.from.name+' ha pagado '+expenseMoney(t.cents)+' a '+t.to.name+'?'))return;
+   btn.disabled=true;const {error}=await client.from('event_expense_settlements').insert({event_id:id,from_member_id:t.from.memberId,to_member_id:t.to.memberId,amount:t.cents/100});
+   if(error)alert('No se pudo registrar: '+error.message);if($id('expenseEvent').value===id)await loadEventExpenses();
+  });
+  $id('expenseSummary').querySelectorAll('[data-undo-expense-payment]').forEach(btn=>btn.onclick=async()=>{
+   const p=payments.find(x=>x.id===btn.dataset.undoExpensePayment);if(!p||!canUndo(p)||!confirm('¿Deshacer este pago? Volverá a aparecer en los saldos pendientes.'))return;
+   btn.disabled=true;const {data:removed,error}=await client.from('event_expense_settlements').delete().eq('id',p.id).select('id');
+   if(error||!removed?.length)alert('No se pudo deshacer: '+(error?.message||'No tienes permiso o el pago ya se ha eliminado.'));if($id('expenseEvent').value===id)await loadEventExpenses();
+  });
   $id('expenseSummary').querySelectorAll('[data-edit-event-expense]').forEach(btn=>btn.onclick=async()=>{
    const item=(data||[]).find(x=>String(x.id)===btn.dataset.editEventExpense);if(!item)return;
    const description=window.prompt('Descripción del gasto:',item.description);if(description===null)return;
    if(!description.trim()){alert('La descripción no puede estar vacía.');return;}
-   const amountText=window.prompt('Importe total (€):',String(item.amount));if(amountText===null)return;
+   const amountText=window.prompt('Importe total (€):'+(payments.length?' Los pagos ya registrados se conservarán.':''),String(item.amount));if(amountText===null)return;
    const amount=Number(amountText.replace(',','.'));if(!Number.isFinite(amount)||amount<=0){alert('Introduce un importe válido mayor que cero.');return;}
    const ids=(item.event_expense_splits||[]).map(sp=>sp.member_id);if(!ids.length){ids.push(item.paid_by);}
    const cents=Math.round(amount*100),base=Math.floor(cents/ids.length),extra=cents-base*ids.length;
@@ -2568,7 +2625,7 @@ showTab(location.hash.slice(1));
   });
   $id('expenseSummary').querySelectorAll('[data-delete-event-expense]').forEach(btn=>btn.onclick=async()=>{
    const item=(data||[]).find(x=>String(x.id)===btn.dataset.deleteEventExpense);if(!item)return;
-   if(!window.confirm('¿Borrar el gasto «'+item.description+'» de '+Number(item.amount).toFixed(2)+' €? Esta acción no se puede deshacer.'))return;
+   if(!window.confirm('¿Borrar el gasto «'+item.description+'» de '+Number(item.amount).toFixed(2)+' €? Esta acción no se puede deshacer.'+(payments.length?' Ya hay pagos registrados: si borras el gasto, el saldo se recalculará conservando los pagos.':'')))return;
    btn.disabled=true;
    const {error:deleteError}=await client.from('event_expenses').delete().eq('id',item.id);
    if(deleteError){alert('No se pudo borrar: '+deleteError.message+'\\nSi el error indica permisos, habrá que ajustar las políticas RLS de Supabase.');btn.disabled=false;return;}
