@@ -1,0 +1,115 @@
+/* Gala navideña: pintura de la TV, sin modificar las vistas ni los reproductores. */
+body.tv-fixed {
+ background:
+  radial-gradient(ellipse at 9% 0%, #95703848, transparent 32%),
+  radial-gradient(ellipse at 91% 0%, #95703843, transparent 31%),
+  radial-gradient(ellipse at 50% 70%, #163b2a, transparent 72%),
+  #081711;
+}
+
+.tv-fixed #hero,.tv-fixed #hero.compact {
+ background:linear-gradient(100deg,#123022 0%,#1e4533 50%,#122f23 100%);
+ border-color:#d6ad646b;
+ box-shadow:inset 0 1px #fff3c228,0 4px 20px #0004;
+}
+.tv-fixed #hero h1,.tv-fixed #hero.compact h1 {
+ color:#fff1cf;
+ text-shadow:0 2px 8px #0007;
+}
+.tv-fixed #hero .jj-brand-logo {filter:drop-shadow(0 0 .45rem #e5b96945)}
+.tv-fixed #hero .eyebrow {color:#edd197}
+
+.tv-fixed #tv-stage-viewport {
+ border-color:#cba560a0;
+ background:
+  radial-gradient(circle at 5% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
+  radial-gradient(circle at 9% 6%,#ffe8a391 0 1px,#e6b95929 2px,transparent 7px),
+  radial-gradient(circle at 95% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
+  radial-gradient(circle at 91% 6%,#ffe8a391 0 1px,#e6b95929 2px,transparent 7px),
+  radial-gradient(ellipse at 50% 0%,#356047 0%,transparent 69%),
+  linear-gradient(155deg,#173b29,#091e16 84%);
+ box-shadow:inset 0 0 0 3px #14281e,inset 0 0 0 4px #d6ad643b,0 10px 24px #0005;
+}
+.tv-fixed #stage[data-phase="open"] h2,.tv-fixed #stage[data-phase="closed"] h2 {
+ color:#fff1cf;
+ text-shadow:0 2px 7px #0006;
+ text-wrap:balance;
+}
+.tv-fixed #stage[data-phase="open"] > h2,.tv-fixed #stage[data-phase="closed"] > h2 {
+ font-size:clamp(22px,min(6cqw,9cqh),101px);
+}
+.tv-fixed #tv-side .jj-tv-countdown {
+ background:linear-gradient(105deg,#142c22,#1a3226);
+ border-color:#d6ad6460;
+ box-shadow:inset 3px 0 #d6ad6499;
+}
+.tv-fixed #tv-side .jj-tv-countdown .eyebrow {color:#efd69d}
+
+/* Las bandas laterales solo se pintan durante la espera, nunca encima del texto. */
+.tv-fixed #tv-content:not(:has(.media-screen:not([hidden]),.jj-media-output:not([hidden]))) #tv-stage-viewport:has(>#stage[data-phase="idle"])::before,
+.tv-fixed #tv-content:not(:has(.media-screen:not([hidden]),.jj-media-output:not([hidden]))) #tv-stage-viewport:has(>#stage[data-phase="idle"])::after {
+ content:"";
+ position:absolute;
+ inset-block:3% 5%;
+ width:9%;
+ pointer-events:none;
+ background-image:
+  radial-gradient(circle at 22% 21%,#fff5cd88 0 1px,transparent 2.4px),
+  radial-gradient(circle at 65% 54%,#fff5cd60 0 1.15px,transparent 2.5px),
+  radial-gradient(circle at 35% 77%,#ecd09555 0 .8px,transparent 2px);
+ background-size:47px 113px,65px 149px,71px 183px;
+ opacity:.7;
+ animation:tvGalaSnow 32s linear infinite var(--tv-gala-snow-direction,normal);
+}
+.tv-fixed #tv-stage-viewport::before {inset-inline-start:1%}
+.tv-fixed #tv-stage-viewport::after {inset-inline-end:1%;--tv-gala-snow-direction:reverse}
+@keyframes tvGalaSnow {
+ to {background-position:0 113px,0 149px,0 183px}
+}
+
+.tv-fixed #stage[data-phase="idle"] {
+ gap:clamp(6px,1.35cqh,20px);
+}
+.tv-fixed #stage .tv-gala-wait-logo {
+ display:block;
+ width:clamp(42px,min(21cqh,24cqw),190px);
+ height:auto;
+ aspect-ratio:1;
+ object-fit:contain;
+ filter:drop-shadow(0 0 1.4rem #edc77a46);
+}
+.tv-fixed #stage:has(.tv-gala-wait-logo) h2 {
+ font-size:clamp(24px,min(6.6cqw,9cqh),98px);
+ color:#fff0c8;
+ text-shadow:0 3px 12px #0009;
+}
+.tv-fixed #stage:has(.tv-gala-wait-logo)>.muted {
+ font-size:clamp(12px,min(2cqw,2.7cqh),25px);
+}
+.tv-fixed .tv-gala-quips {
+ display:grid;
+ width:min(80%,47rem);
+ padding-block-start:.45em;
+ border-top:1px solid #e6bf725c;
+ font-size:clamp(12px,min(1.9cqw,2.8cqh),25px);
+ color:#f5dc9e;
+ line-height:1.3;
+}
+.tv-fixed .tv-gala-quips>span {
+ grid-area:1/1;
+ align-self:center;
+ opacity:0;
+ text-wrap:balance;
+ animation:tvGalaQuip 30s linear infinite;
+}
+.tv-fixed .tv-gala-quips>span:nth-child(2) {animation-delay:-20s}
+.tv-fixed .tv-gala-quips>span:nth-child(3) {animation-delay:-10s}
+@keyframes tvGalaQuip {
+ 0%,30% {opacity:1}
+ 33.333%,100% {opacity:0}
+}
+@media (prefers-reduced-motion:reduce) {
+ .tv-fixed #tv-stage-viewport::before,.tv-fixed #tv-stage-viewport::after {animation:none!important}
+ .tv-fixed .tv-gala-quips>span {animation:none}
+ .tv-fixed .tv-gala-quips>span:first-child {opacity:1}
+}
