@@ -241,3 +241,68 @@ body.tv-fixed {
  .tv-fixed #tv-side-inner:has(.jj-spotify-embed-card) {flex-direction:column}
  .tv-fixed #tv-side-inner:has(.jj-spotify-embed-card) #tv-countdown-slot {flex:0 0 auto}
 }
+
+/* El contador sigue siendo el mismo: solo sus textos y barra se dibujan sobre el cartel. */
+.tv-fixed #tv-side .jj-tv-countdown {
+ --jj-order-heading-y:58.3%;
+ --jj-order-value-y:68.1%;
+ --jj-order-progress-y:73.3%;
+ --jj-order-detail-y:80.8%;
+ position:relative;
+ container-type:inline-size;
+ width:100%;
+ max-width:min(100%,57cqh);
+ aspect-ratio:16/9;
+ margin:0 auto;
+ padding:0;
+ border:0;
+ border-radius:clamp(7px,1vw,17px);
+ background:#0b2419 url("tv-next-order.webp?v=10.10") center / 100% 100% no-repeat;
+ box-shadow:0 6px 16px #0005;
+}
+.tv-fixed #tv-side .jj-tv-countdown > :is(.eyebrow,.jj-clock,.muted,.progress-track) {
+ position:absolute;
+ inset-inline:22%;
+ width:auto;
+ text-align:center;
+ margin:0;
+ transform:translateY(-50%);
+ line-height:1;
+}
+.tv-fixed #tv-side .jj-tv-countdown > .eyebrow {
+ top:var(--jj-order-heading-y);
+ color:#172413;
+ font-size:clamp(7px,3.55cqw,17px);
+ font-weight:950;
+ letter-spacing:.025em;
+}
+.tv-fixed #tv-side .jj-tv-countdown > .jj-clock {
+ top:var(--jj-order-value-y);
+ color:#fff1cf;
+ font-size:clamp(12px,8.35cqw,43px);
+ font-variant-numeric:tabular-nums;
+ text-shadow:0 1px 2px #3e0704,0 1px #3e0704;
+ white-space:nowrap;
+}
+.tv-fixed #tv-side .jj-tv-countdown:is([data-status="stopped"],[data-status="playing"],[data-status="finished"]) > .jj-clock {
+ font-size:clamp(7px,5.45cqw,28px);
+}
+.tv-fixed #tv-side .jj-tv-countdown > .progress-track {
+ top:var(--jj-order-progress-y);
+ inset-inline:28%;
+ height:clamp(1.5px,0.82cqw,4px);
+ background:#25060580;
+}
+.tv-fixed #tv-side .jj-tv-countdown > .muted {
+ display:block;
+ top:var(--jj-order-detail-y);
+ inset-inline:19%;
+ color:#1e2b17;
+ font-size:clamp(6px,3.05cqw,15px);
+ font-weight:800;
+ line-height:1.04;
+ text-wrap:balance;
+}
+@media (orientation:portrait) and (max-width:850px) {
+ .tv-fixed #tv-side .jj-tv-countdown {max-width:min(100%,235px)}
+}
