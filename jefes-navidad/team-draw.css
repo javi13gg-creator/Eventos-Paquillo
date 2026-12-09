@@ -1,0 +1,59 @@
+.team-draw-config {margin-top:.65rem}
+.team-draw-config form {margin:.6rem 0 0}
+.team-draw-config label {display:grid;gap:.3rem}
+.team-draw-config p:empty {display:none}
+
+.tv-fixed #stage:has(>.team-draw-stage){padding:clamp(8px,1.35cqw,26px)}
+.tv-fixed .team-draw-stage {
+ position:relative;display:grid;gap:clamp(6px,1.4cqh,16px);
+ --draw-face:clamp(26px,min(5.2cqw,8.5cqh),72px);
+}
+.tv-fixed .team-draw-stage[data-dense="1"] {--draw-face:clamp(22px,min(4.5cqw,6.45cqh),60px)}
+.tv-fixed .team-draw-head {
+ display:grid;grid-template-columns:minmax(0,1.4fr) auto minmax(0,1fr);
+ gap:clamp(6px,1.6cqw,30px);align-items:center;
+}
+.tv-fixed #stage .team-draw-head h2 {
+ color:#ffe7b0;font-size:clamp(19px,min(4.4cqw,7.2cqh),65px);margin:0;
+}
+.tv-fixed #stage .team-draw-head .eyebrow {color:#ebc77f;font-size:clamp(9px,min(1.7cqw,2.4cqh),19px)}
+.tv-fixed .team-draw-tray {
+ width:calc(var(--draw-face) * 1.15);aspect-ratio:1;display:grid;place-items:center;
+ border:1px dashed #e2bd706e;border-radius:50%;background:#102e21;box-shadow:0 0 17px #eac57b20;
+}
+.tv-fixed .team-draw-detail {
+ font-weight:800;color:#ffdca1;text-align:right;font-size:clamp(10px,min(2.1cqw,3.8cqh),25px);overflow-wrap:anywhere;line-height:1.12;
+}
+.tv-fixed .team-draw-grid {
+ display:grid;grid-template-columns:repeat(var(--team-columns),minmax(0,1fr));
+ gap:clamp(5px,.9cqw,15px);align-items:stretch;
+}
+.tv-fixed .team-draw-team {
+ min-width:0;padding:clamp(4px,.75cqw,12px);border:1px solid #d5af6260;border-top:3px solid var(--team-color,#ffdf92);
+ border-radius:clamp(7px,.8cqw,15px);background:#102c23;
+}
+.tv-fixed .team-draw-team h3 {
+ margin:0 0 .35em;color:var(--team-color,#ffdf92);
+ font-size:clamp(11px,min(2.15cqw,3.5cqh),27px);line-height:1.08;overflow-wrap:anywhere;text-align:center;
+}
+.tv-fixed .team-draw-roster {
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--draw-face) + 10px)),1fr));
+ gap:clamp(3px,.62cqw,10px);align-items:start;
+}
+.tv-fixed .team-draw-person {min-width:0;display:grid;justify-items:center;gap:3px}
+.tv-fixed .team-draw-face {
+ width:var(--draw-face);max-width:100%;aspect-ratio:1;display:grid;place-items:center;position:relative;
+ overflow:hidden;border-radius:50%;background:#275542;border:1px solid #d8b97899;isolation:isolate;
+ color:#f6dfa7;font-size:calc(var(--draw-face) * .32);font-weight:850;
+}
+.tv-fixed .team-draw-face img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tv-fixed .team-draw-name {
+ width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;
+ color:#fff6e2;font-size:clamp(9px,min(1.65cqw,2.5cqh),20px);font-weight:800;
+}
+.tv-fixed .team-draw-flight {position:absolute;pointer-events:none;z-index:3;filter:drop-shadow(0 0 9px #f4c76799)}
+.tv-fixed .team-draw-check {color:#b6edbb;font-size:calc(var(--draw-face) * .65);font-weight:900}
+@container(max-width:550px) {
+ .tv-fixed .team-draw-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tv-fixed .team-draw-stage {--draw-face:clamp(19px,min(7.5cqw,7.4cqh),43px)}
+}

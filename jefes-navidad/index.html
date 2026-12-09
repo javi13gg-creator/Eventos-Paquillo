@@ -6,7 +6,7 @@ body:not(.tv){display:grid;grid-template-rows:auto minmax(min-content,1fr) auto}
 body:not(.tv)>main{width:100%;margin-block:0}
 #jj-release-footer{padding:.85rem 1rem calc(.85rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);text-align:center}
 #jj-release{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
-</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=release-1"><link rel="stylesheet" href="remote-control.css?v=config-1"><link rel="stylesheet" href="tv-gala.css?v=10.17"></head>
+</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=release-1"><link rel="stylesheet" href="remote-control.css?v=config-1"><link rel="stylesheet" href="tv-gala.css?v=10.17"><link rel="stylesheet" href="team-draw.css?v=1"></head>
 <body><header><a href="../">← Paquillo Events</a><span class="mark">Edición especial · 19.12.2026</span><div class="buttons" id="tvtools" hidden><button id="unlockAudio" hidden>🔊 Activar audio en esta TV</button><button id="sound">🔊 Avisos ON · Silenciar</button><button id="fullscreen">⛶ Pantalla completa</button><button id="tvSync">↻ Sincronizar ahora</button></div><span id="who" class="status"></span></header>
 <main><div class="hero" id="hero"><img class="jj-brand-logo" src="jj-logo.svg" alt="Emblema oficial JJ"><div class="eyebrow">Paquillo · Christmas edition</div><h1>Los Jefes<br> de la Navidad</h1><p class="muted" style="margin-top:.65rem">JJ organizan. Vosotros obedecéis. La dignidad es opcional.</p></div>
 <div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a><a class="action" href="../paquillo-live/?mode=play" id="paquiLiveLink" style="border-color:#e4bd70;color:#ffe1a0">🔴 Paquillo Live</a></div>
@@ -14,13 +14,14 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
 </main>
-<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.18</span> · Actualizado <time datetime="2026-12-09T17:49+01:00">09/12/2026 a las 17:49</time></p></footer>
+<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.19</span> · Actualizado <time datetime="2026-12-09T18:03+01:00">09/12/2026 a las 18:03</time></p></footer>
 <div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=config-1"></script>
 <script src="game-catalog.js?v=sing-1"></script>
-<script src="remote-control.js?v=10.18"></script>
-<script src="central.js?v=config-1"></script>
+<script src="team-draw.js?v=1"></script>
+<script src="remote-control.js?v=10.19"></script>
+<script src="central.js?v=10.19"></script>
 <script src="phase3.js?v=3"></script>
 <script src="phase4.js?v=single-1"></script>
 <script src="jj-banks.js?v=6.2"></script>
@@ -139,6 +140,7 @@ function render(){
  const key=JSON.stringify([state.round_id,state.phase,state.kind,state.results,state.ranking]);if(key!==renderKey){renderKey=key;stage.classList.remove('stage-live');void stage.offsetWidth;stage.classList.add('stage-live');}
  stage.dataset.phase=state.phase;const active=state.phase!=='idle';
  $('hero').classList.toggle('compact',active);
+ if(mode==='tv'&&state.jj_show?.type==='team_draw'&&window.NavidadTeamDraw?.render(stage,state.jj_show)){tvRenderSignature=tvSignature;return;}
  stage.replaceChildren();
  if(!active){
   if(mode==='tv'){

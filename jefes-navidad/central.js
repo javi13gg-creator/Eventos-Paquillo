@@ -59,7 +59,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  const mobile=anchor('📱 Probar móvil',nav('play',room));mobile.target='_blank';mobile.rel='noopener';
  const closeRound=btn('Cerrar / revelar',()=>control('close'),'danger'),idleRound=btn('Pantalla de espera',()=>control('idle'));
  const monitor=node('div',null,'central-live-monitor');actions.append(monitor,a,mobile,closeRound,idleRound);
- function liveStatus(){let s=getState();let label=s?.phase==='open'?'🔴 Prueba activa':s?.phase==='closed'?'Resultados':s?.phase==='ranking'?'Clasificación':'En espera';monitor.textContent=label+(s?.title?' · '+s.title:'');const official=phase6&&!!s?.jj_show;closeRound.disabled=s?.phase!=='open'||official;idleRound.disabled=!s||s.phase==='idle'||s.phase==='open'||official}
+ function liveStatus(){let s=getState();let label=s?.phase==='open'?'🔴 Prueba activa':s?.phase==='closed'?'Resultados':s?.phase==='ranking'?'Clasificación':'En espera';monitor.textContent=label+(s?.title?' · '+s.title:'');const official=phase6&&!!s?.jj_show&&s.jj_show.type!=='team_draw';closeRound.disabled=s?.phase!=='open'||official;idleRound.disabled=!s||s.phase==='idle'||s.phase==='open'||official}
  const groups=[
  {id:'direct',icon:'📺',title:'En directo',desc:'Control del espectáculo y lanzamiento rápido',items:[['direct','Control TV'],['official','Juegos oficiales JJ'],...(phase6?[['timer','Temporizador']]:[]),['surprise','Ruletas y sorpresas'],...(phase3?[['missions','Misiones secretas']]:[])]},
  {id:'results',icon:'🏆',title:'Puntos y premios',desc:'Clasificación, retos y gala',items:[...(phase6?[['quickjj','Repartir puntos rápidos']]:[]),['score','Puntos y clasificación'],['penalties','Penalizaciones independientes'],...(phase4?[['gala','Gala y gran final']]:[])]},
@@ -151,7 +151,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  function home(){
   if(window.NavidadRemote){
    window.NavidadRemote.mount({parent:pane,client,room,phase6,phase7,control,getState,
-    getLive:()=>({known:liveKnown,data:liveKnown?liveProjection:null}),refreshLive:refreshLiveProjection,notify,go,privatePresentation});
+    getLive:()=>({known:liveKnown,data:liveKnown?liveProjection:null}),refreshLive:refreshLiveProjection,notify,go,privatePresentation,getWorkspace:()=>w?.data,refreshWorkspace:()=>refresh(true)});
    return;
   }
   pane.append(node('h3','Mando en directo'),msg('No se pudo cargar el mando. Recarga la página o abre Control TV.'),btn('Control TV',()=>go('direct')));
@@ -226,7 +226,7 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  function teams(){
   pane.append(node('h3','Equipos'),msg('El sorteo reparte a los presentes de forma equilibrada. Los puntos individuales se atribuyen al equipo que tenían al recibirlos.'));
   let name=input('text','','Nombre del equipo'),color=input('color','#c9a34b'),line=node('div',null,'buttons');line.append(name,color,btn('Crear equipo',()=>{let n=name.value.trim();if(!n||n.length>80)throw Error('Nombre inválido');return mutate(room,d=>d.teams.push({id:uid(),name:n,color:color.value}))}));pane.append(line);
-  pane.append(btn('🎲 Sortear equipos',()=>{if(w.data.teams.length<2)throw Error('Crea al menos dos equipos');if(!confirm('¿Redistribuir los asistentes presentes?'))return;return mutate(room,d=>{let people=d.participants.filter(p=>p.active!==false);for(let i=people.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[people[i],people[j]]=[people[j],people[i]]}people.forEach((p,i)=>p.team_id=d.teams[i%d.teams.length].id)})},'primary'));
+  window.NavidadTeamDraw?.config({parent:pane,client,getWorkspace:()=>w.data,getState,notify,after:()=>refresh(true)});
   for(const t of w.data.teams){let c=card(pane),n=node('strong',t.name);n.style.color=/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#ffdf92';c.append(n,msg(w.data.participants.filter(p=>p.team_id===t.id&&p.active!==false).map(p=>p.name).join(' · ')||'Sin integrantes'),btn('Cambiar nombre',()=>{let v=prompt('Nombre del equipo',t.name);if(v?.trim()&&v.length<=80)return mutate(room,d=>d.teams.find(x=>x.id===t.id).name=v.trim())}),btn('Eliminar equipo',()=>{if(w.data.ledger.some(e=>e.team_id===t.id||e.target==='team'&&e.target_id===t.id))throw Error('No se puede eliminar un equipo con historial de puntos');if(confirm('¿Eliminar equipo?'))return mutate(room,d=>{d.teams=d.teams.filter(x=>x.id!==t.id);d.participants.forEach(p=>{if(p.team_id===t.id)p.team_id=null})})},'danger'))}
  }
  function score(){

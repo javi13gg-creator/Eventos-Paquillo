@@ -10,10 +10,11 @@ window.NavidadRemote=(()=>{
   if(!state||!known)return {id:'waiting',title:'Conectando…',subtitle:'Esperando el estado de la sala.'};
   if(state.phase==='open'||session?.status==='playing')return {id:'game',title:'Juego activo',subtitle:state.title||'Prueba de los Jefes'};
   if(output?.media)return {id:'media',title:'Multimedia en TV',subtitle:output.media.title||'Vídeo o audio'};
+  if(state.jj_show?.type==='team_draw')return {id:'result',title:'Sorteo de equipos en TV',subtitle:state.body||'Equipos sorteados'};
   if(state.phase!=='idle')return {id:'result',title:'Resultados en TV',subtitle:state.title||'Última prueba'};
   return {id:'idle',title:'En espera',subtitle:'Nada activo en la TV.'};
  }
- function mount({parent,client,room,phase6,phase7,control,getState,getLive,refreshLive,notify,go,privatePresentation}){
+ function mount({parent,client,room,phase6,phase7,control,getState,getLive,refreshLive,notify,go,privatePresentation,getWorkspace,refreshWorkspace}){
   const root=E('section',null,'central-remote');parent.append(root);
   const title=E('h3','🎛️ Mando en directo'),head=E('div',null,'remote-top'),tvLink=link('↗ Abrir TV','?mode=tv');tvLink.className='remote-open-tv';tvLink.target='_blank';tvLink.rel='noopener';head.append(title,tvLink);
   const status=E('p','','muted remote-online');status.setAttribute('role','status');
@@ -73,6 +74,7 @@ window.NavidadRemote=(()=>{
   const privateBox=E('details',null,'central-fold remote-extra'),privateContent=E('div',null,'stack');
   if(privatePresentation){privateBox.append(E('summary','🔒 Presentación privada'),privateContent);privateBox.addEventListener('toggle',()=>{if(privateBox.open&&!privateContent.childNodes.length)privatePresentation(privateContent)})}
   root.append(head,main,shortcuts);
+  const drawConfig=window.NavidadTeamDraw?.config({parent:root,client,getWorkspace,getState,notify,after:refreshWorkspace});
   if(phase7)root.append(music);
   root.append(status,feedback);
   if(privatePresentation)root.append(privateBox);
@@ -109,6 +111,7 @@ window.NavidadRemote=(()=>{
    const ready=isReady()&&ll.known;
    for(const n of row.querySelectorAll('button'))n.disabled=busy||!ready;
    picker.hidden=!expanded||s.id!=='idle'||!phase6;
+   if(drawConfig)drawConfig.hidden=s.id!=='idle'||!ready;
    const options=(session?.game_order||[]).filter(id=>window.NavidadCatalog?.includes(id)&&!session?.excluded?.includes(id));
    const opt=JSON.stringify(options);
    if(optsKey!==opt){optsKey=opt;const old=choice.value;choice.replaceChildren(new Option('Selecciona un juego',''),...options.map(id=>new Option(window.NavidadCatalog.entries[id],id)));if(options.includes(old))choice.value=old}
