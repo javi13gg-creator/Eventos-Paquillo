@@ -22,6 +22,7 @@ body.tv-fixed {
 .tv-fixed #tv-stage-viewport {
  border-color:#cba560a0;
  background:
+  var(--tv-wait-art,linear-gradient(transparent,transparent)) center / var(--tv-wait-art-size,100% 100%) no-repeat,
   radial-gradient(circle at 5% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
   radial-gradient(circle at 9% 6%,#ffe8a391 0 1px,#e6b95929 2px,transparent 7px),
   radial-gradient(circle at 95% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
@@ -133,4 +134,12 @@ body.tv-fixed {
  .tv-fixed #tv-stage-viewport::before,.tv-fixed #tv-stage-viewport::after {animation:none!important}
  .tv-fixed .tv-gala-quips>span {animation:none}
  .tv-fixed .tv-gala-quips>span:first-child {opacity:1}
+}
+
+/* Referencia navideña: personajes, árbol y guirnaldas solo detrás de la espera. */
+.tv-fixed #tv-content:not(:has(.media-screen:not([hidden]),.jj-media-output:not([hidden]))) #tv-stage-viewport:has(>#stage[data-phase="idle"]:not(.show-awaiting)) {
+ --tv-wait-art:url("tv-waiting-decor.webp");
+}
+@media (orientation:portrait) {
+ .tv-fixed #tv-stage-viewport {--tv-wait-art-size:100% auto}
 }
