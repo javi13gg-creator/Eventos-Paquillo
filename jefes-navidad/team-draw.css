@@ -51,9 +51,33 @@
  width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;
  color:#fff6e2;font-size:clamp(9px,min(1.65cqw,2.5cqh),20px);font-weight:800;
 }
-.tv-fixed .team-draw-flight {position:absolute;pointer-events:none;z-index:3;filter:drop-shadow(0 0 9px #f4c76799)}
 .tv-fixed .team-draw-check {color:#b6edbb;font-size:calc(var(--draw-face) * .65);font-weight:900}
 @container(max-width:550px) {
  .tv-fixed .team-draw-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
  .tv-fixed .team-draw-stage {--draw-face:clamp(19px,min(7.5cqw,7.4cqh),43px)}
 }
+
+.tv-fixed .team-draw-head {grid-area:1/1}
+.tv-fixed .team-draw-grid,.tv-fixed .team-draw-orbit {grid-area:2/1}
+.tv-fixed .team-draw-grid {min-height:30cqh}
+.tv-fixed .team-draw-orbit {
+ position:relative;min-width:0;min-height:0;pointer-events:none;z-index:3;isolation:isolate;
+}
+.tv-fixed .team-draw-orbit::before {
+ content:"";position:absolute;inset:10% 5%;border-radius:50%;
+ border:1px solid #ffdc8a59;box-shadow:0 0 32px #d5af6236,inset 0 0 24px #d5af621b;
+ background:radial-gradient(ellipse,#d5af6226,transparent 65%);
+ opacity:1;transition:opacity .5s ease-out;
+}
+.tv-fixed [data-draw-phase="landing"] .team-draw-orbit::before {opacity:0}
+.tv-fixed [data-draw-phase="ready"] .team-draw-grid,.tv-fixed [data-draw-phase="spinning"] .team-draw-grid {opacity:.44}
+.tv-fixed .team-draw-grid {transition:opacity .38s ease-out}
+.tv-fixed .team-draw-flight {
+ position:absolute;left:0;top:0;width:calc(var(--draw-face) * var(--orbit-size));aspect-ratio:1;
+ border-radius:50%;box-shadow:0 0 0 1px #eac57b94,0 0 10px #eac57b56;
+ filter:none;will-change:transform;
+}
+.tv-fixed .team-draw-flight .team-draw-face {width:100%;font-size:calc(var(--draw-face) * var(--orbit-size) * .32)}
+.tv-fixed .team-draw-spark {color:#ffd37a;font-size:calc(var(--draw-face) * .57);text-shadow:0 0 16px #f4c76799}
+@media(prefers-reduced-motion:reduce){.tv-fixed .team-draw-grid{transition:none}}
+.tv-fixed .team-draw-stage:not([data-draw-phase]) .team-draw-orbit {visibility:hidden}

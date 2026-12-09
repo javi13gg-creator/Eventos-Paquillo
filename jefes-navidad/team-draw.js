@@ -1,7 +1,20 @@
 /* One server-drawn sequence; every TV reveals the same assignments. */
 window.NavidadTeamDraw=(()=>{
 'use strict';
-const cadence=760, flightMs=515;
+const spinMs=2400,waveMs=510,glideMs=980,turnMs=2750;
+const TAU=Math.PI*2;
+const mix=(from,to,t)=>from+(to-from)*t;
+const cubic=(a,b,c,d,t)=>mix(mix(mix(a,b,t),mix(b,c,t),t),mix(mix(b,c,t),mix(c,d,t),t),t);
+function orbitSlot(index,count){
+ // Put more photos on the longer outside lanes. Every slot starts moving together.
+ const lanes=count<=10?[1]:count<=24?[.64,1]:[.46,.73,1];
+ let offset=0;
+ for(let lane=0;lane<lanes.length;lane++){
+  const end=lane===lanes.length-1?count:Math.round(count*lanes.slice(0,lane+1).reduce((a,b)=>a+b,0)/lanes.reduce((a,b)=>a+b,0));
+  if(index<end)return {radius:lanes[lane],angle:TAU*(index-offset)/(end-offset)+lane*.45,direction:lane%2?-1:1};
+  offset=end;
+ }
+}
 const E=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 const oldPhotos=Object.fromEntries(['adri','alba','carla','david','diego','ines','ivan','javi','jb','joaquin','jorge-r','julia','laura','leti','maria','mireia','richy','rodri','roman','sandra','santi','sara','sofia'].map(n=>[n,'cumples-'+n+'.jpg']));
@@ -31,52 +44,92 @@ function render(stage,draw){
  const top=E('div',null,'team-draw-head'),headline=E('div'),detail=E('span','Preparando el bombo…','team-draw-detail');
  headline.append(E('div','🎲 LOS JEFES · SORTEO EN DIRECTO','eyebrow'),E('h2','Sorteo de equipos'));
  const drawTray=E('div',null,'team-draw-tray');top.append(headline,drawTray,detail);
- const grid=E('div',null,'team-draw-grid');
+ const grid=E('div',null,'team-draw-grid'),orbit=E('div',null,'team-draw-orbit');
+ orbit.setAttribute('aria-hidden','true');
  const boxes=teams.map((t,i)=>{
   const box=E('section',null,'team-draw-team'),label=String(t?.name||'Equipo '+(i+1));
   if(/^#[a-f\d]{6}$/i.test(t?.color||''))box.style.setProperty('--team-color',t.color);
   const title=E('h3',label),roster=E('div',null,'team-draw-roster');box.append(title,roster);grid.append(box);
-  return {label,roster};
+  return {box,roster};
  });
- const entries=picks.map(p=>{
+ const entries=picks.map((p,i)=>{
   const card=E('div',null,'team-draw-person');card.style.visibility='hidden';
   const face=avatar(p);card.append(face,E('span',String(p.name||''),'team-draw-name'));
-  boxes[p.team].roster.append(card);return {p,card,face};
+  boxes[p.team].roster.append(card);
+  return {p,card,face,slot:orbitSlot(i,picks.length)};
  });
  root.append(top,grid);stage.replaceChildren(root);
- const start=Math.min(Date.now()+2500,Date.parse(draw.at)||Date.now()),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let current=-1,shown=0,flight=null;
- const reveal=to=>{while(shown<Math.min(to,entries.length)){entries[shown].card.style.visibility='visible';shown++}};
- function fly(entry,duration){
-  const copy=entry.face.cloneNode(true),layer=E('div',null,'team-draw-flight');layer.append(copy);root.append(layer);
-  const r=root.getBoundingClientRect(),a=drawTray.getBoundingClientRect(),b=entry.face.getBoundingClientRect();
-  const scale=r.width/Math.max(1,root.offsetWidth),x=(a.left+a.width/2-r.left)/scale,y=(a.top+a.height/2-r.top)/scale;
-  const dx=(b.left+b.width/2-a.left-a.width/2)/scale,dy=(b.top+b.height/2-a.top-a.height/2)/scale;
-  layer.style.left=x+'px';layer.style.top=y+'px';
-  if(typeof layer.animate!=='function'){layer.remove();return}
-  layer.animate([{transform:'translate(-50%,-50%) scale(1.13)'},{transform:'translate(calc(-50% + '+dx*.49+'px),calc(-50% + '+(dy*.37-24)+'px)) scale(1.26)'},{transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.86)'}],{duration:Math.max(100,duration),easing:'cubic-bezier(.15,.55,.31,1)',fill:'forwards'});
-  return layer;
+ const start=Math.min(Date.now()+2500,Date.parse(draw.at)||Date.now()),motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const waveSize=Math.max(2,Math.ceil(entries.length/5)),lastLand=spinMs+Math.floor((entries.length-1)/waveSize)*waveMs+glideMs;
+ let shown=0,geometry,observer,frame,phase;
+ const reveal=entry=>{
+  if(entry.landed)return;
+  entry.landed=true;entry.actor?.remove();entry.card.style.visibility='visible';shown++;
+  if(!motion.matches&&entry.card.animate)entry.card.animate([
+   {transform:'scale(.96)',filter:'brightness(1.45)'},{transform:'scale(1.07)',offset:.42},{transform:'scale(1)',filter:'none'}
+  ],{duration:420,easing:'ease-out'});
+ };
+ function finish(){
+  observer?.disconnect();orbit.remove();entries.forEach(reveal);
+  drawTray.replaceChildren(E('span','✓','team-draw-check'));detail.textContent=entries.length+' asistentes · Equipos listos';root.dataset.finished='1';root.dataset.drawPhase='done';
+ }
+ if(motion.matches||Date.now()-start>=lastLand){finish();return true}
+ orbit.style.setProperty('--orbit-size',picks.length>32?'.66':picks.length>14?'.79':'.95');
+ grid.insertAdjacentElement('afterend',orbit);
+ for(const entry of entries){
+  entry.actor=E('div',null,'team-draw-flight');entry.actor.append(avatar(entry.p));orbit.append(entry.actor);
+ }
+ function measure(){
+  const o=orbit.getBoundingClientRect(),width=orbit.clientWidth,height=orbit.clientHeight;
+  const sx=o.width/(width||1)||1,sy=o.height/(height||1)||1,size=entries[0].actor.offsetWidth||geometry?.size||24;
+  geometry={width,height,size,rx:Math.max(1,(width-size)*.48),ry:Math.max(1,(height-size)*.48)};
+  for(const entry of entries){
+   if(entry.landed)continue;
+   const dest=entry.face.getBoundingClientRect();
+   entry.target={x:(dest.left+dest.width/2-o.left)/sx,y:(dest.top+dest.height/2-o.top)/sy,scale:dest.width/sx/size};
+  }
+ }
+ function position(slot,time){
+  const angle=slot.angle+slot.direction*TAU*time/turnMs;
+  return {x:geometry.width/2+Math.cos(angle)*geometry.rx*slot.radius,y:geometry.height/2+Math.sin(angle)*geometry.ry*slot.radius};
  }
  function tick(){
-  if(!root.isConnected)return;
+  if(!root.isConnected){observer?.disconnect();return}
   const elapsed=Date.now()-start;
-  if(elapsed<0){setTimeout(tick,Math.min(-elapsed,150));return}
-  const index=Math.floor(elapsed/cadence);
-  if(index>=entries.length){
-   reveal(entries.length);flight?.remove();drawTray.replaceChildren(E('span','✓','team-draw-check'));detail.textContent=entries.length+' asistentes · Equipos listos';root.dataset.finished='1';return;
+  if(motion.matches||elapsed>=lastLand){finish();return}
+  if(!geometry)measure();
+  const next=elapsed<0?'ready':elapsed<spinMs?'spinning':'landing';
+  if(next!==phase){
+   root.dataset.drawPhase=phase=next;
+   drawTray.replaceChildren(E('span','✦','team-draw-spark'));
   }
-  if(index!==current){
-   reveal(index);current=index;flight?.remove();
-   const entry=entries[index],passed=elapsed%cadence;
-   drawTray.replaceChildren(entry.face.cloneNode(true));
-   detail.textContent=String(entry.p.name||'')+' → '+boxes[entry.p.team].label;
-   if(!reduced&&passed<flightMs-110){flight=fly(entry,flightMs-passed);if(flight){const actor=flight;setTimeout(()=>{if(actor===flight){actor.remove();flight=null;reveal(index+1)}},flightMs-passed);}}
-   else reveal(index+1);
+  for(const [i,entry] of entries.entries()){
+   if(entry.landed)continue;
+   const release=spinMs+Math.floor(i/waveSize)*waveMs,progress=(elapsed-release)/glideMs;
+   if(progress>=1){reveal(entry);continue}
+   let point=position(entry.slot,Math.max(0,Math.min(elapsed,release))),scale=1;
+   if(progress>0){
+    const from=point,lead=position(entry.slot,release+130),target=entry.target;
+    const t=1-(1-progress)**1.5;
+    point={
+     x:cubic(from.x,lead.x,mix(from.x,target.x,.83),target.x,t),
+     y:cubic(from.y,lead.y,mix(from.y,target.y,.83)-Math.min(18,geometry.height*.06),target.y,t)
+    };
+    scale=mix(1,target.scale,t);
+   }
+   entry.actor.style.transform='translate3d('+point.x.toFixed(2)+'px,'+point.y.toFixed(2)+'px,0) translate(-50%,-50%) scale('+scale.toFixed(3)+')';
   }
-  setTimeout(tick,Math.max(25,cadence-elapsed%cadence+5));
+  const status=phase==='ready'?'Preparando el bombo…':phase==='spinning'?'¡Girando el bombo!':shown+' de '+entries.length+' asignados';
+  if(detail.textContent!==status)detail.textContent=status;
+  frame=requestAnimationFrame(tick);
  }
- requestAnimationFrame(()=>requestAnimationFrame(tick));return true;
+ if(typeof ResizeObserver==='function'){
+  observer=new ResizeObserver(()=>{if(root.isConnected)measure();else {observer.disconnect();cancelAnimationFrame(frame)}});
+  observer.observe(grid);observer.observe(root);
+ }
+ frame=requestAnimationFrame(tick);return true;
 }
+
 function config({parent,client,getWorkspace,getState,notify,after}){
  const section=E('details',null,'central-fold team-draw-config'),form=E('form',null,'stack');
  const label=E('label','Número de equipos'),select=E('select');select.name='team-count';label.append(select);
