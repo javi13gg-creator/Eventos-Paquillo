@@ -57,8 +57,9 @@ window.NavidadRemote=(()=>{
    if(type!=='hide_tv'&&data.round?.id!==expected)throw Error('La pregunta en TV ya no es la activa.');
    if(type==='close'&&!['open','paused'].includes(data.round?.phase))throw Error('La votación ya no está abierta.');
    if(type==='reveal'&&data.round?.phase!=='closed')throw Error('La votación todavía no está cerrada.');
+   if(['show_top3','show_all'].includes(type)&&data.round?.phase!=='revealed')throw Error('Todavía no hay resultados revelados.');
    await rpc('paqui_live_act',{p_action:type,p_payload:{session:data.session.id,round:expected}});
-   return type==='hide_tv'?'✓ Live retirado. Se conservan las respuestas.':type==='close'?'✓ Votación cerrada, sin revelar.':'✓ Resultado revelado.';
+   return ({hide_tv:'✓ Live retirado. Se conservan las respuestas.',close:'✓ Votación cerrada, sin revelar.',reveal:'✓ Resultado revelado.',show_top3:'✓ Top 3 en TV.',show_all:'✓ Todos los resultados en TV.'})[type];
   }
   const shortcuts=E('div',null,'remote-links');
   const launchIntro=action('🎬 Lanzar intro',async()=>{await noLive();await rpcI('play')});
@@ -78,7 +79,8 @@ window.NavidadRemote=(()=>{
   function paint(){
    if(!root.isConnected)return;
    const s=remoteState(),ll=get(),p=ll.data?.projected_round,r=ll.data?.round?.phase,official=phase6&&session?.status==='playing';
-   const key=JSON.stringify([s.id,p,r,official,phase6]);
+   const resultsView=ll.data?.round?.results_view||'top3', liveConfig=ll.data?.round?.config;
+   const key=JSON.stringify([s.id,p,r,resultsView,liveConfig?.kind,liveConfig?.winner_only,official,phase6]);
    if(key!==viewKey){
     viewKey=key;expanded=false;row.replaceChildren();
     if(s.id==='idle'&&phase6)row.append(button('▶ Lanzar juego',()=>{expanded=!expanded;paint();if(expanded)random.focus()},'primary'));
@@ -93,6 +95,10 @@ window.NavidadRemote=(()=>{
     }else if(s.id==='live'){
      if(['open','paused'].includes(r))row.append(action('Cerrar votación',()=>liveAction('close',p),'primary'));
      if(r==='closed')row.append(action('Revelar resultado',()=>liveAction('reveal',p),'primary'));
+     if(r==='revealed'&&liveConfig&&liveConfig.kind!=='text'&&!liveConfig.winner_only){
+      row.append(action('Mostrar top 3',()=>liveAction('show_top3',p),resultsView==='top3'?'primary':''),
+       action('Mostrar todos',()=>liveAction('show_all',p),resultsView==='all'?'primary':''));
+     }
      row.append(action('↩ Retirar de TV',()=>liveAction('hide_tv',p),r==='revealed'?'primary':''));
     }else if(s.id==='intro')row.append(action('↩ Retirar intro de TV',()=>rpcI('stop'),'primary'));
     else if(s.id==='media')row.append(action('↩ Retirar multimedia de TV',()=>rpc7('stop'),'primary'));

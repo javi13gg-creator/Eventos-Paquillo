@@ -22,6 +22,8 @@ create table if not exists paqui_live_private.answers (
  choice integer, answer text, points integer not null default 0, submitted_at timestamptz not null default now(),
  primary key(round_id,user_id)
 );
+alter table paqui_live_private.rounds add column if not exists results_view text not null default 'top3' check (results_view in ('top3','all'));
+alter table paqui_live_private.rounds add column if not exists archived_at timestamptz;
 alter table paqui_live_private.sessions enable row level security;
 alter table paqui_live_private.rounds enable row level security;
 alter table paqui_live_private.participants add column if not exists team text;
@@ -140,12 +142,30 @@ begin
    if not found then raise exception 'Participante no encontrado'; end if;
   elsif a='hide_tv' then
    update public.paqui_live_signal set projected_round=null where scope='navidad';
+  elsif a='archive_round' then
+   rid:=(p->>'round')::uuid;
+   if exists(select 1 from public.paqui_live_signal where scope='navidad' and projected_round=rid) then
+    raise exception 'Retira la pregunta de la TV antes de borrarla del historial';
+   end if;
+   update paqui_live_private.rounds set archived_at=t
+    where id=rid and session_id=s.id and phase in ('closed','revealed') and archived_at is null;
+   if not found then raise exception 'Solo se pueden borrar del historial preguntas cerradas o reveladas'; end if;
+   update paqui_live_private.sessions set current_round=null where id=s.id and current_round=rid;
+  elsif a in ('show_top3','show_all') then
+   rid:=(p->>'round')::uuid;
+   if s.current_round is distinct from rid or not exists(select 1 from public.paqui_live_signal where scope='navidad' and projected_round=rid) then
+    raise exception 'La pregunta en TV ha cambiado';
+   end if;
+   update paqui_live_private.rounds set results_view=case when a='show_all' then 'all' else 'top3' end
+    where id=rid and session_id=s.id and phase='revealed' and archived_at is null
+      and config->>'kind'<>'text' and not coalesce((config->>'winner_only')::boolean,false);
+   if not found then raise exception 'Esta pregunta no permite cambiar el tipo de resultados'; end if;
   elsif a='recall' then
    if s.status<>'live' then raise exception 'La sesión debe estar activa'; end if;
    if exists(select 1 from paqui_live_private.rounds where id=s.current_round and phase in ('open','paused')) then raise exception 'Cierra la pregunta actual primero'; end if;
    if exists(select 1 from public.nav2_state where room='rehearsal' and phase='open') then raise exception 'Finaliza primero el juego activo de Navidad'; end if;
    rid:=(p->>'round')::uuid;
-   if not exists(select 1 from paqui_live_private.rounds where id=rid and session_id=s.id and phase in ('closed','revealed')) then raise exception 'Pregunta no disponible'; end if;
+   if not exists(select 1 from paqui_live_private.rounds where id=rid and session_id=s.id and phase in ('closed','revealed') and archived_at is null) then raise exception 'Pregunta no disponible'; end if;
    update paqui_live_private.sessions set current_round=rid where id=s.id;
    update public.paqui_live_signal set projected_round=rid where scope='navidad';
   elsif a='show_tv' then
@@ -234,22 +254,34 @@ begin
  else select * into s from paqui_live_private.sessions where scope='navidad' and status in ('live','finished') order by (status='live') desc,created_at desc limit 1; end if;
  result:=jsonb_build_object('host',h,'sessions',all_sessions,'nominees',nominees,'server_now',clock_timestamp(),'session',null,'eligible',exists(select 1 from paqui_live_private.attendees() a where a.auth_user_id=u),'expected_count',(select count(*) from paqui_live_private.attendees()),'projected_round',(select projected_round from public.paqui_live_signal where scope='navidad'));
  if s.id is null then return result; end if;
- select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id;
+ select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id and archived_at is null;
+ -- The server, not a client's timer, checks the deadline. The signal lock
+ -- also serializes this transition against answers, pauses and host actions.
+ if s.status='live' and r.phase='open' and r.ends_at<=clock_timestamp() then
+  perform 1 from public.paqui_live_signal where scope='navidad' for update;
+  select ss.* into s from paqui_live_private.sessions ss where ss.id=s.id;
+  update paqui_live_private.rounds q set phase='revealed',results_view='top3'
+   where q.id=s.current_round and q.session_id=s.id and s.status='live'
+     and q.phase='open' and q.ends_at<=clock_timestamp() and q.archived_at is null;
+  if found then update public.paqui_live_signal set revision=revision+1 where scope='navidad'; end if;
+  select * into r from paqui_live_private.rounds where id=s.current_round and session_id=s.id and archived_at is null;
+  result:=result||jsonb_build_object('projected_round',(select projected_round from public.paqui_live_signal where scope='navidad'));
+ end if;
  select coalesce(jsonb_agg(jsonb_build_object('name',a.name,'avatar',a.avatar,'team',j.team,'joined',j.user_id is not null,'user',case when h then j.user_id else null end) order by a.name),'[]') into people
  from paqui_live_private.attendees() a left join paqui_live_private.participants j on j.session_id=s.id and j.user_id=a.auth_user_id;
  result:=result||jsonb_build_object('session',jsonb_build_object('id',s.id,'title',s.title,'status',s.status),'people',people,'joined',exists(select 1 from paqui_live_private.participants where session_id=s.id and user_id=u));
  if h then
-  select coalesce(jsonb_agg(jsonb_build_object('id',id,'position',position,'phase',phase,'config',config) order by position),'[]') into bank from paqui_live_private.rounds where session_id=s.id;
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'position',position,'phase',phase,'config',config) order by position),'[]') into bank from paqui_live_private.rounds where session_id=s.id and archived_at is null;
   select coalesce(jsonb_agg(jsonb_build_object('title',q.config->>'title','kind',q.config->>'kind','option',o.value->>'label','votes',(select count(*) from paqui_live_private.answers a where a.round_id=q.id and a.choice=o.ord-1)) order by q.position,o.ord),'[]') into history
-   from paqui_live_private.rounds q cross join lateral jsonb_array_elements(q.config->'options') with ordinality o(value,ord) where q.session_id=s.id and q.phase='revealed';
-  select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'session_title',ss.title,'config',q.config) order by ss.created_at desc,q.position),'[]') into library from paqui_live_private.rounds q join paqui_live_private.sessions ss on ss.id=q.session_id where ss.scope='navidad' and ss.id<>s.id;
+   from paqui_live_private.rounds q cross join lateral jsonb_array_elements(q.config->'options') with ordinality o(value,ord) where q.session_id=s.id and q.phase='revealed' and q.archived_at is null;
+  select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'session_title',ss.title,'config',q.config) order by ss.created_at desc,q.position),'[]') into library from paqui_live_private.rounds q join paqui_live_private.sessions ss on ss.id=q.session_id where ss.scope='navidad' and ss.id<>s.id and q.archived_at is null;
   result:=result||jsonb_build_object('bank',bank,'history',history,'library',library);
  end if;
  if r.id is null then return result; end if;
  c:=r.config;
  select count(*) into total from paqui_live_private.answers where round_id=r.id;
  select jsonb_build_object('choice',choice,'answer',answer) into own from paqui_live_private.answers where round_id=r.id and user_id=u;
- result:=result||jsonb_build_object('round',jsonb_build_object('id',r.id,'phase',r.phase,'ends_at',r.ends_at,'remaining_ms',r.remaining_ms,'config',case when r.phase='revealed' then c else c-'correct' end),'own',own,'count',total);
+ result:=result||jsonb_build_object('round',jsonb_build_object('id',r.id,'phase',r.phase,'ends_at',r.ends_at,'remaining_ms',r.remaining_ms,'results_view',r.results_view,'config',case when r.phase='revealed' then c else c-'correct' end),'own',own,'count',total);
  if r.phase='revealed' then
   select coalesce(jsonb_agg(jsonb_build_object('label',o.value->>'label','votes',(select count(*) from paqui_live_private.answers a where a.round_id=r.id and a.choice=o.ord-1)) order by o.ord),'[]') into counts from jsonb_array_elements(c->'options') with ordinality o(value,ord);
   select coalesce(jsonb_agg(x->>'label'),'[]') into winners from jsonb_array_elements(counts) x where (x->>'votes')::bigint>0 and (x->>'votes')::bigint=(select max((z->>'votes')::bigint) from jsonb_array_elements(counts) z);
