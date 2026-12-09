@@ -6,7 +6,7 @@ body:not(.tv){display:grid;grid-template-rows:auto minmax(min-content,1fr) auto}
 body:not(.tv)>main{width:100%;margin-block:0}
 #jj-release-footer{padding:.85rem 1rem calc(.85rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);text-align:center}
 #jj-release{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
-</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=release-1"><link rel="stylesheet" href="remote-control.css?v=config-1"><link rel="stylesheet" href="tv-gala.css?v=10.10"></head>
+</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=release-1"><link rel="stylesheet" href="remote-control.css?v=config-1"><link rel="stylesheet" href="tv-gala.css?v=10.11"></head>
 <body><header><a href="../">← Paquillo Events</a><span class="mark">Edición especial · 19.12.2026</span><div class="buttons" id="tvtools" hidden><button id="unlockAudio" hidden>🔊 Activar audio en esta TV</button><button id="sound">🔊 Avisos ON · Silenciar</button><button id="fullscreen">⛶ Pantalla completa</button><button id="tvSync">↻ Sincronizar ahora</button></div><span id="who" class="status"></span></header>
 <main><div class="hero" id="hero"><img class="jj-brand-logo" src="jj-logo.svg" alt="Emblema oficial JJ"><div class="eyebrow">Paquillo · Christmas edition</div><h1>Los Jefes<br> de la Navidad</h1><p class="muted" style="margin-top:.65rem">JJ organizan. Vosotros obedecéis. La dignidad es opcional.</p></div>
 <div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a><a class="action" href="../paquillo-live/?mode=play" id="paquiLiveLink" style="border-color:#e4bd70;color:#ffe1a0">🔴 Paquillo Live</a></div>
@@ -14,7 +14,7 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
 </main>
-<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.10</span> · Actualizado <time datetime="2026-12-09T13:14+01:00">09/12/2026 a las 13:14</time></p></footer>
+<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.11</span> · Actualizado <time datetime="2026-12-09T16:18+01:00">09/12/2026 a las 16:18</time></p></footer>
 <div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=config-1"></script>
@@ -203,6 +203,18 @@ async function sync(){
 async function vote(i){if(busy||!ownReady||own!==null||expired())return;busy=true;render();try{const {error}=await client.rpc('nav2_vote',{p_room:room,p_round:state.round_id,p_choice:i});if(error)throw error;own=i;say('✓ Voto registrado')}catch(e){ownReady=false;say(e.message)}finally{busy=false;await sync();render()}}
 async function submitExtra(answer){if(busy||!ownReady||own!==null||expired())return;busy=true;render();try{const r=await client.rpc('nav3_submit',{p_room:room,p_round:state.round_id,p_answer:answer});if(r.error)throw r.error;own=r.data;say('✓ Respuesta registrada')}catch(e){ownReady=false;say(e.message)}finally{busy=false;await sync();render()}}
 async function control(action,payload={}){if(busy)return false;busy=true;updateButtons();let ok=false;try{const extra=phase3&&((action==='launch'&&['text','buzzer'].includes(payload.kind))||(action==='close'&&['text','buzzer'].includes(state?.kind))||action==='reveal_text');const {error}=phase4&&action==='launch'?await client.rpc('nav4_launch',{p_room:room,p_payload:payload}):await client.rpc(extra?'nav3_control':'nav2_control',{p_room:room,p_action:action,p_payload:payload});if(error)throw error;say('✓ Acción aplicada');ok=true}catch(e){say(e.message)}finally{busy=false;await sync();updateButtons()}return ok}
+async function loadTVHeader(){
+ // Optional artwork: render the normal header until the authenticated image is ready.
+ try{
+  const {data,error}=await client.from('nav75_tv_header').select('webp_base64').eq('id',true).abortSignal(AbortSignal.timeout(6000)).maybeSingle();
+  const image=data?.webp_base64;
+  if(error||typeof image!=='string'||image.length>300000||!/^UklGR[A-Za-z0-9+/]+={0,2}$/.test(image))return;
+  const img=el('img');img.alt='Los Jefes de la Navidad · Paquillo Christmas Edition';
+  img.width=1119;img.height=630;img.src='data:image/webp;base64,'+image;
+  await img.decode();
+  const hero=$('hero'),banner=el('div',undefined,'tv-group-banner');banner.append(img);hero.append(banner);hero.classList.add('tv-group-hero');
+ }catch(_){}
+}
 async function init(){
  if(!window.supabase)return fail('No se pudo cargar la conexión. Comprueba Internet.');
  client=window.supabase.createClient('https://uljwhumngqrkdwqixuqq.supabase.co','sb_publishable_2JmZ2drUB2TbuY09ZDkZrQ_r4tLLUve');
@@ -216,6 +228,7 @@ async function init(){
  const access=await client.rpc('nav2_can_play',{p_room:room});
  if(access.error){if(!host)return fail('Los Jefes están preparando una sorpresa.');return fail('Ejecuta phase2.sql en Supabase para activar la Central de los Jefes.');}
  if(!access.data||(!host&&mode!=='play'))return fail('Los Jefes están preparando algo especial para el 19 de diciembre. De momento, el acceso es exclusivamente privado.');
+ if(host&&mode==='tv')void loadTVHeader();
  const p3=await client.rpc('nav3_ready');phase3=!p3.error&&p3.data===true;
  const p4=await client.rpc('nav4_ready');phase4=!p4.error&&p4.data===true&&!!window.NavidadPhase4;
  const p6=await client.rpc('nav6_ready');

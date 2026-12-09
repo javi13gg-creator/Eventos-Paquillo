@@ -306,3 +306,19 @@ body.tv-fixed {
 @media (orientation:portrait) and (max-width:850px) {
  .tv-fixed #tv-side .jj-tv-countdown {max-width:min(100%,235px)}
 }
+
+/* Private TV banner replaces the title, not the toolbar or the stage. */
+.tv-fixed #hero.tv-group-hero,.tv-fixed #hero.compact.tv-group-hero {
+ display:flex;justify-content:center;align-items:center;
+ padding:clamp(3px,.5vh,8px);
+ background:radial-gradient(ellipse at center,#153726 0%,#071b10 72%);
+}
+.tv-fixed #hero.tv-group-hero > :not(.tv-group-banner) {display:none}
+.tv-fixed #hero .tv-group-banner {
+ position:relative;width:min(100%,clamp(240px,49dvh,580px));
+ aspect-ratio:2.33;overflow:hidden;border-radius:clamp(5px,.8vw,15px);
+}
+.tv-fixed #hero .tv-group-banner img {display:block;width:100%;height:auto;transform:translateY(-10.2%)}
+@media (max-height:500px) {
+ .tv-fixed #hero .tv-group-banner {width:min(100%,clamp(135px,45dvh,240px))}
+}
