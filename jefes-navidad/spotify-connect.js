@@ -129,10 +129,11 @@ window.NavidadSpotifyConnect = (() => {
   const text=(node,value)=>{if(node.textContent!==value)node.textContent=value};
   const brand=el('img','jj-spotify-brand');brand.src='./spotify-full-logo-white.svg';brand.alt='Spotify';
   const header=el('div','jj-spotify-head'),stateLabel=el('span','jj-spotify-kicker','Música de fondo');header.append(brand,stateLabel);
+  const songLabel=el('span','jj-spotify-kicker jj-spotify-song-label','Sonando ahora');
   const art=el('img','jj-spotify-cover');art.alt='';art.hidden=true;art.decoding='async';art.onerror=()=>{art.hidden=true};
   const main=el('div','jj-spotify-current');
   const currentTitle=el('a','jj-spotify-title'),currentArtist=el('p','jj-spotify-artist');
-  const currentText=el('div','jj-spotify-current-text');currentText.setAttribute('aria-live','polite');currentText.append(currentTitle,currentArtist);
+  const currentText=el('div','jj-spotify-current-text');currentText.setAttribute('aria-live','polite');currentText.append(songLabel,currentTitle,currentArtist);
   main.append(art,currentText);
   const upcoming=el('div','jj-spotify-upcoming');upcoming.hidden=true;
   const upcomingTitle=el('a','jj-spotify-next-title'),upcomingArtist=el('p','jj-spotify-next-artist');
@@ -173,6 +174,9 @@ window.NavidadSpotifyConnect = (() => {
    text(status,hint);status.hidden=!hint;
    settings.hidden=!(setupMode||!device);
    done.hidden=!setupMode||!device;
+   const classes='panel jj-dj-tv jj-spotify-display'+(settings.hidden?' jj-spotify-illustrated':'');if(box.className!==classes)box.className=classes;
+   songLabel.hidden=!settings.hidden||!itemName;
+   text(songLabel,out?.is_playing?'Sonando ahora':'En pausa');
    const next=out&&itemKey(item)&&queueFor===itemKey(item)?queuedTrack:null;
    upcoming.hidden=!next?.name;
    putLink(upcomingTitle,next,next?.name||'');
@@ -288,7 +292,8 @@ window.NavidadSpotifyConnect = (() => {
   }
   const recovery=make('details');recovery.append(make('summary','Si Spotify Connect deja de responder'),make('p','Pausa la música directamente en Spotify antes de salir de este modo.'),btn('Ya he pausado Spotify: volver al reproductor integrado',()=>fallback(true)));
   settings.append(devices,btn('Actualizar salidas',refreshDevices),done,btn('Volver a la playlist integrada',fallback),recovery,settingsNote);
-  box.append(header,main,upcoming,status,settings);
+  const tracks=el('div','jj-spotify-tracks');tracks.append(main,upcoming,status,el('strong','jj-spotify-dj-heading','DJ Paquillero'));
+  box.append(header,tracks,settings);
   enable(recovery,room,t=>{settingsNote.textContent=t;notify(t)});
   show();
   void refreshDevices().catch(e=>{settingsNote.textContent=e.message});void poll();

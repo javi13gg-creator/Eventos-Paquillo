@@ -7,6 +7,7 @@ function mount(stage){
  const make=(tag,id,parent)=>{const el=document.createElement(tag);el.id=id;if(parent)parent.append(el);return el};
  const content=make('div','tv-content');main.prepend(content);main.prepend(hero);
  const stageViewport=make('div','tv-stage-viewport',content);stageViewport.dataset.tvFit='';stageViewport.append(stage);
+ const decor=make('img','tv-waiting-decor',stageViewport);decor.alt='';decor.setAttribute('aria-hidden','true');decor.decoding='async';decor.src='tv-waiting-decor.webp?v=10.8';
  const legacy=make('div','tv-legacy-viewport',content);legacy.dataset.tvFit='';
  const special=make('div','tv-special-viewport',content);special.dataset.tvFit='';
  const side=make('aside','tv-side',main);

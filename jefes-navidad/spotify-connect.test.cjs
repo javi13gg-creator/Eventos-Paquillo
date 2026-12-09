@@ -82,10 +82,11 @@ test('TV renders large attributed song and actual queue; follows mobile skips wi
   fetch:async (url,args)=>{calls.push(args.method);if(url.includes('/next?device_id='))return {ok:true,status:204};const isQueue=url.endsWith('/queue');return {ok:!isQueue||queueStatus===200,status:isQueue?queueStatus:200,json:async()=>url.endsWith('/devices')?{devices:[selected,laptop]}:isQueue?queue:playback}}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/spotify-connect.js','utf8'),sandbox);
  const control=sandbox.window.NavidadSpotifyConnect.mount({client:{rpc:async(fn,args)=>{claims.push([fn,args]);return {data:true}}},room:'test',getState:()=>state,notify(){},read:async()=>djConfig,set(){},decision,preset:'playlist'});
- const box=slot.children[0], [brand,label]=box.children[0].children,[art,copy]=box.children[1].children,[title,artist]=copy.children,upcoming=box.children[2],settings=box.children[4],selector=settings.children[0],nextTitle=upcoming.children[1].children[1];
+ const box=slot.children[0], [brand,label]=box.children[0].children,[main,upcoming,status]=box.children[1].children,[art,copy]=main.children,[songLabel,title,artist]=copy.children,settings=box.children[2],selector=settings.children[0],nextTitle=upcoming.children[1].children[1];
  await new Promise(setImmediate);
  assert.equal(brand.alt,'Spotify');
  assert.equal(label.textContent,'Sonando ahora');
+ assert.equal(songLabel.textContent,'Sonando ahora');assert.match(box.className,/jj-spotify-illustrated/);
  assert.equal(title.textContent,'Tema de prueba');
  assert.equal(title.getAttribute('href'),first.external_urls.spotify);
  assert.equal(artist.textContent,'Sol, Luna');
@@ -105,7 +106,7 @@ test('TV renders large attributed song and actual queue; follows mobile skips wi
  assert.equal(upcoming.hidden,true);
  now+=3000;playback={...playback,device:{id:'phone'}};
  await control.reconcile();
- assert.match(box.children[3].textContent,/salida elegida/);
+ assert.match(status.textContent,/salida elegida/);
  stored.set('resume','chrome');
  playback={device:laptop,is_playing:true,item:{name:'Tema del portátil'}};
  selector.value=laptop.id;selector.onchange();

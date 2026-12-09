@@ -22,7 +22,6 @@ body.tv-fixed {
 .tv-fixed #tv-stage-viewport {
  border-color:#cba560a0;
  background:
-  var(--tv-wait-art,linear-gradient(transparent,transparent)) var(--tv-wait-art-position,center) / var(--tv-wait-art-size,100% 100%) no-repeat,
   radial-gradient(circle at 5% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
   radial-gradient(circle at 9% 6%,#ffe8a391 0 1px,#e6b95929 2px,transparent 7px),
   radial-gradient(circle at 95% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
@@ -136,10 +135,65 @@ body.tv-fixed {
  .tv-fixed .tv-gala-quips>span:first-child {opacity:1}
 }
 
-/* Referencia navideña: personajes, árbol y guirnaldas solo detrás de la espera. */
-.tv-fixed #tv-content:not(:has(.media-screen:not([hidden]),.jj-media-output:not([hidden]))) #tv-stage-viewport:has(>#stage[data-phase="idle"]:not(.show-awaiting)) {
- --tv-wait-art:url("tv-waiting-decor.webp");
+
+/* Imagen de espera en una capa explícita, sin tocar el ajuste de tamaño del escenario. */
+.tv-fixed #tv-stage-viewport {isolation:isolate}
+.tv-fixed #tv-waiting-decor {
+ display:none;position:absolute;inset:0;width:100%;height:100%;
+ z-index:-1;pointer-events:none;object-fit:fill;
 }
+.tv-fixed #stage[data-phase="idle"]:not(.show-awaiting) + #tv-waiting-decor {display:block}
+.tv-fixed #tv-content:has(.media-screen:not([hidden]),.jj-media-output:not([hidden])) #tv-waiting-decor {display:none}
 @media (orientation:portrait) {
- .tv-fixed #tv-stage-viewport {--tv-wait-art-position:center bottom;--tv-wait-art-size:100% 23%}
+ .tv-fixed #tv-waiting-decor {top:auto;height:23%}
+}
+
+/* El DJ enmarca los metadatos de Connect, sin dibujar controles de reproducción. */
+.jj-spotify-tracks {display:contents}
+.tv-fixed #tv-side .jj-spotify-display.jj-spotify-illustrated {
+ position:relative;display:grid;grid-template-columns:42% minmax(0,1fr);
+ grid-template-rows:minmax(0,1fr);align-items:stretch;aspect-ratio:1;
+ padding:0;gap:0!important;
+ background:#102318 url("tv-dj-paquillero.webp?v=10.8") center / 100% 100% no-repeat;
+}
+.tv-fixed .jj-spotify-illustrated .jj-spotify-head {display:none}
+.tv-fixed .jj-spotify-illustrated .jj-spotify-tracks {
+ grid-column:2;display:flex;flex-direction:column;justify-content:center;min-width:0;
+ margin:19% 6% 14% 0;padding:clamp(4px,2.1cqw,10px);
+ gap:clamp(4px,2.1cqw,9px);border-radius:8px;
+ background:#07150ed9;
+}
+.tv-fixed .jj-spotify-illustrated .jj-spotify-current {flex-direction:row;align-items:flex-start;gap:clamp(3px,1.3cqw,7px)}
+.tv-fixed .jj-spotify-illustrated .jj-spotify-cover {position:absolute;inset:13% 8% auto auto;width:clamp(21px,9cqw,36px);border-radius:4px;margin:0}
+.tv-fixed .jj-spotify-illustrated .jj-spotify-upcoming {background:none;margin:0;padding:clamp(3px,1.3cqw,7px) 0 0;border:0;border-top:1px solid #9de7a746;border-radius:0}
+.tv-fixed .jj-spotify-illustrated .jj-spotify-kicker {display:block;color:#a6f0af;font-size:clamp(8px,2.9cqw,13px);line-height:1.16;margin-bottom:.22em}
+.tv-fixed #tv-side .jj-spotify-illustrated .jj-spotify-title {font-size:clamp(11px,5.4cqw,22px);-webkit-line-clamp:3}
+.tv-fixed #tv-side .jj-spotify-illustrated .jj-spotify-next-title {font-size:clamp(10px,4.35cqw,17px);-webkit-line-clamp:2}
+.tv-fixed #tv-side .jj-spotify-illustrated :is(.jj-spotify-artist,.jj-spotify-next-artist,.jj-spotify-status) {font-size:clamp(9px,3.55cqw,14px)}
+/* In portrait the little illustration stays at left; the text uses almost all remaining width. */
+@media(max-width:850px) and (orientation:portrait) {
+ .tv-fixed #tv-side .jj-spotify-display.jj-spotify-illustrated {
+  aspect-ratio:auto;min-height:clamp(116px,16vh,156px);grid-template-columns:34% minmax(0,1fr);
+  background-position:left center;background-size:auto 100%;
+ }
+ .tv-fixed .jj-spotify-illustrated .jj-spotify-tracks {margin:3px;padding:4px 6px}
+ .tv-fixed #tv-side .jj-spotify-illustrated .jj-spotify-title {font-size:clamp(11px,3.65cqw,19px)}
+ .tv-fixed #tv-side .jj-spotify-illustrated .jj-spotify-next-title {font-size:clamp(10px,3.3cqw,16px)}
+ .tv-fixed #tv-side .jj-spotify-illustrated :is(.jj-spotify-artist,.jj-spotify-next-artist,.jj-spotify-status,.jj-spotify-kicker) {font-size:clamp(8px,2.65cqw,12px)}
+}
+@media(max-height:500px) and (orientation:landscape) {
+ .tv-fixed #tv-side .jj-spotify-display.jj-spotify-illustrated {aspect-ratio:auto;min-height:122px}
+ .tv-fixed .jj-spotify-illustrated .jj-spotify-tracks {margin:8% 5% 7% 0;padding:3px 4px;gap:3px}
+ .tv-fixed #tv-side .jj-spotify-illustrated .jj-spotify-next-artist {display:none}
+}
+.jj-spotify-dj-heading {display:none}
+.tv-fixed #tv-side .jj-spotify-illustrated .jj-spotify-dj-heading {
+ display:block;order:-1;color:#ffe1a0;line-height:1;text-transform:uppercase;
+ font-size:clamp(10px,4cqw,17px);letter-spacing:.025em;margin-bottom:.1em;
+}
+@media(max-width:850px) and (orientation:portrait) {
+ .tv-fixed #tv-side .jj-spotify-illustrated .jj-spotify-dj-heading {font-size:clamp(9px,3cqw,13px)}
+}
+@media (orientation:portrait),(max-height:500px) {
+ .tv-fixed .jj-spotify-illustrated .jj-spotify-cover {display:none}
 }
