@@ -14,7 +14,7 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
 </main>
-<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.15</span> · Actualizado <time datetime="2026-12-09T16:43+01:00">09/12/2026 a las 16:43</time></p></footer>
+<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.16</span> · Actualizado <time datetime="2026-12-09T16:49+01:00">09/12/2026 a las 16:49</time></p></footer>
 <div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=config-1"></script>
@@ -142,7 +142,7 @@ function render(){
  stage.replaceChildren();
  if(!active){
   if(mode==='tv'){
-   const logo=el('img',undefined,'tv-gala-wait-logo');logo.src='jj-logo.svg';logo.alt='';logo.width=112;logo.height=112;
+   const logo=el('img',undefined,'tv-gala-wait-logo');logo.alt='';logo.width=112;logo.height=112;logo.src='jj-logo-tv.webp?v=10.16';logo.onerror=()=>{logo.onerror=null;logo.src='jj-logo.svg'};
    const quips=el('div',undefined,'tv-gala-quips');quips.setAttribute('aria-hidden','true');
    for(const line of ['JJ está comprobando quién se ha portado regular.','Se ruega no sobornar al jurado con croquetas.','Papá Noel trae regalos. JJ trae consecuencias.'])quips.append(el('span',line));
    stage.append(logo,el('div','✦ GALA DE LOS JEFES ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Cuando suene la señal, estad atentos a esta pantalla.','muted'),quips);
