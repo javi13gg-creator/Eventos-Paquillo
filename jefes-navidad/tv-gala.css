@@ -22,7 +22,7 @@ body.tv-fixed {
 .tv-fixed #tv-stage-viewport {
  border-color:#cba560a0;
  background:
-  var(--tv-wait-art,linear-gradient(transparent,transparent)) center / var(--tv-wait-art-size,100% 100%) no-repeat,
+  var(--tv-wait-art,linear-gradient(transparent,transparent)) var(--tv-wait-art-position,center) / var(--tv-wait-art-size,100% 100%) no-repeat,
   radial-gradient(circle at 5% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
   radial-gradient(circle at 9% 6%,#ffe8a391 0 1px,#e6b95929 2px,transparent 7px),
   radial-gradient(circle at 95% 4%,#f6ce78b0 0 1px,#e6b95936 3px,transparent 11px),
@@ -141,5 +141,5 @@ body.tv-fixed {
  --tv-wait-art:url("tv-waiting-decor.webp");
 }
 @media (orientation:portrait) {
- .tv-fixed #tv-stage-viewport {--tv-wait-art-size:100% auto}
+ .tv-fixed #tv-stage-viewport {--tv-wait-art-position:center bottom;--tv-wait-art-size:100% 23%}
 }
