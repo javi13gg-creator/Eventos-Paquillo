@@ -257,7 +257,7 @@ body.tv-fixed {
  padding:0;
  border:0;
  border-radius:clamp(7px,1vw,17px);
- background:#0b2419 url("tv-next-order.webp?v=10.10") center / 100% 100% no-repeat;
+ background:#0b2419 url("tv-next-order.webp?v=10.15") center / 100% 100% no-repeat;
  box-shadow:0 6px 16px #0005;
 }
 .tv-fixed #tv-side .jj-tv-countdown > :is(.eyebrow,.jj-clock,.muted,.progress-track) {
@@ -356,3 +356,30 @@ body.tv-fixed {
  background:url("tv-header-swag.svg?v=10.14") center / 100% 100% no-repeat;
 }
 .tv-fixed #hero.tv-group-hero .tv-group-ribbon {grid-row:2;z-index:1}
+
+/* La escena y el cartel conservan sus proporciones, incluso al ganar espacio. */
+.tv-fixed #tv-side .jj-tv-countdown {
+ aspect-ratio:1672/941;
+ background-size:contain;
+}
+@media(min-width:1000px) and (min-height:660px) and (orientation:landscape) {
+ body.tv-fixed main:has(#tv-dj-slot > .jj-spotify-illustrated:not(.jj-spotify-adjusting)) {
+  grid-template-columns:minmax(0,1fr) clamp(210px,min(25%,calc((100dvh - min(11vw,205px) - 115px) * .63)),465px);
+ }
+ .tv-fixed .jj-spotify-illustrated:not(.jj-spotify-adjusting) .jj-spotify-tracks {
+  margin:12% 6% 14% 0;padding:clamp(5px,2.1cqw,10px);
+ }
+ .tv-fixed .jj-spotify-illustrated:not(.jj-spotify-adjusting) .jj-spotify-current {
+  flex-direction:column;align-items:flex-start;gap:clamp(4px,1.35cqw,8px);
+ }
+ .tv-fixed .jj-spotify-illustrated:not(.jj-spotify-adjusting) .jj-spotify-cover {
+  position:static;width:clamp(44px,23cqw,106px);max-width:100%;border-radius:8px;
+  align-self:center;box-shadow:0 2px 9px #0006;
+ }
+ .tv-fixed #tv-side .jj-spotify-illustrated:not(.jj-spotify-adjusting) .jj-spotify-title {
+  font-size:clamp(14px,6.1cqw,27px);
+ }
+ .tv-fixed #tv-side .jj-spotify-illustrated:not(.jj-spotify-adjusting) .jj-spotify-next-title {
+  font-size:clamp(12px,4.2cqw,19px);
+ }
+}
