@@ -348,3 +348,11 @@ body.tv-fixed {
  .tv-fixed #hero .tv-group-strip {aspect-ratio:10.3}
  .tv-fixed #hero.tv-group-hero .tv-group-ribbon {width:min(50%,clamp(156px,38vh,240px))}
 }
+
+/* Alas del cartel: decoran la segunda fila sin cambiar su altura ni tapar el original. */
+.tv-fixed #hero .tv-group-banner::after {
+ content:"";grid-column:1/-1;grid-row:2;align-self:stretch;
+ min-height:0;margin:-.5% .25% .12%;pointer-events:none;
+ background:url("tv-header-swag.svg?v=10.14") center / 100% 100% no-repeat;
+}
+.tv-fixed #hero.tv-group-hero .tv-group-ribbon {grid-row:2;z-index:1}

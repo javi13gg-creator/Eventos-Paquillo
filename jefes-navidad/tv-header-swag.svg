@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="90" viewBox="0 0 1200 90" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="gold" x2="0" y2="1">
+   <stop stop-color="#fff5a2"/><stop offset=".26" stop-color="#be7a28"/><stop offset=".52" stop-color="#ffe4a0"/><stop offset=".72" stop-color="#f8ad3d"/><stop offset="1" stop-color="#7d451a"/>
+  </linearGradient>
+  <linearGradient id="satin" x2="0" y2="1">
+   <stop stop-color="#164832"/><stop offset=".46" stop-color="#0d3121"/><stop offset="1" stop-color="#061c13"/>
+  </linearGradient>
+  <linearGradient id="leaf" x2="0" y2="1">
+   <stop stop-color="#77a338"/><stop offset=".38" stop-color="#356b25"/><stop offset="1" stop-color="#10341c"/>
+  </linearGradient>
+  <radialGradient id="berry" cx=".35" cy=".25" r=".72">
+   <stop stop-color="#ffc89b"/><stop offset=".23" stop-color="#f24d33"/><stop offset=".64" stop-color="#bc231d"/><stop offset="1" stop-color="#4f140e"/>
+  </radialGradient>
+  <radialGradient id="glow">
+   <stop stop-color="#fff0a0" stop-opacity=".9"/><stop offset=".32" stop-color="#ffd169" stop-opacity=".55"/><stop offset="1" stop-color="#f0a744" stop-opacity="0"/>
+  </radialGradient>
+  <g id="holly">
+   <g stroke="#8daf4e" stroke-width=".9" stroke-linejoin="round" fill="url(#leaf)">
+    <path d="M37 24C31 10 18 2 5 1C9 6 8 10 4 13C10 14 12 17 10 21C16 20 21 23 23 26C29 23 34 23 37 24Z"/>
+    <path d="M32 27C18 22 7 28 1 36C7 34 12 36 13 40C18 36 22 36 25 39C28 33 31 30 36 28Z"/>
+    <path d="M36 21C36 11 43 4 52 0C50 6 52 9 56 10C50 12 49 15 50 19C45 18 41 21 36 25Z"/>
+   </g>
+   <path d="M37 26Q25 12 8 3m27 24Q17 28 3 35m34-10 13-22" fill="none" stroke="#b6bc58" stroke-width=".7" opacity=".8"/>
+   <g fill="url(#berry)" stroke="#6b1a13" stroke-width=".65">
+    <circle cx="35" cy="24" r="5.8"/><circle cx="43" cy="29" r="6.1"/><circle cx="34" cy="34" r="5.5"/>
+   </g>
+  </g>
+  <g id="light">
+   <circle r="9" fill="url(#glow)"/><circle r="1.75" fill="#fff3b3"/>
+  </g>
+  <g id="star">
+   <circle r="11" fill="url(#glow)"/>
+   <path d="M0-8 1.4-1.6 7 0 1.4 1.6 0 8-1.4 1.6-7 0-1.4-1.6Z" fill="#fff1a0"/>
+  </g>
+  <g id="wing">
+   <path d="M0 68Q97 48 170 54T365 49Q409 44 456 37" stroke="#789348" stroke-width="1.1" opacity=".55" fill="none"/>
+   <path d="M2 32Q68 57 128 45T263 40Q327 53 416 35" fill="none" stroke="#af8938" stroke-width="1.1" opacity=".82"/>
+   <use href="#holly" transform="translate(24 32) rotate(-13 36 26) scale(1.05)"/>
+   <use href="#holly" transform="translate(161 49) rotate(161 36 26) scale(.71)"/>
+   <use href="#holly" transform="translate(297 27) rotate(-16 36 26) scale(1.05)"/>
+   <use href="#holly" transform="translate(379 48) rotate(164 36 26) scale(.77)"/>
+   <use href="#light" x="85" y="46"/><use href="#light" x="127" y="45"/><use href="#light" x="175" y="37"/>
+   <use href="#light" x="216" y="36"/><use href="#light" x="260" y="41"/><use href="#light" x="296" y="45"/>
+   <use href="#light" x="375" y="43"/><use href="#light" x="412" y="37"/>
+   <use href="#star" x="110" y="58"/><use href="#star" x="240" y="55"/><use href="#star" x="359" y="28"/>
+   <use href="#light" x="94" y="29"/><use href="#light" x="149" y="62"/><use href="#light" x="254" y="25"/><use href="#light" x="374" y="58"/>
+  </g>
+ </defs>
+ <path d="M3 42Q3 23 22 23C189 23 356 39 500 33C576 31 624 31 700 33C844 39 1011 23 1178 23Q1197 23 1197 42V63Q1197 82 1177 82H23Q3 82 3 63Z"
+       fill="url(#satin)" stroke="#2d1f13" stroke-width="4.4"/>
+ <path d="M3 42Q3 23 22 23C189 23 356 39 500 33C576 31 624 31 700 33C844 39 1011 23 1178 23Q1197 23 1197 42V63Q1197 82 1177 82H23Q3 82 3 63Z"
+       fill="none" stroke="url(#gold)" stroke-width="2.3"/>
+ <use href="#wing"/><use href="#wing" transform="translate(1200 0) scale(-1 1)"/>
+</svg>
