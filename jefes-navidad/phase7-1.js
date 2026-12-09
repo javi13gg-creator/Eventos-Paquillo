@@ -62,7 +62,8 @@ function tv({client,room,getState,notify}){
   if(connect.forRoom(room))return connect.mount({client,room,getState,notify,read,set,decision,preset});
   return connect.setup({room,notify});
  }
- const box=E('section',null,'panel jj-dj-tv stack');box.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
+ const box=E('section',null,'panel jj-dj-tv jj-spotify-embed-card'),content=E('div',null,'jj-spotify-card-content');
+ content.append(E('div','🎧 DJ PAQUILLERO · MÚSICA DE FONDO','eyebrow'));box.append(content);const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
  const status=E('p','Cargando playlist de Spotify…','muted'),title=E('strong','LosReyesDeLaNavidad'),slot=E('div',null,'jj-dj-embed'),link=E('a','Abrir en Spotify','action');link.target='_blank';link.rel='noopener';
  const report=t=>{status.textContent=t;notify(t)};
  let config=null,lastRead=0,reading=false,controller=null,ready=false,loading=false,playlist=null,version=0,media=false,legacyMedia=false,privateMedia=false,liveMedia=false,soundUntil=0,alertUntil=0,lastWanted=null,lastRev=null,lastCommand=0,paused=null,lastPlayingURI='',checkpoint=null,restoring=false,restorePlaybackPending=false,localStart=false,error='',stopped=false;
@@ -101,9 +102,9 @@ function tv({client,room,getState,notify}){
   remember(uri,position);
   await ensure(playlist,{uri,position});
  },t=>{resumeStatus.textContent=t}));
- box.append(title);
- connect?.enable(box,room,report);
- box.append(status,restoreNote,slot,buttons,link,resumeStatus,recovery);
+ content.append(title);
+ connect?.enable(content,room,report);
+ content.append(status,restoreNote,slot,buttons,link,resumeStatus,recovery);
  function display(d){if(error){status.textContent=error;return}if(!ready){status.textContent='Cargando Spotify…';return}if(!d.play){status.textContent='⏸ '+d.reason;return}if(paused===false){status.textContent='● Reproduciendo Spotify'+(restoring?' · pista guardada':'');return}status.textContent=Date.now()-lastCommand>3500?'▶ Pulsa Play en Spotify si no arranca automáticamente.':'Solicitando reproducción…'}
  function reconcile(){
   if(stopped)return;const d=decision(config,getState(),media||legacyMedia||privateMedia||liveMedia,Math.max(soundUntil,alertUntil),Date.now(),Date.now()-lastRead<12000);

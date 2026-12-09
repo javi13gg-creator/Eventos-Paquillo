@@ -197,3 +197,47 @@ body.tv-fixed {
 @media (orientation:portrait),(max-height:500px) {
  .tv-fixed .jj-spotify-illustrated .jj-spotify-cover {display:none}
 }
+
+/* El mismo cartel contiene la configuración de Connect y el iframe oficial de la lista. */
+.tv-fixed #tv-side :is(.jj-spotify-setup-card,.jj-spotify-embed-card) {
+ display:grid;grid-template-columns:41% minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+ background:#102318 url("tv-dj-paquillero.webp?v=10.8") center / 100% 100% no-repeat;
+ padding:0;gap:0!important;
+}
+.tv-fixed #tv-side .jj-spotify-setup-card {
+ aspect-ratio:1;min-height:clamp(170px,22cqh,230px);
+}
+.tv-fixed #tv-side .jj-spotify-embed-card {flex:1 1 0;min-height:0}
+.tv-fixed .jj-spotify-card-content {
+ grid-column:2;min-width:0;min-height:0;overflow:auto;align-self:stretch;
+ margin:11% 6% 14% 0;padding:clamp(5px,1.5cqw,14px);
+ display:flex;flex-direction:column;align-items:stretch;gap:clamp(4px,.75cqh,9px);
+ border-radius:9px;text-align:left;background:#07150ed9;scrollbar-width:thin;
+}
+.tv-fixed .jj-spotify-card-content>* {flex-shrink:0;min-width:0}
+.tv-fixed .jj-spotify-card-content button {white-space:normal;overflow-wrap:anywhere}
+.tv-fixed .jj-spotify-embed-card .jj-dj-embed {flex:1 0 152px;min-height:152px}
+.tv-fixed #tv-side .jj-spotify-display.jj-spotify-adjusting {
+ aspect-ratio:auto;min-height:clamp(232px,43cqh,405px);grid-template-rows:auto minmax(0,1fr);
+}
+.tv-fixed .jj-spotify-adjusting .jj-spotify-tracks {margin:9% 6% 0 0;padding-bottom:0}
+.tv-fixed .jj-spotify-adjusting .jj-spotify-settings {
+ grid-column:2;max-height:none;min-height:0;margin:0 6% 12% 0;padding:5px;
+ background:#07150ef3;border-radius:8px;align-content:start;scrollbar-width:thin;
+}
+.tv-fixed .jj-spotify-adjusting .jj-spotify-settings :is(button,select,summary) {
+ width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:clamp(10px,4cqw,15px);
+}
+.tv-fixed .jj-spotify-adjusting .jj-spotify-cover {display:none}
+
+/* Cuando no cabe un reproductor legible a la derecha, el dibujo va arriba del mismo cartel. */
+@media(max-width:850px) and (orientation:portrait),(max-width:850px) and (orientation:landscape) {
+ .tv-fixed #tv-side :is(.jj-spotify-setup-card,.jj-spotify-embed-card) {
+  grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(35px,8cqh,64px) minmax(0,1fr);
+  background-position:left 18%;background-size:100% auto;aspect-ratio:auto;
+ }
+ .tv-fixed #tv-side .jj-spotify-setup-card {min-height:0;max-height:100%}
+ .tv-fixed .jj-spotify-card-content {grid-column:1;grid-row:2;margin:0 5px 5px;padding:5px;background:#07150ef5}
+ .tv-fixed #tv-side-inner:has(.jj-spotify-embed-card) {flex-direction:column}
+ .tv-fixed #tv-side-inner:has(.jj-spotify-embed-card) #tv-countdown-slot {flex:0 0 auto}
+}

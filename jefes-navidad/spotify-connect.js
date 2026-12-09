@@ -100,14 +100,15 @@ window.NavidadSpotifyConnect = (() => {
  }
 
  function setup({room,notify}){
-  const box=document.createElement('section');box.className='panel jj-dj-tv stack';
+  const box=document.createElement('section');box.className='panel jj-dj-tv jj-spotify-display jj-spotify-setup-card';
+  const content=document.createElement('div');content.className='jj-spotify-card-content';
   const title=document.createElement('strong');title.textContent='🎧 Spotify Connect';
   const help=document.createElement('p');help.className='muted';help.textContent='Autoriza Spotify en esta pestaña y elige la salida de la TV.';
   const fallback=document.createElement('button');fallback.type='button';fallback.textContent='Usar la playlist integrada';
   fallback.onclick=()=>{try{usePlaylist()}catch(e){notify(e.message)}};
-  box.append(title,help);
+  content.append(title,help);
   const target=document.getElementById('tv-dj-slot');if(target)target.append(box);else document.getElementById('stage').after(box);
-  enable(box,room,notify);box.append(fallback);
+  enable(content,room,notify);content.append(fallback);box.append(content);
   return {activity(){},poll(){},reconcile(){},status:()=>({dj_can_skip:false}),stop:()=>box.remove()};
  }
 
@@ -174,7 +175,7 @@ window.NavidadSpotifyConnect = (() => {
    text(status,hint);status.hidden=!hint;
    settings.hidden=!(setupMode||!device);
    done.hidden=!setupMode||!device;
-   const classes='panel jj-dj-tv jj-spotify-display'+(settings.hidden?' jj-spotify-illustrated':'');if(box.className!==classes)box.className=classes;
+   const classes='panel jj-dj-tv jj-spotify-display jj-spotify-illustrated'+(settings.hidden?'':' jj-spotify-adjusting');if(box.className!==classes)box.className=classes;
    songLabel.hidden=!settings.hidden||!itemName;
    text(songLabel,out?.is_playing?'Sonando ahora':'En pausa');
    const next=out&&itemKey(item)&&queueFor===itemKey(item)?queuedTrack:null;

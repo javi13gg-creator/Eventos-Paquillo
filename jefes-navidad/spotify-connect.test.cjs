@@ -50,7 +50,7 @@ test('Connect setup button opens and dismisses a modal outside the clipped panel
  assert.equal(document.body.children[0].children[0].children[1].children[0].value,'a9dc3fde43f34a11ac687043dbea9fc5');
  document.body.children[0].children[0].children[3].onclick();assert.equal(document.body.children[0].open,false);
  const dj=fs.readFileSync(__dirname+'/phase7-1.js','utf8');
- assert.ok(dj.indexOf('connect?.enable(box,room,report)')<dj.indexOf('box.append(status,restoreNote,slot'));
+ assert.ok(dj.indexOf('connect?.enable(content,room,report)')<dj.indexOf('content.append(status,restoreNote,slot'));
  assert.match(dj,/href='\?mode=tv&spotify_setup=1'/);
 });
 
@@ -65,8 +65,9 @@ test('fresh TV tab prepares Connect without autoplay; playlist is an explicit ch
  const connect=sandbox.window.NavidadSpotifyConnect;
  const api=sandbox.window.NavidadDJ.tv({room:'rehearsal',notify(){}});
  assert.equal(connect.preferConnect(),true);assert.equal(connect.forRoom('rehearsal'),false);
- assert.equal(slot.children[0].children[0].textContent,'🎧 Spotify Connect');assert.equal(api.status().dj_can_skip,false);
- slot.children[0].children.at(-1).onclick();
+ const card=slot.children[0];assert.match(card.className,/jj-spotify-setup-card/);
+ assert.equal(card.children[0].children[0].textContent,'🎧 Spotify Connect');assert.equal(api.status().dj_can_skip,false);
+ card.children[0].children.at(-1).onclick();
  assert.equal(reloads,1);assert.equal(connect.preferConnect(),false);
 });
 test('TV renders large attributed song and actual queue; follows mobile skips without controls',async()=>{
@@ -128,5 +129,6 @@ test('TV renders large attributed song and actual queue; follows mobile skips wi
  selector.value='';selector.onchange();
  assert.equal(stored.has('device'),false);
  assert.equal(settings.hidden,false);
+ assert.match(box.className,/jj-spotify-illustrated jj-spotify-adjusting/);
  control.stop();
 });
