@@ -6,7 +6,7 @@ body:not(.tv){display:grid;grid-template-rows:auto minmax(min-content,1fr) auto}
 body:not(.tv)>main{width:100%;margin-block:0}
 #jj-release-footer{padding:.85rem 1rem calc(.85rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);text-align:center}
 #jj-release{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
-</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=release-1"><link rel="stylesheet" href="remote-control.css?v=config-1"><link rel="stylesheet" href="tv-gala.css?v=10.17"><link rel="stylesheet" href="team-draw.css?v=10.22"></head>
+</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=10.23"><link rel="stylesheet" href="remote-control.css?v=config-1"><link rel="stylesheet" href="tv-gala.css?v=10.23"><link rel="stylesheet" href="team-draw.css?v=10.22"></head>
 <body><header><a href="../">← Paquillo Events</a><span class="mark">Edición especial · 19.12.2026</span><div class="buttons" id="tvtools" hidden><button id="unlockAudio" hidden>🔊 Activar audio en esta TV</button><button id="sound">🔊 Avisos ON · Silenciar</button><button id="fullscreen">⛶ Pantalla completa</button><button id="tvSync">↻ Sincronizar ahora</button></div><span id="who" class="status"></span></header>
 <main><div class="hero" id="hero"><img class="jj-brand-logo" src="jj-logo.svg" alt="Emblema oficial JJ"><div class="eyebrow">Paquillo · Christmas edition</div><h1>Los Jefes<br> de la Navidad</h1><p class="muted" style="margin-top:.65rem">JJ organizan. Vosotros obedecéis. La dignidad es opcional.</p></div>
 <div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a><a class="action" href="../paquillo-live/?mode=play" id="paquiLiveLink" style="border-color:#e4bd70;color:#ffe1a0">🔴 Paquillo Live</a></div>
@@ -14,7 +14,7 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
 </main>
-<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.22</span> · Actualizado <time datetime="2026-12-10T12:19+01:00">10/12/2026 a las 12:19</time></p></footer>
+<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.23</span> · Actualizado <time datetime="2026-12-10T15:51+01:00">10/12/2026 a las 15:51</time></p></footer>
 <div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=config-1"></script>
@@ -31,7 +31,8 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <script src="phase7-1.js?v=10.9"></script>
 <script src="initial-alert.js?v=intro-sync-1"></script>
 <script src="phase7.js?v=config-1"></script>
-<script src="tv-layout.js?v=10.8"></script>
+<script src="tv-lines.js?v=10.23"></script>
+<script src="tv-layout.js?v=10.23"></script>
 <script src="private-presentation.js?v=config-1"></script>
 <script>
 (()=>{'use strict';
@@ -145,8 +146,7 @@ function render(){
  if(!active){
   if(mode==='tv'){
    const logo=el('img',undefined,'tv-gala-wait-logo');logo.alt='';logo.width=112;logo.height=112;logo.src='jj-logo-tv.webp?v=10.16';logo.onerror=()=>{logo.onerror=null;logo.src='jj-logo.svg'};
-   const quips=el('div',undefined,'tv-gala-quips');quips.setAttribute('aria-hidden','true');
-   for(const line of ['JJ está comprobando quién se ha portado regular.','Se ruega no sobornar al jurado con croquetas.','Papá Noel trae regalos. JJ trae consecuencias.'])quips.append(el('span',line));
+   const quips=el('div',undefined,'tv-gala-quips');window.NavidadTVLines?.joke(quips);
    stage.append(logo,el('div','✦ GALA DE LOS JEFES ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Cuando suene la señal, estad atentos a esta pantalla.','muted'),quips);
   }else stage.append(el('div','✦ LA NOCHE ES VUESTRA ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Deja que los Jefes hagan de las suyas. Vuelve aquí cuando anuncien una prueba.','muted'));
  }

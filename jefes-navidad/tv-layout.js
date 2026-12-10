@@ -14,7 +14,7 @@ function mount(stage){
  const inner=make('div','tv-side-inner',side);
  make('div','tv-countdown-slot',inner);make('div','tv-dj-slot',inner);
  const foot=document.getElementById('jj-release-footer')||make('footer','tv-footer');foot.id='tv-footer';main.append(foot);foot.prepend(connection,message);
- const signoff=make('p','tv-jj-signoff',foot);signoff.textContent='🎄 JJ avisa: el turrón no se reparte solo. Los puntos, tampoco.';
+ const signoff=make('p','tv-jj-signoff',foot);foot.insertBefore(signoff,document.getElementById('jj-release'));window.NavidadTVLines?.signoff(signoff);
  document.body.classList.add('tv-fixed');
  const viewports=[stageViewport,legacy,special],observed=new Set();let frame=0;
  function schedule(){if(!frame)frame=requestAnimationFrame(fit)}

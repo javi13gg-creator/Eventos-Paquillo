@@ -172,13 +172,17 @@ body.tv-fixed main:has(#tv-dj-slot > .jj-spotify-display){
 }
 
 /* Presentation mode keeps the stage free of browser-side controls and sync diagnostics. */
-.tv-fixed #tv-jj-signoff{display:none;margin:0}
+.tv-fixed #tv-jj-signoff{flex:1;min-width:0;margin:0;color:#e8d7af;text-align:center;font-size:clamp(11px,1vw,17px);line-height:1.2}
+@media(max-width:850px) and (orientation:portrait){
+ .tv-fixed #tv-footer{flex-wrap:wrap}
+ .tv-fixed #tv-jj-signoff{order:-1;flex-basis:100%}
+}
 html:fullscreen body.tv-fixed{grid-template-rows:minmax(0,1fr)}
 html:fullscreen body.tv-fixed>header,
 html:fullscreen .tv-fixed #tv-footer>.status,
 html:fullscreen .tv-fixed #jj-release{display:none!important}
 html:fullscreen .tv-fixed #tv-footer{justify-content:center;text-align:center}
-html:fullscreen .tv-fixed #tv-jj-signoff{display:block;color:#e8d7af;font-size:clamp(10px,1vw,17px);line-height:1.2}
+html:fullscreen .tv-fixed #tv-jj-signoff{flex:0 1 auto}
 .tv-fixed #stage[data-phase="idle"]{
  text-align:center;justify-items:center;gap:clamp(9px,2.1cqh,29px);padding-inline:clamp(14px,4cqw,65px)
 }
