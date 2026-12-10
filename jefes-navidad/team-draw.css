@@ -81,3 +81,9 @@
 .tv-fixed .team-draw-spark {color:#ffd37a;font-size:calc(var(--draw-face) * .57);text-shadow:0 0 16px #f4c76799}
 @media(prefers-reduced-motion:reduce){.tv-fixed .team-draw-grid{transition:none}}
 .tv-fixed .team-draw-stage:not([data-draw-phase]) .team-draw-orbit {visibility:hidden}
+
+.team-draw-saved {border-top:1px solid var(--line);margin-top:.8rem;padding-top:.7rem}
+.team-draw-saved h4 {margin:0 0 .45rem}
+.team-draw-saved-row {display:grid;gap:.2rem;border:1px solid var(--line);border-radius:.7rem;padding:.55rem .65rem}
+.team-draw-saved-row .buttons {display:flex;flex-wrap:wrap;gap:.35rem;margin:.25rem 0 0}
+.team-draw-saved-row .small {min-height:40px}

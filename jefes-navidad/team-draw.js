@@ -42,7 +42,7 @@ function render(stage,draw){
  const root=E('div',null,'team-draw-stage');root.dataset.teamDraw=draw.id;root.dataset.dense=picks.length>32?'1':'0';
  root.style.setProperty('--team-columns',Math.min(teams.length,teams.length===5||teams.length===6?3:4));
  const top=E('div',null,'team-draw-head'),headline=E('div'),detail=E('span','Preparando el bombo…','team-draw-detail');
- headline.append(E('div','🎲 LOS JEFES · SORTEO EN DIRECTO','eyebrow'),E('h2','Sorteo de equipos'));
+ headline.append(E('div',draw.saved?'🎲 LOS JEFES · REPARTO GUARDADO':'🎲 LOS JEFES · SORTEO EN DIRECTO','eyebrow'),E('h2',draw.saved?'Equipos de la gala':'Sorteo de equipos'));
  const drawTray=E('div',null,'team-draw-tray');top.append(headline,drawTray,detail);
  const grid=E('div',null,'team-draw-grid'),orbit=E('div',null,'team-draw-orbit');
  orbit.setAttribute('aria-hidden','true');
@@ -65,7 +65,7 @@ function render(stage,draw){
  const reveal=entry=>{
   if(entry.landed)return;
   entry.landed=true;entry.actor?.remove();entry.card.style.visibility='visible';shown++;
-  if(!motion.matches&&entry.card.animate)entry.card.animate([
+  if(!draw.saved&&!motion.matches&&Date.now()-start<lastLand&&entry.card.animate)entry.card.animate([
    {transform:'scale(.96)',filter:'brightness(1.45)'},{transform:'scale(1.07)',offset:.42},{transform:'scale(1)',filter:'none'}
   ],{duration:420,easing:'ease-out'});
  };
@@ -73,7 +73,7 @@ function render(stage,draw){
   observer?.disconnect();orbit.remove();entries.forEach(reveal);
   drawTray.replaceChildren(E('span','✓','team-draw-check'));detail.textContent=entries.length+' asistentes · Equipos listos';root.dataset.finished='1';root.dataset.drawPhase='done';
  }
- if(motion.matches||Date.now()-start>=lastLand){finish();return true}
+ if(draw.saved||motion.matches||Date.now()-start>=lastLand){finish();return true}
  orbit.style.setProperty('--orbit-size',picks.length>32?'.66':picks.length>14?'.79':'.95');
  grid.insertAdjacentElement('afterend',orbit);
  for(const entry of entries){
@@ -134,7 +134,44 @@ function config({parent,client,getWorkspace,getState,notify,after}){
  const section=E('details',null,'central-fold team-draw-config'),form=E('form',null,'stack');
  const label=E('label','Número de equipos'),select=E('select');select.name='team-count';label.append(select);
  const note=E('p',null,'muted'),send=E('button','🎲 Sortear y mostrar en TV','primary'),feedback=E('p',null,'muted');
- feedback.setAttribute('role','status');send.type='submit';let working=false;
+ const saved=E('section',null,'team-draw-saved'),list=E('div',null,'stack');
+ saved.append(E('h4','Repartos guardados'),list);
+ const when=new Intl.DateTimeFormat('es-ES',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Madrid'});
+ const btn=(label,action)=>{const b=E('button',label,'small');b.type='button';b.onclick=action;return b};
+ feedback.setAttribute('role','status');send.type='submit';let working=false,loading=false;
+ const rpc=async(action,id)=>{const {data,error}=await client.rpc('nav76_manage_draws',{p_action:action,...(id?{p_draw:id}:{})});if(error)throw error;return data};
+ function report(text){feedback.textContent=text;notify?.(text)}
+ async function loadSaved(){
+  if(loading)return;loading=true;
+  list.replaceChildren(E('p','Cargando repartos…','muted'));
+  try{
+   const data=await rpc('list');
+   list.replaceChildren();
+   if(!data?.length){list.append(E('p','Aún no hay repartos guardados. Se guardarán al sortear.','muted'));return}
+   for(const v of data){
+    const row=E('div',null,'team-draw-saved-row');
+    const date=new Date(v.at);
+    const label=E('strong',v.teams+' equipos · '+v.people+' asistentes');
+    const meta=E('span',Number.isFinite(date.getTime())?when.format(date):'','muted');
+    const actions=E('div',null,'buttons');
+    actions.append(btn('📺 Mostrar en TV',()=>manage('show',v.id)),btn('Borrar guardado',()=>manage('remove',v.id)));
+    row.append(label,meta,actions);list.append(row);
+   }
+  }catch(e){list.replaceChildren(E('p',e.message||'No se pudieron cargar los repartos.','muted'),btn('Reintentar',loadSaved))}
+  finally{loading=false}
+ }
+ async function manage(action,id){
+  if(working||loading)return;
+  if(action==='show'&&getState?.()?.phase!=='idle'){feedback.textContent='Deja la TV en espera antes de mostrar los equipos.';return}
+  if(action==='remove'&&!confirm('¿Borrar este reparto guardado? No cambiarán los equipos actuales ni sus puntos.'))return;
+  working=true;update();for(const b of list.querySelectorAll('button'))b.disabled=true;
+  try{
+   await rpc(action,id);
+   report(action==='show'?'✓ Reparto mostrado en la TV sin volver a sortear.':'✓ Reparto borrado de la lista.');
+   if(action==='show')await after?.();else await loadSaved();
+  }catch(e){report(e.message||String(e))}
+  finally{working=false;update();for(const b of list.querySelectorAll('button'))b.disabled=false}
+ }
  function update(){
   const data=getWorkspace?.(),present=data?.participants?.filter(p=>p.active!==false).length||0,max=Math.min(12,present);
   const previous=Number(select.value)||Math.min(max,Math.max(2,data?.teams?.length||4));
@@ -152,14 +189,15 @@ function config({parent,client,getWorkspace,getState,notify,after}){
   try{
    const {data,error}=await client.rpc('nav76_team_draw',{p_count:count});if(error)throw error;
    if(!data?.round)throw Error('No se confirmó el sorteo.');
-   feedback.textContent='✓ '+data.people+' asistentes repartidos en '+data.teams+' equipos.';notify?.(feedback.textContent);
+   report('✓ '+data.people+' asistentes repartidos en '+data.teams+' equipos. Reparto guardado.');
+   await loadSaved();
    await after?.();
   }catch(e){feedback.textContent=e.message||String(e);notify?.(feedback.textContent)}
   finally{working=false;update()}
  };
  form.append(note,label,send,feedback);
- section.append(E('summary','🎲 Sorteo de equipos en TV'),form);parent.append(section);
- section.addEventListener('toggle',()=>{if(section.open)update()});update();return section;
+ section.append(E('summary','🎲 Sorteo de equipos en TV'),form,saved);parent.append(section);
+ section.addEventListener('toggle',()=>{if(section.open){update();loadSaved()}});update();return section;
 }
 return Object.freeze({render,config});
 })();
