@@ -607,6 +607,7 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
       <section class="menu-group"><h3>🍻 Cuentacopas</h3><a class="menu-link" href="cuentacopas.html" style="display:flex;text-decoration:none;color:inherit;justify-content:space-between">🍹 Abrir Cuentacopas <span>›</span></a></section>
       <section class="menu-group"><h3>👥 Comunidad</h3>
         <button type="button" class="menu-link" role="tab" data-t="directorio">Paquillos <span>›</span></button>
+        <button type="button" class="menu-link" role="tab" data-t="christmas">🎄 Christmas navideños <span>›</span></button>
         <button type="button" class="menu-link" role="tab" data-t="ranking">TOP organizadores y estadísticas <span>›</span></button>
         <button type="button" class="menu-link" role="tab" data-t="perfil">Mi perfil <span>›</span></button>
       </section>
@@ -670,6 +671,7 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
     <a href="jefes-navidad/?mode=host" style="display:inline-flex;align-items:center;gap:.65rem;background:linear-gradient(135deg,#fff1bc,#e9bd60,#bd8232);color:#291c12;padding:.85rem 1.15rem;border:1px solid #ffdf92;border-radius:14px;font-weight:950;text-decoration:none;box-shadow:0 4px 18px #eac15b40">👑 Tomar el mando de la Navidad <span aria-hidden="true">→</span></a>
   </div>
 </section>
+<section id="paquiChristmasHome" aria-label="Christmas navideños"><small>🎄 NAVIDAD PAQUILLERA</small><h2>¡Comparte tu christmas!</h2><p>Sube tu felicitación y descubre las postales navideñas de todos los Paquillos.</p><button type="button" id="paquiChristmasHomeButton">🎁 Abrir galería</button></section>
 <section id="paquiSocial" class="paqui-social" aria-label="Tu comunidad, resumen y pendientes"></section>
 <section class="paqui-home-calendar" aria-label="Calendario de planes y cumpleaños">
 <div class="c"><h2>Calendario</h2>
@@ -853,6 +855,7 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 <section class="panel" id="p-world" hidden>
   <div id="paquiWorldContent"><div class="empty">Cargando tu mundo…</div></div>
 </section>
+<section class="panel" id="p-christmas" hidden aria-label="Christmas navideños"></section>
 <section class="panel" id="p-ayuda" hidden><div id="paquiHelp" aria-label="Guía de uso de Paquillo Events"></div></section>
 <section class="panel" id="p-versiones" hidden><div id="paquiVersions" aria-label="Historial de cambios de Paquillo Events"></div></section>
 </main>
@@ -983,7 +986,7 @@ $('svx').onclick=()=>{$('sv').hidden=true};
 $('sv').addEventListener('click',x=>{if(x.target===$('sv'))$('sv').hidden=true});
 $('svp').onclick=()=>showSt(si-1);$('svn').onclick=()=>showSt(si+1);
 addEventListener('keydown',x=>{if($('sv').hidden)return;if(x.key==='Escape')$('sv').hidden=true;if(x.key==='ArrowLeft')showSt(si-1);if(x.key==='ArrowRight')showSt(si+1)});
-function showTab(t){if(!$('p-'+t))t='proximos';const previousTab=document.querySelector('main>.panel:not([hidden])')?.id?.slice(2)||'';document.body.classList.toggle('paqui-world-open',t==='world');document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='p-'+t);document.querySelectorAll('.tabs [data-t]').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);if(b.hasAttribute('role'))b.setAttribute('aria-selected',on)});const labels={ayuda:'Ayuda',versiones:'Novedades',proximos:'Inicio',planes:'Planes',cumples:'Cumples',pasados:'Planes pasados',stickers:'Stickers',directorio:'Paquillos',ranking:'TOP organizadores',horno:'Ideas y recuerdos',votaciones:'Votaciones',viajes:'Viajes',juegos:'Juegos de beber',world:'Paquillo World',perfil:'Mi perfil',gastos:'Gastos y caja común'};$('navCurrent').textContent=labels[t]||'Agenda';document.querySelectorAll('.nav-group').forEach(d=>d.open=false);const mp=$('menuPanel'),mb=$('menuBackdrop'),mt=$('menuToggle');if(mp)mp.hidden=true;if(mb)mb.hidden=true;if(mt)mt.setAttribute('aria-expanded','false');const settings=$('settingsPanel'),gear=$('settingsToggle');if(settings)settings.hidden=true;if(gear)gear.setAttribute('aria-expanded','false');if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);window.PaquilloMobileNav?.sync(t);if(previousTab&&previousTab!==t&&t!=='world')window.scrollTo(0,0)}
+function showTab(t){if(!$('p-'+t))t='proximos';const previousTab=document.querySelector('main>.panel:not([hidden])')?.id?.slice(2)||'';document.body.classList.toggle('paqui-world-open',t==='world');document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='p-'+t);document.querySelectorAll('.tabs [data-t]').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);if(b.hasAttribute('role'))b.setAttribute('aria-selected',on)});const labels={christmas:'Christmas navideños',ayuda:'Ayuda',versiones:'Novedades',proximos:'Inicio',planes:'Planes',cumples:'Cumples',pasados:'Planes pasados',stickers:'Stickers',directorio:'Paquillos',ranking:'TOP organizadores',horno:'Ideas y recuerdos',votaciones:'Votaciones',viajes:'Viajes',juegos:'Juegos de beber',world:'Paquillo World',perfil:'Mi perfil',gastos:'Gastos y caja común'};$('navCurrent').textContent=labels[t]||'Agenda';document.querySelectorAll('.nav-group').forEach(d=>d.open=false);const mp=$('menuPanel'),mb=$('menuBackdrop'),mt=$('menuToggle');if(mp)mp.hidden=true;if(mb)mb.hidden=true;if(mt)mt.setAttribute('aria-expanded','false');const settings=$('settingsPanel'),gear=$('settingsToggle');if(settings)settings.hidden=true;if(gear)gear.setAttribute('aria-expanded','false');if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);window.PaquilloMobileNav?.sync(t);if(t==='christmas'&&previousTab!==t)window.PaquilloChristmas?.refresh();if(previousTab&&previousTab!==t&&t!=='world')window.scrollTo(0,0)}
 $('tabs').addEventListener('click',x=>{const b=x.target.closest('[data-t]');if(!b)return;location.hash=b.dataset.t;showTab(b.dataset.t);window.scrollTo({top:0,behavior:'instant'})});
 $('menuToggle').addEventListener('click',()=>{const open=$('menuPanel').hidden;$('menuPanel').hidden=!open;$('menuBackdrop').hidden=!open;$('menuToggle').setAttribute('aria-expanded',String(open));});$('menuClose').addEventListener('click',()=>showTab(location.hash.slice(1)||'proximos'));$('menuBackdrop').addEventListener('click',()=>showTab(location.hash.slice(1)||'proximos'));document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('menuPanel').hidden)showTab(location.hash.slice(1)||'proximos')});
 addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
@@ -2909,5 +2912,6 @@ K: Inventa una regla nueva que dure una ronda.`;
 <script src="paquillo-navigation.js?v=2"></script>
 <script src="paquillo-planes-compact.js?v=8"></script>
 <script src="paquillo-reacciones.js?v=9"></script>
+<script src="paquillo-christmas.js?v=1"></script>
 </body>
 </html>
