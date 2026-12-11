@@ -73,8 +73,7 @@ async function show(reset=true){
  const admin=profile.data?.role==='admin';
  const rows=posts.data||[];
  offset+=rows.length;
- status.textContent=offset?offset+' felicitación'+(offset===1?'':'es')+' · '+year.value:'Todavía no hay christmas de este año. ¡Sé el primero!';
- more.hidden=rows.length<size;
+ status.textContent=offset?offset+(offset===1?' felicitación':' felicitaciones')+' · '+year.value:'Todavía no hay christmas de este año. ¡Sé el primero!';
  await Promise.all(rows.map(async row=>{
  const card=document.createElement('article');card.className='christmas-card';
  const picture=button('Cargando imagen…',()=>{});picture.className='christmas-picture';picture.disabled=true;
@@ -103,6 +102,7 @@ async function show(reset=true){
  const link=document.createElement('a');link.className='btn secondary';link.href=url;link.download='christmas-'+row.id+'.jpg';link.textContent='⬇ Descargar';actions.prepend(link);
  }catch(e){if(token===generation)picture.textContent='Imagen no disponible';}
  }));
+ if(token===generation&&!panel.hidden)more.hidden=rows.length<size;
  }catch(e){if(token===generation)status.textContent='No se pudo cargar la galería: '+errorMessage(e);}
 }
 async function optimize(file){
