@@ -716,6 +716,16 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 </section>
 <section class="panel" id="p-pasados" hidden>
 <h2>📚 Archivo de Paquillo</h2><p class="sub">Todos los planes que ya forman parte de la historia del grupo.</p>
+<div class="how" id="pastEventAdmin" hidden><button class="btn" type="button" id="togglePastEventForm" aria-expanded="false">➕ Añadir plan pasado</button>
+<form id="pastEventForm" class="feature-form" hidden>
+<label>Nombre del plan<input name="title" required maxlength="140" placeholder="¿Qué hicimos?"></label>
+<label>Descripción<textarea name="description" rows="2" placeholder="Detalles y recuerdos del plan…"></textarea></label>
+<div class="form-row"><label>📅 Fecha de inicio<input name="event_date" type="date" required></label><label>🕒 Hora de inicio (opcional)<input name="event_time" type="time"></label></div><details class="paqui-date-range"><summary>➕ Añadir fecha u hora de fin (opcional)</summary><p class="sub">Para planes de varios días o con hora de finalización. Si lo dejas vacío, será un evento de un solo día.</p><div class="form-row"><label>📅 Fecha de fin<input name="event_end_date" type="date"></label><label>🕒 Hora de fin (opcional)<input name="event_end_time" type="time"></label></div></details><label>Lugar<input name="place" maxlength="160" placeholder="Dónde fue"></label>
+<label>Enlace de ubicación (opcional)<input name="map_url" type="url" placeholder="https://maps.app.goo.gl/…"></label><label>Álbum de fotos (Google Fotos u otro)<input name="photos_url" type="url" placeholder="https://photos.app.goo.gl/…"><small>Las fotos se alojan fuera de Paquillo Events.</small></label><label>Organizadores <small>Marca a quienes organizaron realmente el plan. Puedes dejarlo vacío si no lo recuerdas.</small><details class="organizer-picker"><summary>Seleccionar organizadores</summary><div id="pastEventOrganizers" class="organizer-options"></div></details></label><label>Foto o cartel del plan (opcional)<input name="poster_file" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG o WEBP · máximo 8 MB. La imagen se sube al almacenamiento de Supabase.</small></label>
+<label>Asistentes reales <small>Marca solo a quienes recuerdes que fueron. Los demás quedarán sin respuesta, no como ausentes.</small><details class="organizer-picker"><summary>Seleccionar asistentes</summary><div id="pastEventAttendees" class="organizer-options"></div></details></label>
+<div class="editor-actions"><button class="btn" type="submit">💾 Guardar plan realizado</button></div><p class="form-msg" id="pastEventMsg" aria-live="polite"></p><p class="form-msg">Se guardará directamente en el archivo, sin propuesta ni avisos de plan nuevo.</p>
+</form>
+<p class="form-msg" id="pastEventResult" aria-live="polite"></p></div>
 <div class="history-toolbar"><input id="historySearch" type="search" placeholder="Buscar en el historial…" aria-label="Buscar planes pasados"><select id="historyYear"><option value="all">Todos los años</option></select></div>
 <div id="pastEvents"><div class="empty">Cargando recuerdos…</div></div>
 </section>
@@ -1312,9 +1322,12 @@ showTab(location.hash.slice(1));
  }
  async function renderPastEvents(){
    const target=$id('pastEvents');if(!target)return;
+   $id('pastEventAdmin').hidden=currentProfile?.role!=='admin';
+   const previousYear=$id('historyYear').value;
    const past=EV.filter(e=>e.status==='completed'||(e.d?.length&&new Date((e.endDate||e.d[0])+'T23:59:59')<new Date()&&e.status!=='cancelled')).sort((a,b)=>(b.d?.[0]||'').localeCompare(a.d?.[0]||''));
    const years=[...new Set(past.map(e=>e.y))].sort((a,b)=>b-a);$id('historyYear').innerHTML='<option value="all">Todos los años</option>'+years.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
-   const draw=()=>{const q=String($id('historySearch').value||'').toLocaleLowerCase('es'),yr=$id('historyYear').value;const rows=past.filter(e=>(yr==='all'||String(e.y)===yr)&&[e.t,e.where,e.by,e.desc].join(' ').toLocaleLowerCase('es').includes(q));target.innerHTML=rows.map(e=>'<article class="history-event"><span><b>'+esc(e.t)+'</b><small>'+esc(e.when)+' · '+esc(e.where)+' · '+esc(e.by)+'</small></span><button class="btn secondary" type="button" data-history-detail="'+esc(e.dbId)+'">Ver recuerdo</button></article>').join('')||'<div class="empty">No hay planes que coincidan con la búsqueda.</div>';target.querySelectorAll('[data-history-detail]').forEach(b=>b.onclick=()=>openEventDetail(b.dataset.historyDetail));};
+   if(years.map(String).includes(previousYear))$id('historyYear').value=previousYear;
+   const draw=()=>{const q=String($id('historySearch').value||'').toLocaleLowerCase('es'),yr=$id('historyYear').value;const rows=past.filter(e=>(yr==='all'||String(e.y)===yr)&&[e.t,e.where,e.by,e.desc].join(' ').toLocaleLowerCase('es').includes(q));target.innerHTML=rows.map(e=>'<article class="history-event"><span><b>'+esc(e.t)+'</b><small>'+esc(e.when)+' · '+esc(e.where)+' · '+esc(e.by)+'</small></span><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn secondary" type="button" data-history-detail="'+esc(e.dbId)+'">Ver recuerdo</button>'+((currentProfile?.role==='admin'||e.createdBy===currentAuthUser?.id)&&e.dbId?'<button class="btn secondary" type="button" data-history-edit="'+esc(e.dbId)+'">✏️ Editar</button><button class="btn secondary" type="button" data-history-delete="'+esc(e.dbId)+'">Eliminar</button>':'')+'</div></article>').join('')||'<div class="empty">No hay planes que coincidan con la búsqueda.</div>';target.querySelectorAll('[data-history-detail]').forEach(b=>b.onclick=()=>openEventDetail(b.dataset.historyDetail));target.querySelectorAll('[data-history-edit]').forEach(b=>b.onclick=()=>openEventEditor(b.dataset.historyEdit));target.querySelectorAll('[data-history-delete]').forEach(b=>b.onclick=()=>deleteEvent(b.dataset.historyDelete));};
    $id('historySearch').oninput=draw;$id('historyYear').onchange=draw;draw();
  }
  async function renderIdeas(){
@@ -1575,7 +1588,7 @@ showTab(location.hash.slice(1));
        const {error}=await client.from('group_events').update(patch).eq('id',id);if(error)throw error;
        const organizerSelect=$id('editEventOrganizers');
        await saveEventOrganizers(id,[...new Set(selectedOrganizerIds(organizerSelect))]);
-       closeEventEditor();await loadEventsFromDatabase();await renderTrips();await renderOrganizerRanking();alert('Plan o viaje actualizado correctamente.');
+       closeEventEditor();await loadEventsFromDatabase();await renderTrips();await renderPastEvents();await renderOrganizerRanking();alert('Plan o viaje actualizado correctamente.');
      }catch(err){msg.textContent='No se pudieron guardar los cambios: '+err.message;btn.disabled=false;}
    };
  }
@@ -1611,7 +1624,7 @@ showTab(location.hash.slice(1));
    let row;try{row=await fetchEventForEdit(id)}catch(err){alert('No se puede eliminar: '+err.message);return}
    if(!confirm('¿Eliminar definitivamente «'+row.title+'»? Esta acción no se puede deshacer.'))return;
    const {error}=await client.from('group_events').delete().eq('id',id);if(error){alert('No se pudo eliminar el plan: '+error.message);return;}
-   await loadEventsFromDatabase();await renderOrganizerRanking();alert('Plan eliminado.');
+   await loadEventsFromDatabase();await renderPastEvents();await renderOrganizerRanking();alert('Plan eliminado.');
  }
  async function loadActiveOrganizerMembers(container, selectedIds=[], selectCreatorByDefault=false){
    const {data,error}=await client.from('group_members').select('id,display_name,auth_user_id').eq('is_active',true).order('display_name');
@@ -1626,6 +1639,44 @@ showTab(location.hash.slice(1));
    const {error:delError}=await client.from('event_organizers').delete().eq('event_id',eventId);
    if(delError)throw delError;
    if(ids.length){const {error}=await client.from('event_organizers').insert(ids.map(member_id=>({event_id:eventId,member_id})));if(error)throw error;}
+ }
+ async function togglePastEventForm(){
+   if(currentProfile?.role!=='admin')return;
+   const f=$id('pastEventForm'),toggle=$id('togglePastEventForm'),msg=$id('pastEventMsg'),submit=f.querySelector('button[type="submit"]');
+   f.hidden=!f.hidden;toggle.setAttribute('aria-expanded',String(!f.hidden));toggle.textContent=f.hidden?'➕ Añadir plan pasado':'✖ Cerrar formulario';
+   if(f.hidden)return;
+   const todayMadrid=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   f.elements.event_date.max=todayMadrid;f.elements.event_end_date.max=todayMadrid;
+   submit.disabled=true;msg.textContent='Cargando miembros…';$id('pastEventResult').textContent='';
+   try{
+     if(!$id('pastEventOrganizers').children.length)await loadActiveOrganizerMembers($id('pastEventOrganizers'),[],false);
+     if(!$id('pastEventAttendees').children.length)await loadActiveOrganizerMembers($id('pastEventAttendees'),[],false);
+     msg.textContent='';submit.disabled=false;
+   }catch(err){msg.textContent='No se pudieron cargar los miembros: '+err.message+'. Cierra y vuelve a abrir el formulario.';}
+   f.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ async function createPastEvent(ev){
+   ev.preventDefault();if(currentProfile?.role!=='admin')return;
+   const f=ev.currentTarget,fd=new FormData(f),msg=$id('pastEventMsg'),result=$id('pastEventResult'),submit=f.querySelector('button[type="submit"]'),toggle=$id('togglePastEventForm');
+   if(submit.disabled)return;
+   let range;try{range=paquiEventRange(fd);if(!range.event_date)throw Error('Indica la fecha del plan.');if(!String(fd.get('title')||'').trim())throw Error('Indica el nombre del plan.');if(range.event_date>f.elements.event_date.max||(range.event_end_date&&range.event_end_date>f.elements.event_end_date.max))throw Error('Las fechas no pueden ser futuras.');}catch(err){msg.textContent=err.message;return;}
+   const payload={...range,title:String(fd.get('title')).trim(),description:String(fd.get('description')||'').trim()||null,place:String(fd.get('place')||'').trim()||null,map_url:String(fd.get('map_url')||'').trim()||null,photos_url:String(fd.get('photos_url')||'').trim()||null};
+   const organizers=selectedOrganizerIds($id('pastEventOrganizers')),attendees=selectedOrganizerIds($id('pastEventAttendees'));
+   submit.disabled=true;toggle.disabled=true;msg.textContent='Guardando plan realizado…';result.textContent='';
+   let savedId=null;
+   try{
+     const file=fd.get('poster_file');if(file&&file.size)payload.poster_url=await uploadEventPoster(file);
+     const {data,error}=await client.rpc('paqui_create_past_event',{p_event:payload,p_organizers:organizers,p_attendees:attendees});
+     if(error)throw error;if(!data)throw Error('No se recibió el identificador del plan.');
+     savedId=data;
+   }catch(err){msg.textContent='No se pudo guardar: '+err.message;submit.disabled=false;toggle.disabled=false;return;}
+   f.reset();f.querySelectorAll('input[type="checkbox"]').forEach(x=>x.checked=false);f.querySelectorAll('details').forEach(x=>x.open=false);f.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.textContent='➕ Añadir plan pasado';submit.disabled=false;toggle.disabled=false;msg.textContent='';
+   result.textContent='✅ Plan realizado guardado correctamente.';
+   try{
+     await loadEventsFromDatabase();await renderPastEvents();$id('historySearch').value='';$id('historyYear').value=range.event_date.slice(0,4);$id('historyYear').dispatchEvent(new Event('change'));
+     await renderOrganizerRanking();
+     document.querySelector('[data-history-detail="'+savedId+'"]')?.closest('article')?.scrollIntoView({behavior:'smooth',block:'center'});
+   }catch(err){result.textContent='✅ Plan guardado. Recarga la página para actualizar el historial: '+err.message;}
  }
  async function createEventProposal(ev){
    ev.preventDefault();const f=ev.currentTarget,fd=new FormData(f),msg=$id('eventMsg');
@@ -2009,7 +2060,7 @@ showTab(location.hash.slice(1));
      if(!state){const {error:insertErr}=await client.from('paqui_news_user_state').insert({user_id:currentAuthUser.id});if(insertErr&&insertErr.code!=='23505')throw insertErr;const again=await client.from('paqui_news_user_state').select('activated_at').eq('user_id',currentAuthUser.id).single();if(again.error)throw again.error;state=again.data;}
      const since=state.activated_at;
      const requests=await Promise.allSettled([
-       client.from('group_events').select('id,title,description,created_at,status,created_by').gt('created_at',since).neq('status','cancelled').order('created_at',{ascending:false}).limit(30),
+       client.from('group_events').select('id,title,description,created_at,status,created_by').gt('created_at',since).neq('status','cancelled').or('source_key.is.null,source_key.not.like.manual-history:%').order('created_at',{ascending:false}).limit(30),
        client.from('polls').select('id,title,description,created_at,status,created_by').gt('created_at',since).eq('status','open').order('created_at',{ascending:false}).limit(30),
        client.from('trips').select('id,title,description,created_at,created_by').gt('created_at',since).order('created_at',{ascending:false}).limit(30),
        client.from('group_ideas').select('id,title,description,created_at,created_by_user_id').gt('created_at',since).eq('status','open').order('created_at',{ascending:false}).limit(30),
@@ -2400,6 +2451,8 @@ showTab(location.hash.slice(1));
  }));
  $id('toggleEventForm').addEventListener('click',async()=>{const f=$id('eventForm');f.hidden=!f.hidden;$id('toggleEventForm').textContent=f.hidden?'➕ Proponer un plan':'✖ Cerrar formulario';if(!f.hidden){try{await loadActiveOrganizerMembers($id('eventOrganizers'),[],true)}catch(err){$id('eventMsg').textContent='No se pudieron cargar los organizadores: '+err.message}f.scrollIntoView({behavior:'smooth',block:'center'});}});
  $id('eventForm').addEventListener('submit',createEventProposal);
+ $id('togglePastEventForm').addEventListener('click',togglePastEventForm);
+ $id('pastEventForm').addEventListener('submit',createPastEvent);
  $id('togglePollForm').addEventListener('click',()=>{const f=$id('pollForm');f.hidden=!f.hidden;$id('togglePollForm').textContent=f.hidden?'➕ Crear encuesta':'✖ Cerrar formulario';if(!f.hidden)f.scrollIntoView({behavior:'smooth',block:'center'});});
  $id('toggleTripForm').addEventListener('click',()=>{const f=$id('tripForm');f.hidden=!f.hidden;$id('toggleTripForm').textContent=f.hidden?'➕ Crear viaje':'✖ Cerrar formulario';if(!f.hidden)f.scrollIntoView({behavior:'smooth',block:'center'});});
  $id('pollForm').addEventListener('submit',createPoll);
