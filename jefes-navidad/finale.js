@@ -84,7 +84,7 @@ function topLinks(links,names){const map=new Map();for(const id of new Set(links
 async function build(ctx){
  const {client,room}=ctx;
  const [events,org,att,members,cards,rounds,cup,workspace,official,catalog,draftRow,libRow]=await Promise.all([
- all(()=>client.from('group_events').select('id,title,event_date,status,poster_url,category').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id')),
+ all(()=>client.from('group_events').select('id,title,event_date,status,poster_url,category,description').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id')),
  all(()=>client.from('event_organizers').select('event_id,member_id').order('event_id').order('member_id')),
  all(()=>client.from('event_attendance').select('event_id,member_id,status').eq('status','yes').order('event_id').order('member_id')),
  all(()=>client.from('group_members').select('id,display_name,auth_user_id').order('id')),
@@ -105,7 +105,7 @@ async function build(ctx){
  const o=topLinks(org.filter(l=>ids.has(l.event_id)),names),a=topLinks(att.filter(l=>ids.has(l.event_id)),names);
  if(o.n)add(awards,'award','👑 Motor de Paquillo 2026',o.names.join(' · ')+' · '+o.n+' planes organizados','Crear el plan es fácil. Conseguir que todos contesten, no.');
  if(a.n)add(awards,'award','🙋 Siempre se apunta',a.names.join(' · ')+' · '+a.n+' confirmaciones «Voy»','Confirmar no es teletransportarse: son respuestas registradas.');
- for(const e of events.filter(e=>e.poster_url)){const raw=String(e.poster_url);let src='';try{const u=new URL(raw,new URL('../',location.href));if(['http:','https:'].includes(u.protocol))src=u.href}catch(_){}if(src)add(media,'image',e.title,e.event_date,'Otro cartel para el archivo de grandes decisiones.',{src})}
+ for(const e of events.filter(e=>e.poster_url)){const raw=String(e.poster_url);let src='';try{const u=new URL(raw,new URL('../',location.href));if(['http:','https:'].includes(u.protocol))src=u.href}catch(_){}if(src)add(media,'image',e.title,e.event_date,String(e.description||'').trim(),{src})}
  for(const c of cards)add(media,'christmas','🎄 Christmas de '+(users.get(c.user_id)||'Paquillo'),String(c.caption||''),'Nivel de espíritu navideño: oficialmente documentado.',{path:c.image_path});
  const awardIds=new Set([...(draftRow?.data?.items||awardDefaults).map(x=>x.id),...(libRow.data?.games||[]).filter(g=>g.gala).map(g=>g.id)]);
  const awarded=new Set();
@@ -154,11 +154,11 @@ async function demoBuild(ctx){
  try{
   const {client}=ctx;
   const [events,cards]=await Promise.all([
-   all(()=>client.from('group_events').select('title,event_date,poster_url').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).not('poster_url','is',null).order('event_date')),
+   all(()=>client.from('group_events').select('title,event_date,poster_url,description').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).not('poster_url','is',null).order('event_date')),
    all(()=>client.from('paqui_christmas').select('image_path,caption').eq('year',2026).order('created_at'))
   ]);
   let i=2;
-  for(const e of events.slice(0,2)){try{const u=new URL(e.poster_url,new URL('../',location.href));if(['http:','https:'].includes(u.protocol))demo.splice(i++,0,{k:'image',headline:e.title,body:'Cartel real · ensayo visual',quip:'El arte de organizar planes.',src:u.href})}catch(_){}}
+  for(const e of events.slice(0,2)){try{const u=new URL(e.poster_url,new URL('../',location.href));if(['http:','https:'].includes(u.protocol))demo.splice(i++,0,{k:'image',headline:e.title,body:'Cartel real · ensayo visual',quip:String(e.description||'').trim(),src:u.href})}catch(_){}}
   for(const card of cards.slice(0,2))demo.splice(Math.min(i+1,demo.length-1),0,{k:'christmas',headline:'🎄 Christmas · prueba visual',body:card.caption||'Felicitación real · ensayo visual',quip:'El espíritu navideño no necesita filtros.',path:card.image_path});
  }catch(e){ctx.notify('Ensayo disponible sin imágenes: '+e.message)}
  return demo;
@@ -180,7 +180,7 @@ function wrapped(ctx){
  async function generate(demo){
   launch.disabled=true;slides=null;status.textContent=demo?'Preparando ensayo…':'Recopilando datos de Paquillo…';
   try{const next=demo?await demoBuild(ctx):await build(ctx);slides=next;isDemo=demo;preview.replaceChildren();
-   for(const s of slides){const b=E('div',null,'central-item');b.append(E('strong',s.headline),E('p',s.body,'muted'),E('p',s.quip,'muted'));if(['image','christmas'].includes(s.k))b.append(E('small','📷 Imagen incluida en TV'));preview.append(b)}
+   for(const s of slides){const b=E('div',null,'central-item');b.append(E('strong',s.headline),E('p',s.body,'muted'));if(s.quip)b.append(E('p',s.quip,'muted'));if(['image','christmas'].includes(s.k))b.append(E('small','📷 Imagen incluida en TV'));preview.append(b)}
    status.textContent=(demo?'🧪 ENSAYO · premios y puntos ficticios. ':'✅ REAL · ')+slides.length+' escenas · '+slides.filter(s=>['image','christmas'].includes(s.k)).length+' imágenes · '+slides.filter(s=>s.k==='award').length+' premios';launch.disabled=false;list.open=true;
   }catch(e){status.textContent='No se pudo generar: '+e.message;throw e}
  }
@@ -216,7 +216,7 @@ function tv({client,room,stage,state}){
   if(['image','christmas'].includes(s.k)){const img=E('img');img.alt=s.headline;img.style.cssText='display:block;width:auto;max-width:90%;height:auto;max-height:46vh;min-height:0;object-fit:contain';img.onerror=()=>{img.replaceWith(E('small','Imagen no disponible'))};wrap.append(img);
    if(s.k==='image')img.src=s.src;else{try{const blob=ck(await client.storage.from('paquillo-christmas').download(s.path));if(!wrap.isConnected||token!==slideToken)return;blobUrl=URL.createObjectURL(blob);img.src=blobUrl}catch(_){if(img.isConnected)img.replaceWith(E('small','Christmas no disponible'))}}
   }
-  if(!wrap.isConnected||token!==slideToken)return;const body=E('p',s.body);body.style.cssText='white-space:pre-line;font-size:clamp(18px,2.6vw,43px);max-width:95%;margin:0;overflow-wrap:anywhere';const q=E('p',s.quip);q.style.cssText='font-size:clamp(13px,1.65vw,27px);color:#e8c981;margin:0;font-style:italic';wrap.append(body,q,E('small',(i+1)+' / '+n));
+  if(!wrap.isConnected||token!==slideToken)return;const body=E('p',s.body);body.style.cssText='white-space:pre-line;font-size:clamp(18px,2.6vw,43px);max-width:95%;margin:0;overflow-wrap:anywhere';const q=E('p',s.quip);q.style.cssText='font-size:clamp(13px,1.65vw,27px);color:#e8c981;margin:0;font-style:italic;max-width:95%;white-space:pre-line;overflow-wrap:anywhere';wrap.append(body);if(s.quip)wrap.append(q);wrap.append(E('small',(i+1)+' / '+n));
  }
  async function tick(){
   if(!wrap.isConnected||busy)return;busy=true;
