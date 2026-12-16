@@ -86,7 +86,7 @@ window.NavidadPhase4=(()=>{
   }catch(e){notify(e.message)}finally{busy=false}}
   reload();let timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)reload()},5000);
  }
- function cupGala({client,pane,control,notify,getState}){
+ function cupGala({client,room,pane,control,notify,getState}){
   const box=el('section',null,'central-item'),status=el('p','Consultando el recuento…','muted'),list=el('div',null,'stack');
   box.append(el('strong','🍻 Cuentacopas · Resumen de la cena'),el('p','Cena de Navidad 2026. Cierre manual e independiente de los juegos. Los registros «Sin alcohol» no computan. La sesión de Cuentacopas sigue disponible tras el cierre.','muted'),status,list);
   let snapshot=null,pending=false;
@@ -108,6 +108,7 @@ window.NavidadPhase4=(()=>{
    const lines=[1,2,3].map(rank=>{const names=data.results.filter(x=>Number(x.rank)===rank).map(x=>x.name);return names.length?medal[rank]+' '+names.join(' · '):''}).filter(Boolean);
    if(!lines.length)throw Error('No hay resultados guardados');
    if(!confirm('¿Mostrar ahora el resumen de Cuentacopas en televisión?'))return;
+   if(window.NavidadFinale?.showAward){await window.NavidadFinale.showAward({client,room,control,notify,getState},'🍻 Cuentacopas · resumen de la cena',window.NavidadFinale.rankRows(data.results.map(x=>({name:x.name,n:Number(x.count)}))),'registros');return;}
    const ok=await control('launch',{kind:'announcement',title:'🏆 Cuentacopas · Resumen de la cena',body:lines.join('\n'),seconds:0,points:0});
    if(ok===false)throw Error('No se ha podido proyectar. Revisa la prueba actual.');
    notify('✓ Resultados enviados a TV');
@@ -122,9 +123,9 @@ window.NavidadPhase4=(()=>{
   }
   box.append(refresh,close,project);pane.append(box);paint();void act(()=>load());
  }
- function gala({client,pane,people,teams,games,history,mutate,launch,control,scores,notify,getState}){
+ function gala({client,room,pane,people,teams,games,history,mutate,launch,control,scores,notify,getState}){
   pane.append(el('h3','🏆 Gala de los Jefes'),el('p','Cread categorías, nominad candidatos, votad desde los móviles y anunciad el ganador. Las votaciones y los puntos son independientes. No se asignan premios automáticamente.','muted'));
-  cupGala({client,pane,control,notify,getState});
+  cupGala({client,room,pane,control,notify,getState});
   let name=el('input');name.placeholder='Ej. Premio al más impuntual';name.maxLength=200;
   let nominees=el('textarea');nominees.placeholder='Un nominado por línea (2–12)';let seconds=el('input');seconds.type='number';seconds.min=0;seconds.max=900;seconds.value='60';
   const selector=choice([['','Añadir nominado'],...people.filter(x=>x.active!==false).map(p=>[p.name,p.name]),...teams.map(t=>[t.name,'Equipo: '+t.name])]);
@@ -138,13 +139,13 @@ window.NavidadPhase4=(()=>{
    let h=history.find(x=>x.game_id===g.id&&x.closed_at&&Array.isArray(x.results)&&Array.isArray(x.options));
    if(h){let counts=h.results.map(Number),max=Math.max(0,...counts);let winners=max? h.options.filter((_,i)=>counts[i]===max):[];
     c.append(el('p',winners.length?(winners.length>1?'Empate: ':'Ganador: ')+winners.join(' · ')+' · '+max+' votos':'Sin votos registrados','muted'));
-    if(winners.length)c.append(btn('📺 Proclamar resultado',async()=>{if(confirm('¿Mostrar el premio en televisión?'))await control('launch',{kind:'announcement',title:'🏆 '+h.title,body:(winners.length>1?'EMPATE · ':'GANADOR · ')+winners.join(' · '),seconds:0,points:0})},notify))
+    if(winners.length)c.append(btn('📺 Proclamar resultado',async()=>{if(confirm('¿Mostrar el premio en televisión?')){if(window.NavidadFinale?.showAward)await window.NavidadFinale.showAward({client,room,control,notify,getState},'🏆 '+h.title,window.NavidadFinale.voteRanking(h),'votos');else await control('launch',{kind:'announcement',title:'🏆 '+h.title,body:(winners.length>1?'EMPATE · ':'GANADOR · ')+winners.join(' · '),seconds:0,points:0})}},notify))
    }pane.append(c);
   }
   pane.append(el('h3','👑 Gran final'),el('p','Revela el resultado de la clasificación real de esta sala. Si hay empate, se anuncia a todos los primeros.','muted'));
   for(const [k,label] of [['person','individual'],['team','por equipos']]){
    const ranking=scores(k);
-   pane.append(btn('Proclamar ganador '+label,async()=>{if(!ranking.length||!ranking.some(x=>x.points!==0))throw Error('No hay puntuaciones para proclamar todavía');const top=ranking.filter(x=>x.points===ranking[0].points);if(confirm('¿Proclamar ganador '+label+' en televisión?'))await control('launch',{kind:'announcement',title:'👑 GRAN FINAL · '+label.toUpperCase(),body:top.map(p=>p.name+' · '+p.points+' pts').join(' / '),seconds:0,points:0})},notify,'primary'));
+   pane.append(btn('Proclamar ganador '+label,async()=>{if(!ranking.length||!ranking.some(x=>x.points!==0))throw Error('No hay puntuaciones para proclamar todavía');const top=ranking.filter(x=>x.points===ranking[0].points);if(confirm('¿Proclamar ganador '+label+' en televisión?')){if(window.NavidadFinale?.showAward)await window.NavidadFinale.showAward({client,room,control,notify,getState},k==='person'?'👑 Ganador individual':'🏆 Equipo ganador',window.NavidadFinale.rankRows(ranking.map(p=>({name:p.name,n:p.points}))),'puntos');else await control('launch',{kind:'announcement',title:'👑 GRAN FINAL · '+label.toUpperCase(),body:top.map(p=>p.name+' · '+p.points+' pts').join(' / '),seconds:0,points:0})}},notify,'primary'));
   }
  }
  return {editMedia,mediaScreen,runner,schedule,gala};
