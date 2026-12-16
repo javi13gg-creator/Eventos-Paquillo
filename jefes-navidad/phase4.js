@@ -86,8 +86,45 @@ window.NavidadPhase4=(()=>{
   }catch(e){notify(e.message)}finally{busy=false}}
   reload();let timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)reload()},5000);
  }
- function gala({pane,people,teams,games,history,mutate,launch,control,scores,notify}){
+ function cupGala({client,pane,control,notify,getState}){
+  const box=el('section',null,'central-item'),status=el('p','Consultando el recuento…','muted'),list=el('div',null,'stack');
+  box.append(el('strong','🍻 Cuentacopas · Resumen de la cena'),el('p','Cena de Navidad 2026. Cierre manual e independiente de los juegos. Los registros «Sin alcohol» no computan. La sesión de Cuentacopas sigue disponible tras el cierre.','muted'),status,list);
+  let snapshot=null,pending=false;
+  async function load(close=false){
+   const data=check(await client.rpc('nav_cuentacopas_gala',{p_close:close}));
+   if(!data||typeof data.closed!=='boolean')throw Error('No se pudo consultar el recuento');
+   snapshot=data;paint();
+   return data;
+  }
+  async function act(fn){if(pending)return;pending=true;paint();try{await fn()}catch(e){status.textContent=e.message||String(e);notify(status.textContent)}finally{pending=false;buttons()}}
+  const refresh=el('button','↻ Actualizar'),close=el('button','🔒 Cerrar recuento','danger'),project=el('button','📺 Lanzar resultados en TV','primary');
+  for(const b of [refresh,close,project])b.type='button';
+  refresh.onclick=()=>act(()=>load());
+  close.onclick=()=>act(async()=>{if(!confirm('¿Cerrar definitivamente el recuento para la gala? Los cambios posteriores no modificarán esta copia.'))return;await load(true);notify('✓ Recuento cerrado y guardado');});
+  project.onclick=()=>act(async()=>{
+   const data=await load();if(!data.closed||!data.results?.length)throw Error('Cierra primero el recuento');
+   if(getState?.()?.phase==='open')throw Error('Cierra primero la prueba actual');
+   const medal=['','🥇','🥈','🥉'];
+   const lines=[1,2,3].map(rank=>{const names=data.results.filter(x=>Number(x.rank)===rank).map(x=>x.name);return names.length?medal[rank]+' '+names.join(' · '):''}).filter(Boolean);
+   if(!lines.length)throw Error('No hay resultados guardados');
+   if(!confirm('¿Mostrar ahora el resumen de Cuentacopas en televisión?'))return;
+   const ok=await control('launch',{kind:'announcement',title:'🏆 Cuentacopas · Resumen de la cena',body:lines.join('\n'),seconds:0,points:0});
+   if(ok===false)throw Error('No se ha podido proyectar. Revisa la prueba actual.');
+   notify('✓ Resultados enviados a TV');
+  });
+  function buttons(){refresh.disabled=pending;close.disabled=pending||!snapshot?.session_exists||!!snapshot?.closed;project.disabled=pending||!snapshot?.closed;}
+  function paint(){
+   list.replaceChildren();if(snapshot?.closed){
+    status.textContent='🔒 Cerrado · '+new Date(snapshot.closed_at).toLocaleString('es-ES',{timeZone:'Europe/Madrid',dateStyle:'short',timeStyle:'short'});
+    for(const x of snapshot.results||[])list.append(el('p',x.rank+'. '+x.name+' · '+x.count+' registros','muted'));
+   }else if(snapshot)status.textContent=snapshot.session_exists?'🟢 Sesión disponible · sin cerrar':'Todavía no hay sesión de Cuentacopas vinculada a la cena.';
+   buttons();
+  }
+  box.append(refresh,close,project);pane.append(box);paint();void act(()=>load());
+ }
+ function gala({client,pane,people,teams,games,history,mutate,launch,control,scores,notify,getState}){
   pane.append(el('h3','🏆 Gala de los Jefes'),el('p','Cread categorías, nominad candidatos, votad desde los móviles y anunciad el ganador. Las votaciones y los puntos son independientes. No se asignan premios automáticamente.','muted'));
+  cupGala({client,pane,control,notify,getState});
   let name=el('input');name.placeholder='Ej. Premio al más impuntual';name.maxLength=200;
   let nominees=el('textarea');nominees.placeholder='Un nominado por línea (2–12)';let seconds=el('input');seconds.type='number';seconds.min=0;seconds.max=900;seconds.value='60';
   const selector=choice([['','Añadir nominado'],...people.filter(x=>x.active!==false).map(p=>[p.name,p.name]),...teams.map(t=>[t.name,'Equipo: '+t.name])]);
