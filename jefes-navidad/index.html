@@ -21,9 +21,9 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <script src="game-catalog.js?v=sing-1"></script>
 <script src="team-draw.js?v=10.22"></script>
 <script src="remote-control.js?v=10.19"></script>
-<script src="central.js?v=10.19"></script>
+<script src="central.js?v=cup-gala-1"></script>
 <script src="phase3.js?v=3"></script>
-<script src="phase4.js?v=single-1"></script>
+<script src="phase4.js?v=cup-gala-1"></script>
 <script src="jj-banks.js?v=6.2"></script>
 <script src="sing-game.js?v=1"></script>
 <script src="jj-games.js?v=sing-1"></script>
@@ -160,6 +160,7 @@ function render(){
  const voting=['vote','quiz'].includes(state.kind),closed=state.phase==='closed';
  stage.append(el('div',closed?'RESULTADOS':voting?(state.kind==='quiz'?'QUIZ EN DIRECTO':'VOTACIÓN EN DIRECTO'):state.kind==='text'?'RESPUESTA ESCRITA':state.kind==='buzzer'?'PULSADOR COMPETITIVO':state.kind==='draw'?'SORTEO DE LOS JEFES':state.kind==='challenge'?'PRUEBA SORPRESA':'AVISO DE LOS JEFES','tag'),el('h2',state.title));
  if(mode==='tv'&&state.kind==='draw'){const draw=el('div',undefined,'show-draw');draw.append(el('div','✦','draw-orbit'),el('span','Los elegidos de los Jefes','eyebrow'),el('strong',state.body,'draw-name'));stage.append(draw)}
+ else if(mode==='tv'&&state.title==='🏆 Cuentacopas · Resumen de la cena'){const winner=el('div',undefined,'show-winner');for(const line of String(state.body||'').split('\n').filter(Boolean)){const p=el('p',line,'winner-name');p.style.fontSize='clamp(24px,4.2vw,64px)';winner.append(p)}stage.append(winner)}
  else if(mode==='tv'&&(state.title?.startsWith('🏆 ')||state.title?.startsWith('👑 GRAN FINAL'))){const winner=el('div',undefined,'show-winner');winner.append(el('div','♛','winner-crown'),el('p',state.body,'winner-name'));stage.append(winner)}
  else stage.append(el('p',state.body,'question'));
  if(!closed&&state.deadline){const t=el('div','','timer');t.id='timer';const track=el('div',null,'progress-track'),bar=el('div');bar.id='timerBar';track.append(bar);stage.append(t,track)}
