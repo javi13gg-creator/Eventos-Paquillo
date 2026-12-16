@@ -133,7 +133,7 @@ async function buildGala(ctx){
  all(()=>client.from('event_organizers').select('event_id,member_id').order('event_id').order('member_id')),
  all(()=>client.from('event_attendance').select('event_id,member_id,status').eq('status','yes').order('event_id').order('member_id')),
  all(()=>client.from('group_members').select('id,display_name').order('id')),
- all(()=>client.from('nav2_rounds').select('id,title,kind,options,results,correct,game_id,started_at,closed_at,body').eq('room',room).gte('started_at',start).not('closed_at','is',null).in('kind',['vote','quiz','challenge','text','buzzer','draw']).order('started_at').order('id')),
+ all(()=>{let q=client.from('nav2_rounds').select('id,title,kind,options,results,correct,game_id,started_at,closed_at,body').eq('room',room);if(room==='live')q=q.gte('started_at',start);return q.not('closed_at','is',null).in('kind',['vote','quiz','challenge','text','buzzer','draw']).order('started_at').order('id')}),
  client.rpc('nav_cuentacopas_gala',{p_close:false}).then(ck),
  client.from('nav2_workspace').select('data').eq('room',room).single().then(ck),
  client.from('nav6_session').select('completed').eq('room',room).maybeSingle().then(ck),
