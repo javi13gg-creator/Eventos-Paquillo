@@ -3,7 +3,7 @@ window.NavidadFinale=(()=>{
 'use strict';
 const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n};
 const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
-const table='nav_finale_items', start='2026-12-19T19:00:00Z', title='✦ PAQUILLO WRAPPED 2026 ✦';
+const table='nav_finale_items', start='2026-12-19T19:00:00Z', title='✦ PAQUILLO WRAPPED 2026 ✦', galaTitle='✦ GALA DE LOS JEFES 2026 ✦';
 const defaults=[
  ['intro','Bienvenida e intro','20:00','home'],['teams','Sorteo de equipos','','teams'],['games','Juegos y pruebas','','official'],['dinner','Cena','','cue'],['toast','Brindis de los Jefes','','cue'],['music','Juegos musicales','','official'],['gala','Gala de premios','','gala'],['wrapped','Paquillo Wrapped · gran final','','wrapped']
 ].map(([id,name,time,action])=>({id,name,time,action,status:'pending'}));
@@ -72,7 +72,7 @@ function drafts(ctx){
    const h=history.find(z=>z.game_id===x.id&&z.closed_at),w=winners(h),delivered=!!h&&x.deliveredRound===h.id;
    c.append(E('strong',x.name),E('p',h?(w.length?(delivered?'✓ Entregado: ':'Votado: ')+w.join(' · '):'Votación cerrada sin votos'):x.options.length>=2?'Lista para lanzar':'Pendiente de nominados','muted'),field('Premio',name),candidates,field('Nominados',opts),field('Segundos',seconds),btn('Guardar borrador',()=>store(edited()),notify));
    c.append(btn('Abrir votación',async()=>{const y=edited();if(y.options.length<2)throw Error('Añade al menos dos nominados');if(!confirm('¿Abrir la votación de '+y.name+'?'))return;await store(y);await launchRound(ctx,{kind:'vote',title:y.name,body:'Gala de los Jefes · vota por tu nominado favorito',options:y.options,seconds:y.seconds,points:0,game_id:y.id});ctx.go('direct')},notify,'primary'));
-   if(w.length)c.append(btn(delivered?'📺 Volver a proclamar':'📺 Proclamar resultado',async()=>{if(!confirm('¿Mostrar el premio en televisión?'))return;await launchRound(ctx,{kind:'announcement',title:'🏆 '+h.title,body:(w.length>1?'EMPATE · ':'GANADOR · ')+w.join(' · '),points:0,seconds:0});await store({...x,deliveredRound:h.id})},notify));
+   if(w.length)c.append(btn(delivered?'📺 Volver a proclamar':'📺 Proclamar resultado',async()=>{if(!confirm('¿Mostrar el premio en televisión?'))return;await showAward(ctx,'🏆 '+h.title,voteRanking(h),'votos');await store({...x,deliveredRound:h.id})},notify));
    c.append(btn('Quitar borrador',()=>{if(confirm('¿Quitar este borrador? El historial de votos se conserva.'))return commit(items.filter(z=>z.id!==x.id))},notify,'danger'));root.append(c)
   }
   root.append(btn('+ Preparar otro premio',()=>commit([...items,{id:'draft-'+crypto.randomUUID(),name:'Nuevo premio',options:[],seconds:45}]),notify,'primary'))
@@ -80,7 +80,37 @@ function drafts(ctx){
  root.append(E('p','Cargando premios…'));void reload().catch(e=>{root.textContent=e.message;notify(e.message)});
 }
 async function all(make){const out=[];for(let i=0;;i+=500){const batch=ck(await make().range(i,i+499));out.push(...batch);if(batch.length<500)return out}}
-function topLinks(links,names){const map=new Map();for(const id of new Set(links.map(l=>l.member_id))){const n=new Set(links.filter(l=>l.member_id===id).map(l=>l.event_id)).size;if(n&&names.has(id))map.set(id,n)}const max=Math.max(0,...map.values());return {n:max,names:[...map].filter(([,n])=>n===max).map(([id])=>names.get(id)).sort((a,b)=>a.localeCompare(b,'es'))}}
+// Competition ranking: ties share the same position; never invent a tie-breaker.
+function rankRows(rows){
+ const sorted=rows.filter(x=>x.name&&Number.isFinite(x.n)).sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'es'));
+ return sorted.map((x,i)=>({...x,rank:i&&x.n===sorted[i-1].n?sorted.findIndex(y=>y.n===x.n)+1:i+1})).filter(x=>x.rank<=5);
+}
+function rankLinks(links,names){
+ const grouped=new Map();for(const l of links){if(!names.has(l.member_id))continue;if(!grouped.has(l.member_id))grouped.set(l.member_id,new Set());grouped.get(l.member_id).add(l.event_id)}
+ return rankRows([...grouped].map(([id,v])=>({name:names.get(id),n:v.size})));
+}
+function voteRanking(h){
+ if(!h?.closed_at||!Array.isArray(h.options)||!Array.isArray(h.results)||h.options.length!==h.results.length)return [];
+ const values=h.results.map(Number);if(values.some(n=>!Number.isFinite(n)||n<0)||!values.some(n=>n>0))return [];
+ return rankRows(h.options.map((name,i)=>({name:String(name),n:values[i]})));
+}
+function podiumSlide(headline,rows,unit,pending='Pendiente de resultado'){
+ const top=rows.filter(x=>x.rank<=5);
+ return {k:'podium',headline,rows:top,unit,body:top.length?'':pending,quip:''};
+}
+function podiumView(slide){
+ const root=E('div',null,'jj-podium-view');
+ if(!slide.rows?.length){root.append(E('div','⏳','jj-podium-pending-icon'),E('strong',slide.body||'Pendiente de resultado','jj-podium-pending'));return root}
+ const podium=E('div',null,'jj-podium-top'),lower=E('div',null,'jj-podium-lower');
+ for(const rank of [2,1,3]){
+  const group=slide.rows.filter(x=>x.rank===rank),card=E('div',null,'jj-podium-place rank-'+rank);
+  card.append(E('div',['','🥇','🥈','🥉'][rank],'jj-podium-medal'),E('strong',group.length?group.map(x=>x.name).join(' · '):'—','jj-podium-name'));
+  if(group.length)card.append(E('div',group[0].n+' '+slide.unit,'jj-podium-value'));
+  card.append(E('div',rank+'º','jj-podium-step'));podium.append(card);
+ }
+ for(const rank of [4,5]){const group=slide.rows.filter(x=>x.rank===rank);if(group.length){const line=E('div',null,'jj-podium-small');line.append(E('b',rank+'º'),E('span',group.map(x=>x.name).join(' · ')),E('small',group[0].n+' '+slide.unit));lower.append(line)}}
+ root.append(podium);if(lower.children.length)root.append(lower);return root;
+}
 async function yearPlans(client){
  return all(()=>client.from('group_events').select('id,title,event_date,status,poster_url,category,description').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id'));
 }
@@ -114,14 +144,14 @@ async function buildGala(ctx){
  const results=[],awards=[],add=(arr,k,headline,body,quip,extra={})=>arr.push({k,headline,body,quip,...extra});
  const names=new Map(members.map(m=>[m.id,m.display_name]));
  const ids=new Set(events.map(e=>e.id));
- const o=topLinks(org.filter(l=>ids.has(l.event_id)),names),a=topLinks(att.filter(l=>ids.has(l.event_id)),names);
- if(o.n)add(awards,'award','👑 Motor de Paquillo 2026',o.names.join(' · ')+' · '+o.n+' planes organizados','Crear el plan es fácil. Conseguir que todos contesten, no.');
- if(a.n)add(awards,'award','🙋 Siempre se apunta',a.names.join(' · ')+' · '+a.n+' confirmaciones «Voy»','Confirmar no es teletransportarse: son respuestas registradas.');
- const awardIds=new Set([...(draftRow?.data?.items||awardDefaults).map(x=>x.id),...(libRow.data?.games||[]).filter(g=>g.gala).map(g=>g.id)]);
- const awarded=new Set();
+ awards.push(podiumSlide('👑 Motor de Paquillo 2026',rankLinks(org.filter(l=>ids.has(l.event_id)),names),'planes','Sin planes organizados registrados'),podiumSlide('🙋 Siempre se apunta',rankLinks(att.filter(l=>ids.has(l.event_id)),names),'confirmaciones','Sin confirmaciones registradas'));
+ const categories=new Map([...(draftRow?.data?.items||awardDefaults).map(x=>[x.id,x.name]),...(libRow?.data?.games||[]).filter(g=>g.gala).map(g=>[g.id,g.title])]);
+ for(const h of rounds)if(h.kind==='vote'&&String(h.game_id||'').startsWith('draft-')&&!categories.has(h.game_id))categories.set(h.game_id,h.title);
+ const awardIds=new Set(categories.keys());
+ for(const [id,label] of categories){const h=[...rounds].reverse().find(x=>x.kind==='vote'&&x.game_id===id);awards.push(podiumSlide('🏆 '+label,voteRanking(h),'votos',h?'Votación cerrada sin votos':'Pendiente de votación'));}
  for(const h of [...rounds].reverse()){
   if(h.kind==='vote'&&(awardIds.has(h.game_id)||String(h.game_id||'').startsWith('draft-'))){
-   if(awarded.has(h.game_id))continue;awarded.add(h.game_id);const w=winners(h);add(awards,'award','🏆 '+h.title,w.length?w.join(' · '):'Sin ganador registrado','La democracia paquillera ha hablado.');continue;
+   continue;
   }
   let body='Prueba finalizada';
   if(h.kind==='vote'){const w=winners(h);body=w.length?'Opción más votada: '+w.join(' · '):'Sin votos registrados'}
@@ -131,34 +161,65 @@ async function buildGala(ctx){
   else if(h.kind==='draw')body='Sorteo realizado';
   add(results,'result',h.title,body,'Lo importante era participar. Eso dijeron los que perdieron.');
  }
- if(cup?.closed){const medal=['','🥇','🥈','🥉'];const podium=[1,2,3].map(n=>{const p=cup.results.filter(x=>x.rank===n);return p.length?medal[n]+' '+p.map(x=>x.name).join(' · '):''}).filter(Boolean);if(podium.length)add(awards,'award','🍻 Cuentacopas · resumen de la cena',podium.join('\n'),'Un recuerdo del recuento registrado. ¡Lo importante es cuidarnos!')}
+ awards.push(podiumSlide('🍻 Cuentacopas · resumen de la cena',cup?.closed?rankRows((cup.results||[]).map(x=>({name:x.name,n:Number(x.count)}))):[],'registros',cup?.closed?'Sin registros':'Pendiente de cierre del recuento'));
  const data=workspace.data||{},ledger=(data.ledger||[]);
  for(const [kind,group,label] of [['person',(data.participants||[]).filter(p=>p.active!==false),'👑 Ganador individual'],['team',data.teams||[],'🏆 Equipo ganador']]){
   const sorted=group.map(x=>({name:x.name,n:ledger.reduce((n,e)=>n+(((e.target===kind&&e.target_id===x.id)||(kind==='team'&&e.target==='person'&&e.team_id===x.id))?Number(e.delta)||0:0),0)})).sort((a,b)=>b.n-a.n);
-  if(sorted.length&&sorted.some(x=>x.n!==0))add(awards,'award',label,sorted.filter(x=>x.n===sorted[0].n).map(x=>x.name).join(' · ')+' · '+sorted[0].n+' puntos','Los puntos son reales. Las excusas también.');
+  awards.push(podiumSlide(label,sorted.some(x=>x.n!==0)?rankRows(sorted):[],'puntos','Pendiente de puntuaciones de la noche'));
  }
  if(official?.completed?.length){const labels=official.completed.map(id=>catalog.find(c=>c.id===id)?.title||id);add(results,'result','🎮 Juegos oficiales completados',labels.join(' · '),'El comité de competición sigue estudiando las reclamaciones.')}
  return [...awards,...results];
 }
+function galaKey(state){return state?.phase==='open'&&state.title===galaTitle&&/^gala:[a-f0-9-]+$/.test(String(state.body))?state.body:null}
+async function launchGala(ctx,slides){
+ const key='gala:'+crypto.randomUUID(),now=new Date().toISOString();
+ await save(ctx.client,ctx.room,key,{slides,demo:false,gala:true,created_at:now,playback:{index:0,paused:true,at:now}},null);
+ await launchRound(ctx,{kind:'announcement',title:galaTitle,body:key,seconds:0,points:0});
+ ctx.notify('✓ Gala enviada a televisión');
+}
+async function showAward(ctx,headline,rows,unit){
+ await launchGala(ctx,[podiumSlide(headline,rows,unit)]);
+}
 function galaResults(ctx){
- const {pane,notify}=ctx,root=E('section',null,'central-item');pane.append(root);
- const status=E('p','Carga los datos cuando quieras preparar o actualizar los resultados.','muted'),list=E('div',null,'stack');
- const refresh=btn('↻ Cargar resultados y rankings reales',async()=>{
-  status.textContent='Recopilando resultados…';list.replaceChildren();
+ const {client,room,pane,notify}=ctx,root=E('section',null,'central-item');pane.append(root);
+ const status=E('p','Puedes lanzar la gala aunque queden votaciones pendientes.','muted'),list=E('div',null,'stack'),remote=E('div',null,'stack'),remoteStatus=E('p','Sin gala en TV.','muted');
+ let busy=false;
+ async function load(){
+  status.textContent='Recopilando resultados…';
   try{
-   const slides=await buildGala(ctx);
-   status.textContent=slides.length?slides.length+' resultados y premios disponibles. Cada uno se proclama por separado.':'Todavía no hay resultados para mostrar.';
+   const slides=await buildGala(ctx);list.replaceChildren();
+   const pending=slides.filter(s=>s.k==='podium'&&!s.rows.length).length;
+   status.textContent=slides.length+' escenas · '+pending+' premios pendientes.';
    for(const s of slides){
     const c=E('div',null,'central-item');
-    c.append(E('strong',s.headline),E('p',s.body,'muted'),btn('📺 Mostrar en TV',async()=>{
-     if(!confirm('¿Mostrar «'+s.headline+'» en televisión?'))return;
-     await launchRound(ctx,{kind:'announcement',title:s.headline,body:s.body,seconds:0,points:0});
-     notify('✓ Resultado enviado a TV');
-    },notify,'primary'));list.append(c);
+    c.append(E('strong',s.headline));if(s.k==='podium')c.append(podiumView(s));else c.append(E('p',s.body,'muted'));
+    c.append(btn('📺 Mostrar en TV',async()=>{if(confirm('¿Mostrar «'+s.headline+'» en televisión?'))await launchGala(ctx,[s]);await refreshRemote()},notify,'primary'));list.append(c);
    }
+   return slides;
   }catch(e){status.textContent='No se pudieron cargar los resultados: '+e.message;throw e}
- },notify);
- root.append(E('h3','📊 Resultados y rankings de la gala'),E('p','Premios del año, resultados de los juegos de la noche y clasificaciones. Se muestran aquí, separados del Wrapped de recuerdos. No se modifican votos ni puntos.','muted'),status,refresh,list);
+ }
+ async function refreshRemote(){
+  const key=galaKey(ctx.getState?.());if(!key){remoteStatus.textContent='Sin gala en TV.';controls.forEach(b=>b.disabled=true);return}
+  const d=(await read(client,room,key))?.data;if(!d?.slides?.length)return;
+  const i=position(d);remoteStatus.textContent=(i+1)+' / '+d.slides.length+' · '+d.slides[i].headline;controls.forEach(b=>b.disabled=false);
+ }
+ async function move(action){
+  if(busy)return;busy=true;
+  try{
+   const key=galaKey(ctx.getState?.());if(!key)throw Error('No hay gala activa');
+   const row=await read(client,room,key),d=row?.data;if(!d?.slides?.length)throw Error('Gala no disponible');
+   if(action==='finish'){if(!confirm('¿Cerrar la gala para continuar con los juegos o votaciones?'))return;const ok=await ctx.control('close');if(ok!==true)throw Error('No se pudo cerrar');await ctx.control('idle');return}
+   let index=position(d),slides=d.slides;
+   if(action==='prev')index=Math.max(0,index-1);
+   if(action==='next')index=Math.min(slides.length-1,index+1);
+   if(action==='refresh'){const next=await buildGala(ctx);const current=slides[index];if(slides.length===1){const updated=next.find(s=>s.headline===current.headline);slides=updated?[updated]:slides;index=0}else{slides=next;index=Math.max(0,slides.findIndex(s=>s.headline===current.headline))}}
+   await save(client,room,key,{...d,slides,playback:{index,paused:true,at:new Date().toISOString()}},row);
+  }finally{busy=false;await refreshRemote()}
+ }
+ const controls=[['⏮ Anterior','prev'],['⏭ Siguiente','next'],['↻ Actualizar resultados en TV','refresh'],['■ Cerrar gala / votar','finish']].map(([label,action])=>btn(label,()=>move(action),notify,action==='finish'?'danger':undefined));
+ controls.forEach(b=>b.disabled=true);const bar=E('div',null,'buttons');bar.append(...controls);remote.append(E('h4','Control de gala'),remoteStatus,bar);
+ root.append(E('h3','📊 Resultados y rankings de la gala'),E('p','Podios con los cinco primeros. Los premios sin votación cerrada se muestran como pendientes. Avanza manualmente desde el móvil. Para votar, cierra la gala y vuelve a lanzarla con los resultados actualizados.','muted'),status,btn('📺 Lanzar gala completa',async()=>{if(!confirm('¿Lanzar la gala con los resultados disponibles?'))return;await launchGala(ctx,await load());await refreshRemote()},notify,'primary'),btn('↻ Cargar resultados y rankings reales',load,notify),remote,list);
+ let polling=false;const timer=setInterval(async()=>{if(!root.isConnected){clearInterval(timer);return}if(busy||polling||document.hidden)return;polling=true;try{await refreshRemote()}catch(e){remoteStatus.textContent=e.message}finally{polling=false}},1500);void refreshRemote().catch(e=>{remoteStatus.textContent=e.message});
 }
 const demoTitle='✦ PAQUILLO WRAPPED 2026 · ENSAYO ✦';
 const duration=s=>['image','christmas','plan'].includes(s.k)?7000:6000;
@@ -216,14 +277,15 @@ function wrapped(ctx){
  let polling=false;const tick=async()=>{if(!root.isConnected){clearInterval(timer);return}if(polling||busy||document.hidden)return;polling=true;try{await refreshRemote()}catch(e){remoteStatus.textContent=e.message}finally{polling=false}};const timer=setInterval(tick,2000);void tick();
 }
 function tv({client,room,stage,state}){
- const key=String(state.body||'');if(![title,demoTitle].includes(state.title)||!/^wrapped:[a-f0-9-]+$/.test(key)||state.phase!=='open')return false;
+ const key=String(state.body||''),isGala=!!galaKey(state);if(!isGala&&(![title,demoTitle].includes(state.title)||!/^wrapped:[a-f0-9-]+$/.test(key)||state.phase!=='open'))return false;
  const wrap=E('div',null,'paqui-wrapped-tv');Object.assign(wrap.style,{width:'100%',height:'100%',minHeight:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'1vh',overflow:'hidden',textAlign:'center',color:'#fff1d2'});
- stage.append(wrap);wrap.append(E('p','Preparando Paquillo Wrapped…'));let blobUrl='',slideToken=0,last=-1,busy=false,row=null,lastRead=0;
+ stage.append(wrap);wrap.append(E('p',isGala?'Preparando la gala…':'Preparando Paquillo Wrapped…'));let blobUrl='',slideToken=0,last=-1,busy=false,row=null,lastRead=0;
  const observer=new MutationObserver(()=>{if(!wrap.isConnected){clearInterval(timer);if(blobUrl)URL.revokeObjectURL(blobUrl);observer.disconnect()}});observer.observe(stage,{childList:true});
  async function show(s,i,n,demo){
   const token=++slideToken;if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=''}wrap.replaceChildren();
-  const kicker=E('small',demo?'✦ PAQUILLO WRAPPED · ENSAYO ✦':'✦ PAQUILLO WRAPPED · 2026 ✦');kicker.style.cssText='color:#e8c981;font-size:clamp(12px,1.8vw,25px);letter-spacing:.18em';
+  const kicker=E('small',isGala?'✦ GALA DE LOS JEFES · 2026 ✦':demo?'✦ PAQUILLO WRAPPED · ENSAYO ✦':'✦ PAQUILLO WRAPPED · 2026 ✦');kicker.style.cssText='color:#e8c981;font-size:clamp(12px,1.8vw,25px);letter-spacing:.18em';
   const h=E('h2',s.headline);h.style.cssText='color:#ffe1a0;font-size:clamp(24px,4.2vw,68px);line-height:1.05;margin:0;max-width:95%;overflow-wrap:anywhere';wrap.append(kicker,h);
+  if(s.k==='podium'){wrap.append(podiumView(s),E('small',(i+1)+' / '+n));return}
   if(['image','christmas'].includes(s.k)){const img=E('img');img.alt=s.headline;img.style.cssText='display:block;width:auto;max-width:90%;height:auto;max-height:46vh;min-height:0;object-fit:contain';img.onerror=()=>{img.replaceWith(E('small','Imagen no disponible'))};wrap.append(img);
    if(s.k==='image')img.src=s.src;else{try{const blob=ck(await client.storage.from('paquillo-christmas').download(s.path));if(!wrap.isConnected||token!==slideToken)return;blobUrl=URL.createObjectURL(blob);img.src=blobUrl}catch(_){if(img.isConnected)img.replaceWith(E('small','Christmas no disponible'))}}
   }
@@ -231,9 +293,9 @@ function tv({client,room,stage,state}){
  }
  async function tick(){
   if(!wrap.isConnected||busy)return;busy=true;
-  try{if(!row||Date.now()-lastRead>1200){row=await read(client,room,key);lastRead=Date.now()}const d=row?.data;if(!d?.slides?.length)throw Error('Resumen no disponible');const i=position(d);if(i!==last){last=i;await show(d.slides[i],i,d.slides.length,d.demo)}}catch(e){if(wrap.isConnected&&!row)wrap.textContent='No se pudo mostrar Wrapped: '+e.message}finally{busy=false}
+  try{if(!row||Date.now()-lastRead>1200){row=await read(client,room,key);lastRead=Date.now()}const d=row?.data;if(!d?.slides?.length)throw Error('Resumen no disponible');const i=position(d);const signature=i+':'+JSON.stringify(d.slides[i]);if(signature!==last){last=signature;await show(d.slides[i],i,d.slides.length,d.demo)}}catch(e){if(wrap.isConnected&&!row)wrap.textContent='No se pudo mostrar Wrapped: '+e.message}finally{busy=false}
  }
  const timer=setInterval(tick,400);void tick();return true;
 }
-return {schedule,drafts,galaResults,wrapped,tv};
+return {schedule,drafts,galaResults,wrapped,tv,showAward,rankRows,voteRanking};
 })();
