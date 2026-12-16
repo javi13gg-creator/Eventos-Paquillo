@@ -80,10 +80,10 @@ function drafts(ctx){
  root.append(E('p','Cargando premios…'));void reload().catch(e=>{root.textContent=e.message;notify(e.message)});
 }
 async function all(make){const out=[];for(let i=0;;i+=500){const batch=ck(await make().range(i,i+499));out.push(...batch);if(batch.length<500)return out}}
-// Competition ranking: ties share the same position; never invent a tie-breaker.
+// Dense ranking: ties share a podium step, with no gaps in the next positions.
 function rankRows(rows){
  const sorted=rows.filter(x=>x.name&&Number.isFinite(x.n)).sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'es'));
- return sorted.map((x,i)=>({...x,rank:i&&x.n===sorted[i-1].n?sorted.findIndex(y=>y.n===x.n)+1:i+1})).filter(x=>x.rank<=5);
+ let rank=0,last;return sorted.map(x=>{if(rank===0||x.n!==last){rank++;last=x.n}return {...x,rank}}).filter(x=>x.rank<=5);
 }
 function rankLinks(links,names){
  const grouped=new Map();for(const l of links){if(!names.has(l.member_id))continue;if(!grouped.has(l.member_id))grouped.set(l.member_id,new Set());grouped.get(l.member_id).add(l.event_id)}
@@ -104,7 +104,7 @@ function podiumView(slide){
  const podium=E('div',null,'jj-podium-top'),lower=E('div',null,'jj-podium-lower');
  for(const rank of [2,1,3]){
   const group=slide.rows.filter(x=>x.rank===rank),card=E('div',null,'jj-podium-place rank-'+rank);
-  card.append(E('div',['','🥇','🥈','🥉'][rank],'jj-podium-medal'),E('strong',group.length?group.map(x=>x.name).join(' · '):'—','jj-podium-name'));
+  card.append(E('div',['','🥇','🥈','🥉'][rank],'jj-podium-medal'));const names=E('strong',null,'jj-podium-name');if(group.length){for(const x of group)names.append(E('span',x.name));}else names.textContent='—';if(group.length>1)names.classList.add('jj-podium-tied');card.append(names);
   if(group.length)card.append(E('div',group[0].n+' '+slide.unit,'jj-podium-value'));
   card.append(E('div',rank+'º','jj-podium-step'));podium.append(card);
  }
@@ -129,11 +129,11 @@ async function build(ctx){
 async function buildGala(ctx){
  const {client,room}=ctx;
  const sources=await Promise.allSettled([
- all(()=>client.from('group_events').select('id').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id')),
+ all(()=>client.from('group_events').select('id,title').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id')),
  all(()=>client.from('event_organizers').select('event_id,member_id').order('event_id').order('member_id')),
  all(()=>client.from('event_attendance').select('event_id,member_id,status').eq('status','yes').order('event_id').order('member_id')),
  all(()=>client.from('group_members').select('id,display_name').order('id')),
- all(()=>{let q=client.from('nav2_rounds').select('id,title,kind,options,results,correct,game_id,started_at,closed_at,body').eq('room',room);if(room==='live')q=q.gte('started_at',start);return q.not('closed_at','is',null).in('kind',['vote','quiz','challenge','text','buzzer','draw']).order('started_at').order('id')}),
+ all(()=>{let q=client.from('nav2_rounds').select('id,title,kind,options,results,correct,game_id,started_at,closed_at,body').eq('room',room);if(room==='live')q=q.gte('started_at',start);return q.not('closed_at','is',null).in('kind',['vote','quiz','challenge','text','buzzer']).order('started_at').order('id')}),
  client.rpc('nav_cuentacopas_gala',{p_close:false}).then(ck),
  client.from('nav2_workspace').select('data').eq('room',room).maybeSingle().then(ck),
  client.from('nav6_session').select('completed').eq('room',room).maybeSingle().then(ck),
@@ -155,16 +155,15 @@ async function buildGala(ctx){
  const awardIds=new Set(categories.keys());
  for(const [id,label] of categories){const h=[...rounds].reverse().find(x=>x.kind==='vote'&&x.game_id===id);awards.push(podiumSlide('🏆 '+label,voteRanking(h),'votos',unavailable(4)?'Votación no disponible · actualiza los resultados':h?'Votación cerrada sin votos':'Pendiente de votación'));}
  for(const h of [...rounds].reverse()){
+  if(h.kind==='draw')continue;
   if(h.kind==='vote'&&(awardIds.has(h.game_id)||String(h.game_id||'').startsWith('draft-'))){
    continue;
   }
-  let body='Prueba finalizada';
-  if(h.kind==='vote'){const w=winners(h);body=w.length?'Opción más votada: '+w.join(' · '):'Sin votos registrados'}
-  else if(h.kind==='quiz'){const correct=h.options?.[h.correct];body=correct!=null?'Respuesta correcta: '+correct:'Quiz finalizado'}
-  else if(h.kind==='challenge')body='Prueba presencial completada';
-  else if(h.kind==='buzzer')body=Array.isArray(h.results)&&h.results[0]?'Resultado: '+String(h.results[0]):'Pulsador finalizado';
-  else if(h.kind==='draw')body='Sorteo realizado';
-  add(results,'result',h.title,body,'Lo importante era participar. Eso dijeron los que perdieron.');
+  let body='';
+  if(h.kind==='vote'){const w=winners(h);if(w.length)body='Opción más votada: '+w.join(' · ')}
+  else if(h.kind==='quiz'){const correct=h.options?.[h.correct];if(correct!=null&&Array.isArray(h.results)&&h.results.some(x=>Number(x)>0))body='Respuesta correcta: '+correct}
+  else if(h.kind==='buzzer'&&Array.isArray(h.results)&&h.results[0])body='Resultado: '+String(h.results[0]);
+  if(body)add(results,'result',h.title,body,'');
  }
  awards.push(podiumSlide('🍻 Cuentacopas · resumen de la cena',cup?.closed?rankRows((cup.results||[]).map(x=>({name:x.name,n:Number(x.count)}))):[],'registros',unavailable(5)?'Recuento no disponible · actualiza los resultados':cup?.closed?'Sin registros':'Pendiente de cierre del recuento'));
  const data=workspace.data||{},ledger=(data.ledger||[]);
@@ -172,8 +171,9 @@ async function buildGala(ctx){
   const sorted=group.map(x=>({name:x.name,n:ledger.reduce((n,e)=>n+(((e.target===kind&&e.target_id===x.id)||(kind==='team'&&e.target==='person'&&e.team_id===x.id))?Number(e.delta)||0:0),0)})).sort((a,b)=>b.n-a.n);
   awards.push(podiumSlide(label,sorted.some(x=>x.n!==0)?rankRows(sorted):[],'puntos',unavailable(6)?'Puntuaciones no disponibles · actualiza los resultados':'Pendiente de puntuaciones de la noche'));
  }
- if(official?.completed?.length){const labels=official.completed.map(id=>catalog.find(c=>c.id===id)?.title||id);add(results,'result','🎮 Juegos oficiales completados',labels.join(' · '),'El comité de competición sigue estudiando las reclamaciones.')}
- const slides=[...awards,...results];if(failed.length)slides.unavailable=failed;return slides;
+ const slides=[...awards,...results];if(failed.length)slides.unavailable=failed;
+ if(!unavailable(0,1,3)){const linked=new Set(org.filter(l=>ids.has(l.event_id)&&names.has(l.member_id)).map(l=>l.event_id));slides.organizerAudit={total:events.length,assigned:linked.size,missing:events.filter(e=>!linked.has(e.id)).map(e=>e.title||e.id)};}
+ return slides;
 }
 function galaKey(state){return state?.phase==='open'&&state.title===galaTitle&&/^gala:[a-f0-9-]+$/.test(String(state.body))?state.body:null}
 async function launchGala(ctx,slides){
@@ -195,6 +195,7 @@ function galaResults(ctx){
    const slides=await buildGala(ctx);list.replaceChildren();
    const pending=slides.filter(s=>s.k==='podium'&&!s.rows.length).length;
    status.textContent=slides.length+' escenas · '+pending+' premios pendientes.'+(slides.unavailable?.length?' Fuentes no disponibles: '+slides.unavailable.join(', ')+'. Puedes lanzar los resultados disponibles.':'');
+   if(slides.organizerAudit){const a=slides.organizerAudit;list.append(E('p','Organizadores 2026: '+a.assigned+' de '+a.total+' planes con organizador asignado.'+(a.missing.length?' Sin asignar: '+a.missing.join(' · ')+'.':''),'muted'));}
    for(const s of slides){
     const c=E('div',null,'central-item');
     c.append(E('strong',s.headline));if(s.k==='podium')c.append(podiumView(s));else c.append(E('p',s.body,'muted'));
@@ -223,7 +224,7 @@ function galaResults(ctx){
  }
  const controls=[['⏮ Anterior','prev'],['⏭ Siguiente','next'],['↻ Actualizar resultados en TV','refresh'],['■ Cerrar gala / votar','finish']].map(([label,action])=>btn(label,()=>move(action),notify,action==='finish'?'danger':undefined));
  controls.forEach(b=>b.disabled=true);const bar=E('div',null,'buttons');bar.append(...controls);remote.append(E('h4','Control de gala'),remoteStatus,bar);
- root.append(E('h3','📊 Resultados y rankings de la gala'),E('p','Podios con los cinco primeros. Los premios sin votación cerrada se muestran como pendientes. Avanza manualmente desde el móvil. Para votar, cierra la gala y vuelve a lanzarla con los resultados actualizados.','muted'),status,btn('📺 Lanzar gala completa',async()=>{if(!confirm('¿Lanzar la gala con los resultados disponibles?'))return;await launchGala(ctx,await load());await refreshRemote()},notify,'primary'),btn('↻ Cargar resultados y rankings reales',load,notify),remote,list);
+ root.append(E('h3','📊 Resultados y rankings de la gala'),E('p','Podios con las cinco primeras posiciones; los empates comparten escalón y no dejan huecos. Los sorteos no aparecen. Los premios sin votación cerrada se muestran como pendientes. Avanza manualmente desde el móvil. Para votar, cierra la gala y vuelve a lanzarla con los resultados actualizados.','muted'),status,btn('📺 Lanzar gala completa',async()=>{if(!confirm('¿Lanzar la gala con los resultados disponibles?'))return;await launchGala(ctx,await load());await refreshRemote()},notify,'primary'),btn('↻ Cargar resultados y rankings reales',load,notify),remote,list);
  let polling=false;const timer=setInterval(async()=>{if(!root.isConnected){clearInterval(timer);return}if(busy||polling||document.hidden)return;polling=true;try{await refreshRemote()}catch(e){remoteStatus.textContent=e.message}finally{polling=false}},1500);void refreshRemote().catch(e=>{remoteStatus.textContent=e.message});
 }
 const demoTitle='✦ PAQUILLO WRAPPED 2026 · ENSAYO ✦';
