@@ -581,7 +581,7 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 .organizer-options label.paqui-member-choice:has(>input:checked){border-color:var(--ink);background:var(--bg)}
 .feature-form input:is([type="checkbox"],[type="radio"]),.f6-form input:is([type="checkbox"],[type="radio"]),.game-settings input:is([type="checkbox"],[type="radio"]),.organizer-options label.paqui-member-choice>input[type="checkbox"],.poll-option>input:is([type="checkbox"],[type="radio"]){appearance:auto;-webkit-appearance:auto;box-sizing:border-box;width:1.15rem;min-width:1.15rem;max-width:1.15rem;height:1.15rem;min-height:1.15rem;max-height:1.15rem;margin:0;padding:0;flex:0 0 1.15rem;align-self:center;justify-self:start;accent-color:var(--ink);cursor:pointer}
 .feature-form label:has(>input:is([type="checkbox"],[type="radio"])),.f6-form label:has(>input:is([type="checkbox"],[type="radio"])),.game-settings label:has(>input:is([type="checkbox"],[type="radio"])){display:flex;align-items:center;gap:.65rem;min-height:36px;text-align:left;cursor:pointer}
-.organizer-options label.paqui-member-choice{display:grid;min-height:44px}
+.organizer-options label.paqui-member-choice:has(>input[type="checkbox"]){display:grid;min-height:44px}
 .poll-option{align-items:center;gap:.65rem;min-height:36px;cursor:pointer}
 @media(max-width:600px){.organizer-options{grid-template-columns:minmax(0,1fr);max-height:min(350px,50vh)}}
 </style>
