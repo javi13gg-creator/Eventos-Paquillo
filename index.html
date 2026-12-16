@@ -1334,6 +1334,11 @@ showTab(location.hash.slice(1));
      if(r.status!=='draft'&&r.status!=='cancelled')window.PaquilloReacciones?.detail(body,id);
    }catch(e){body.innerHTML='<p class="form-msg">No se pudo cargar la ficha: '+esc(e.message)+'</p>';}
  }
+ function canEditPastAttendance(ev){
+   if(currentProfile?.role!=='admin'||!ev?.dbId)return false;
+   const todayMadrid=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const end=ev.endDate||ev.d?.[0];return ev.status==='completed'||(ev.status!=='cancelled'&&!!end&&end<todayMadrid);
+ }
  async function renderPastEvents(){
    const target=$id('pastEvents');if(!target)return;
    $id('pastEventAdmin').hidden=currentProfile?.role!=='admin';
@@ -1341,7 +1346,7 @@ showTab(location.hash.slice(1));
    const past=EV.filter(e=>e.status==='completed'||(e.d?.length&&new Date((e.endDate||e.d[0])+'T23:59:59')<new Date()&&e.status!=='cancelled')).sort((a,b)=>(b.d?.[0]||'').localeCompare(a.d?.[0]||''));
    const years=[...new Set(past.map(e=>e.y))].sort((a,b)=>b-a);$id('historyYear').innerHTML='<option value="all">Todos los años</option>'+years.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
    if(years.map(String).includes(previousYear))$id('historyYear').value=previousYear;
-   const draw=()=>{const q=String($id('historySearch').value||'').toLocaleLowerCase('es'),yr=$id('historyYear').value;const rows=past.filter(e=>(yr==='all'||String(e.y)===yr)&&[e.t,e.where,e.by,e.desc].join(' ').toLocaleLowerCase('es').includes(q));target.innerHTML=rows.map(e=>'<article class="history-event"><span><b>'+esc(e.t)+'</b><small>'+esc(e.when)+' · '+esc(e.where)+' · '+esc(e.by)+'</small></span><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn secondary" type="button" data-history-detail="'+esc(e.dbId)+'">Ver recuerdo</button>'+((currentProfile?.role==='admin'||e.createdBy===currentAuthUser?.id)&&e.dbId?'<button class="btn secondary" type="button" data-history-edit="'+esc(e.dbId)+'">✏️ Editar</button><button class="btn secondary" type="button" data-history-delete="'+esc(e.dbId)+'">Eliminar</button>':'')+'</div></article>').join('')||'<div class="empty">No hay planes que coincidan con la búsqueda.</div>';target.querySelectorAll('[data-history-detail]').forEach(b=>b.onclick=()=>openEventDetail(b.dataset.historyDetail));target.querySelectorAll('[data-history-edit]').forEach(b=>b.onclick=()=>openEventEditor(b.dataset.historyEdit));target.querySelectorAll('[data-history-delete]').forEach(b=>b.onclick=()=>deleteEvent(b.dataset.historyDelete));};
+   const draw=()=>{const q=String($id('historySearch').value||'').toLocaleLowerCase('es'),yr=$id('historyYear').value;const rows=past.filter(e=>(yr==='all'||String(e.y)===yr)&&[e.t,e.where,e.by,e.desc].join(' ').toLocaleLowerCase('es').includes(q));target.innerHTML=rows.map(e=>'<article class="history-event"><span><b>'+esc(e.t)+'</b><small>'+esc(e.when)+' · '+esc(e.where)+' · '+esc(e.by)+'</small></span><div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn secondary" type="button" data-history-detail="'+esc(e.dbId)+'">Ver recuerdo</button>'+((currentProfile?.role==='admin'||e.createdBy===currentAuthUser?.id)&&e.dbId?'<button class="btn secondary" type="button" data-history-edit="'+esc(e.dbId)+'">✏️ Editar</button>'+(canEditPastAttendance(e)?'<button class="btn secondary" type="button" data-history-attendance="'+esc(e.dbId)+'">👥 Editar asistentes</button>':'')+'<button class="btn secondary" type="button" data-history-delete="'+esc(e.dbId)+'">Eliminar</button>':'')+'</div></article>').join('')||'<div class="empty">No hay planes que coincidan con la búsqueda.</div>';target.querySelectorAll('[data-history-detail]').forEach(b=>b.onclick=()=>openEventDetail(b.dataset.historyDetail));target.querySelectorAll('[data-history-edit]').forEach(b=>b.onclick=()=>openEventEditor(b.dataset.historyEdit));target.querySelectorAll('[data-history-attendance]').forEach(b=>b.onclick=()=>openEventEditor(b.dataset.historyAttendance,true));target.querySelectorAll('[data-history-delete]').forEach(b=>b.onclick=()=>deleteEvent(b.dataset.historyDelete));};
    $id('historySearch').oninput=draw;$id('historyYear').onchange=draw;draw();
  }
  async function renderIdeas(){
@@ -1571,20 +1576,33 @@ showTab(location.hash.slice(1));
  }
  async function fetchEventForEdit(id){const {data,error}=await client.from('group_events').select('id,title,description,event_date,event_time,place,map_url,poster_url,photos_url,status,created_by').eq('id',id).single();if(error)throw error;if(!canManageEvent(data))throw new Error('Solo el creador del plan o un administrador pueden modificarlo.');return data;}
  function closeEventEditor(){const modal=$id('eventEditorBackdrop');if(modal)modal.remove();}
- async function openEventEditor(id){
+ async function openEventEditor(id,focusAttendance=false){
    let row;try{row=await fetchEventForEdit(id)}catch(err){alert('No se puede abrir el plan: '+err.message);return}
    closeEventEditor();const wrap=document.createElement('div');wrap.id='eventEditorBackdrop';wrap.className='event-editor-backdrop';
-   wrap.innerHTML='<section class="event-editor" role="dialog" aria-modal="true" aria-labelledby="eventEditorTitle"><h2 id="eventEditorTitle">✏️ Editar plan o viaje</h2><form id="eventEditorForm" class="feature-form"><label>Categoría<select name="category" id="editEventCategory"><option value="plan">📅 Plan</option><option value="trip">🧳 Viaje</option></select><small>Cambiar de categoría conserva las respuestas y los gastos.</small></label><label>Título<input name="title" required maxlength="140"></label><label>Descripción<textarea name="description" rows="3"></textarea></label><div class="form-row"><label>📅 Fecha de inicio<input name="event_date" type="date"></label><label>🕒 Hora de inicio<input name="event_time" type="time"></label></div><details id="editEventRange" class="paqui-date-range"><summary>➕ Fecha u hora de fin (opcional)</summary><p class="sub">Indica un día de regreso o una hora de finalización. Se aplica a todos los planes y viajes.</p><div class="form-row"><label>📅 Fecha de fin<input name="event_end_date" type="date"></label><label>🕒 Hora de fin<input name="event_end_time" type="time"></label></div></details><label>Lugar<input name="place" maxlength="160"></label><label>Enlace de ubicación<input name="map_url" type="url" placeholder="https://…"></label><label>Álbum de fotos<input name="photos_url" type="url" placeholder="https://photos.app.goo.gl/…"></label><div class="paqui-member-field">Organizadores <small>El creador del plan puede no ser organizador. Marca solo a quienes lo organizan.</small><details class="organizer-picker"><summary>Seleccionar organizadores</summary><div id="editEventOrganizers" class="organizer-options"></div></details></div><label>Cartel del evento<input name="poster_file" type="file" accept="image/png,image/jpeg,image/webp"><small>JPG, PNG o WEBP · máximo 8 MB.</small></label><div id="eventPosterCurrent"></div><label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" name="remove_poster" style="width:auto"> Quitar el cartel actual</label><div class="editor-actions"><button class="btn" type="submit">💾 Guardar cambios</button><button class="btn secondary" type="button" id="eventEditorCancel">Cancelar</button></div><p class="form-msg" id="eventEditorMsg" aria-live="polite"></p></form></section>';
+   wrap.innerHTML='<section class="event-editor" role="dialog" aria-modal="true" aria-labelledby="eventEditorTitle"><h2 id="eventEditorTitle">✏️ Editar plan o viaje</h2><form id="eventEditorForm" class="feature-form"><label>Categoría<select name="category" id="editEventCategory"><option value="plan">📅 Plan</option><option value="trip">🧳 Viaje</option></select><small>Cambiar de categoría conserva las respuestas y los gastos.</small></label><label>Título<input name="title" required maxlength="140"></label><label>Descripción<textarea name="description" rows="3"></textarea></label><div class="form-row"><label>📅 Fecha de inicio<input name="event_date" type="date"></label><label>🕒 Hora de inicio<input name="event_time" type="time"></label></div><details id="editEventRange" class="paqui-date-range"><summary>➕ Fecha u hora de fin (opcional)</summary><p class="sub">Indica un día de regreso o una hora de finalización. Se aplica a todos los planes y viajes.</p><div class="form-row"><label>📅 Fecha de fin<input name="event_end_date" type="date"></label><label>🕒 Hora de fin<input name="event_end_time" type="time"></label></div></details><label>Lugar<input name="place" maxlength="160"></label><label>Enlace de ubicación<input name="map_url" type="url" placeholder="https://…"></label><label>Álbum de fotos<input name="photos_url" type="url" placeholder="https://photos.app.goo.gl/…"></label><div class="paqui-member-field">Organizadores <small>El creador del plan puede no ser organizador. Marca solo a quienes lo organizan.</small><details class="organizer-picker"><summary>Seleccionar organizadores</summary><div id="editEventOrganizers" class="organizer-options"></div></details></div><div class="paqui-member-field" id="editAttendanceField" hidden>Asistentes reales <small>Los marcados constan como «Voy». Marca a quienes faltan o desmarca a quien no asistió; los demás conservarán su respuesta anterior. No se asignará XP.</small><details id="editAttendanceDetails" class="organizer-picker"><summary id="editAttendanceSummary">Seleccionar asistentes</summary><div id="editEventAttendees" class="organizer-options"></div></details></div><label>Cartel del evento<input name="poster_file" type="file" accept="image/png,image/jpeg,image/webp"><small>JPG, PNG o WEBP · máximo 8 MB.</small></label><div id="eventPosterCurrent"></div><label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" name="remove_poster" style="width:auto"> Quitar el cartel actual</label><div class="editor-actions"><button class="btn" type="submit">💾 Guardar cambios</button><button class="btn secondary" type="button" id="eventEditorCancel">Cancelar</button></div><p class="form-msg" id="eventEditorMsg" aria-live="polite"></p></form></section>';
    document.body.append(wrap);const f=$id('eventEditorForm');['title','description','event_date','event_time','place','map_url','photos_url'].forEach(k=>{if(f.elements[k])f.elements[k].value=row[k]||''});
    const knownEvent=EV.find(e=>String(e.dbId)===String(id));
+   const editableAttendance=canEditPastAttendance(knownEvent||{dbId:id,status:row.status,d:row.event_date?[row.event_date]:[]});
+   let initialAttendees=null;
+   const saveButton=f.querySelector('button[type="submit"]');saveButton.disabled=true;
    f.elements.category.value=knownEvent?.category||'plan';
    f.elements.event_end_date.value=knownEvent?.endDate||'';
    f.elements.event_end_time.value=String(knownEvent?.endTime||'').slice(0,5);
    $id('editEventRange').open=!!(knownEvent?.endDate||knownEvent?.endTime);
-   try{const {data:links,error}=await client.from('event_organizers').select('member_id').eq('event_id',id);if(error)throw error;await loadActiveOrganizerMembers($id('editEventOrganizers'),(links||[]).map(x=>x.member_id),false);}catch(err){$id('eventEditorMsg').textContent='No se pudieron cargar los organizadores: '+err.message;}
+   try{const {data:links,error}=await client.from('event_organizers').select('member_id').eq('event_id',id);if(error)throw error;await loadActiveOrganizerMembers($id('editEventOrganizers'),(links||[]).map(x=>x.member_id),false);
+     if(editableAttendance){
+       $id('editAttendanceField').hidden=false;
+       const {data:att,error:attError}=await client.from('event_attendance').select('member_id').eq('event_id',id).eq('status','yes');if(attError)throw attError;
+       const picker=$id('editEventAttendees');await loadActiveOrganizerMembers(picker,(att||[]).map(x=>x.member_id),false,' (tú)');
+       initialAttendees=new Set(selectedOrganizerIds(picker));
+       const updateSummary=()=>{$id('editAttendanceSummary').textContent='Seleccionar asistentes · '+selectedOrganizerIds(picker).length+' marcados';};picker.addEventListener('change',updateSummary);updateSummary();$id('editAttendanceDetails').open=focusAttendance;
+     }
+     saveButton.disabled=false;
+   }catch(err){$id('eventEditorMsg').textContent='No se pudieron cargar los miembros. Cierra y vuelve a abrir el editor: '+err.message;}
+   if(focusAttendance&&editableAttendance)$id('editAttendanceField').scrollIntoView({block:'center',behavior:'smooth'});
    $id('eventPosterCurrent').innerHTML=row.poster_url?'<img class="poster-preview" src="'+esc(row.poster_url)+'" alt="Cartel actual"><small>Cartel actual</small>':'';
    $id('eventEditorCancel').onclick=closeEventEditor;wrap.addEventListener('click',e=>{if(e.target===wrap)closeEventEditor()});
-   f.onsubmit=async ev=>{ev.preventDefault();const btn=f.querySelector('button[type="submit"]'),msg=$id('eventEditorMsg'),fd=new FormData(f);btn.disabled=true;msg.textContent='Guardando…';
+   f.onsubmit=async ev=>{ev.preventDefault();const btn=f.querySelector('button[type="submit"]'),msg=$id('eventEditorMsg'),fd=new FormData(f);if(btn.disabled)return;btn.disabled=true;msg.textContent='Guardando…';
      try{await fetchEventForEdit(id);const range=paquiEventRange(fd);
        const patch={title:String(fd.get('title')).trim(),description:String(fd.get('description')||'').trim()||null,
          event_date:range.event_date,event_time:range.event_time,
@@ -1602,6 +1620,10 @@ showTab(location.hash.slice(1));
        const {error}=await client.from('group_events').update(patch).eq('id',id);if(error)throw error;
        const organizerSelect=$id('editEventOrganizers');
        await saveEventOrganizers(id,[...new Set(selectedOrganizerIds(organizerSelect))]);
+       if(initialAttendees!==null){
+         const chosen=new Set(selectedOrganizerIds($id('editEventAttendees'))),add=[...chosen].filter(x=>!initialAttendees.has(x)),remove=[...initialAttendees].filter(x=>!chosen.has(x));
+         if(add.length||remove.length){const {error:attendanceError}=await client.rpc('paqui_edit_past_attendance',{p_event_id:id,p_add:add,p_remove:remove});if(attendanceError)throw attendanceError;initialAttendees=chosen;}
+       }
        closeEventEditor();await loadEventsFromDatabase();await renderTrips();await renderPastEvents();await renderOrganizerRanking();alert('Plan o viaje actualizado correctamente.');
      }catch(err){msg.textContent='No se pudieron guardar los cambios: '+err.message;btn.disabled=false;}
    };
@@ -1640,12 +1662,12 @@ showTab(location.hash.slice(1));
    const {error}=await client.from('group_events').delete().eq('id',id);if(error){alert('No se pudo eliminar el plan: '+error.message);return;}
    await loadEventsFromDatabase();await renderPastEvents();await renderOrganizerRanking();alert('Plan eliminado.');
  }
- async function loadActiveOrganizerMembers(container, selectedIds=[], selectCreatorByDefault=false){
+ async function loadActiveOrganizerMembers(container, selectedIds=[], selectCreatorByDefault=false,selfLabel=' (tú, creador del plan)'){
    const {data,error}=await client.from('group_members').select('id,display_name,auth_user_id').eq('is_active',true).order('display_name');
    if(error)throw error;
    const members=data||[];const creator=members.find(m=>m.auth_user_id===currentAuthUser?.id);
    const selected=new Set(selectedIds);if(selectCreatorByDefault&&creator)selected.add(creator.id);
-   container.innerHTML=members.map(m=>'<label class="paqui-member-choice"><input type="checkbox" value="'+esc(m.id)+'" '+(selected.has(m.id)?'checked ':'')+'><span>'+esc(m.display_name)+(creator?.id===m.id?' (tú, creador del plan)':'')+'</span></label>').join('');
+   container.innerHTML=members.map(m=>'<label class="paqui-member-choice"><input type="checkbox" value="'+esc(m.id)+'" '+(selected.has(m.id)?'checked ':'')+'><span>'+esc(m.display_name)+(creator?.id===m.id?esc(selfLabel):'')+'</span></label>').join('');
    return {members,creator};
  }
  function selectedOrganizerIds(container){return [...container.querySelectorAll('input[type="checkbox"]:checked')].map(o=>o.value);}
