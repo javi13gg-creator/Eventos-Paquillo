@@ -21,7 +21,8 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <script src="game-catalog.js?v=sing-1"></script>
 <script src="team-draw.js?v=10.22"></script>
 <script src="remote-control.js?v=10.19"></script>
-<script src="central.js?v=cup-gala-1"></script>
+<script src="finale.js?v=1"></script>
+<script src="central.js?v=finale-1"></script>
 <script src="phase3.js?v=3"></script>
 <script src="phase4.js?v=cup-gala-1"></script>
 <script src="jj-banks.js?v=6.2"></script>
@@ -143,6 +144,7 @@ function render(){
  $('hero').classList.toggle('compact',active);
  if(mode==='tv'&&state.jj_show?.type==='team_draw'&&window.NavidadTeamDraw?.render(stage,state.jj_show)){tvRenderSignature=tvSignature;return;}
  stage.replaceChildren();
+ if(mode==='tv'&&window.NavidadFinale?.tv({client,room,stage,state})){if(jjProjection)jjProjection(state);updateButtons();tvRenderSignature=tvSignature;return;}
  if(!active){
   if(mode==='tv'){
    const logo=el('img',undefined,'tv-gala-wait-logo');logo.alt='';logo.width=112;logo.height=112;logo.src='jj-logo-tv.webp?v=10.16';logo.onerror=()=>{logo.onerror=null;logo.src='jj-logo.svg'};
