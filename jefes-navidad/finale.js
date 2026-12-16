@@ -128,27 +128,32 @@ async function build(ctx){
 }
 async function buildGala(ctx){
  const {client,room}=ctx;
- const [events,org,att,members,rounds,cup,workspace,official,catalog,draftRow,libRow]=await Promise.all([
+ const sources=await Promise.allSettled([
  all(()=>client.from('group_events').select('id').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id')),
  all(()=>client.from('event_organizers').select('event_id,member_id').order('event_id').order('member_id')),
  all(()=>client.from('event_attendance').select('event_id,member_id,status').eq('status','yes').order('event_id').order('member_id')),
  all(()=>client.from('group_members').select('id,display_name').order('id')),
  all(()=>{let q=client.from('nav2_rounds').select('id,title,kind,options,results,correct,game_id,started_at,closed_at,body').eq('room',room);if(room==='live')q=q.gte('started_at',start);return q.not('closed_at','is',null).in('kind',['vote','quiz','challenge','text','buzzer','draw']).order('started_at').order('id')}),
  client.rpc('nav_cuentacopas_gala',{p_close:false}).then(ck),
- client.from('nav2_workspace').select('data').eq('room',room).single().then(ck),
+ client.from('nav2_workspace').select('data').eq('room',room).maybeSingle().then(ck),
  client.from('nav6_session').select('completed').eq('room',room).maybeSingle().then(ck),
  all(()=>client.from('nav6_catalog').select('id,title').order('id')),
  read(client,room,'drafts'),
- client.from('nav2_workspace').select('data').eq('room','library').single().then(ck)
+ client.from('nav2_workspace').select('data').eq('room','library').maybeSingle().then(ck)
  ]);
+ const labels=['planes','organizadores','asistencia','miembros','votaciones y juegos','Cuentacopas','puntuaciones','juegos oficiales','catálogo','premios preparados','biblioteca'];
+ const failed=sources.map((x,i)=>x.status==='rejected'?labels[i]:null).filter(Boolean);
+ const value=(i,fallback)=>sources[i].status==='fulfilled'?(sources[i].value??fallback):fallback;
+ const [events,org,att,members,rounds,cup,workspace,official,catalog,draftRow,libRow]=[value(0,[]),value(1,[]),value(2,[]),value(3,[]),value(4,[]),value(5,null),value(6,{}),value(7,null),value(8,[]),value(9,null),value(10,null)];
+ const unavailable=(...indices)=>indices.some(i=>sources[i].status==='rejected');
  const results=[],awards=[],add=(arr,k,headline,body,quip,extra={})=>arr.push({k,headline,body,quip,...extra});
  const names=new Map(members.map(m=>[m.id,m.display_name]));
  const ids=new Set(events.map(e=>e.id));
- awards.push(podiumSlide('👑 Motor de Paquillo 2026',rankLinks(org.filter(l=>ids.has(l.event_id)),names),'planes','Sin planes organizados registrados'),podiumSlide('🙋 Siempre se apunta',rankLinks(att.filter(l=>ids.has(l.event_id)),names),'confirmaciones','Sin confirmaciones registradas'));
+ awards.push(podiumSlide('👑 Motor de Paquillo 2026',unavailable(0,1,3)?[]:rankLinks(org.filter(l=>ids.has(l.event_id)),names),'planes',unavailable(0,1,3)?'Datos no disponibles · actualiza los resultados':'Sin planes organizados registrados'),podiumSlide('🙋 Siempre se apunta',unavailable(0,2,3)?[]:rankLinks(att.filter(l=>ids.has(l.event_id)),names),'confirmaciones',unavailable(0,2,3)?'Datos no disponibles · actualiza los resultados':'Sin confirmaciones registradas'));
  const categories=new Map([...(draftRow?.data?.items||awardDefaults).map(x=>[x.id,x.name]),...(libRow?.data?.games||[]).filter(g=>g.gala).map(g=>[g.id,g.title])]);
  for(const h of rounds)if(h.kind==='vote'&&String(h.game_id||'').startsWith('draft-')&&!categories.has(h.game_id))categories.set(h.game_id,h.title);
  const awardIds=new Set(categories.keys());
- for(const [id,label] of categories){const h=[...rounds].reverse().find(x=>x.kind==='vote'&&x.game_id===id);awards.push(podiumSlide('🏆 '+label,voteRanking(h),'votos',h?'Votación cerrada sin votos':'Pendiente de votación'));}
+ for(const [id,label] of categories){const h=[...rounds].reverse().find(x=>x.kind==='vote'&&x.game_id===id);awards.push(podiumSlide('🏆 '+label,voteRanking(h),'votos',unavailable(4)?'Votación no disponible · actualiza los resultados':h?'Votación cerrada sin votos':'Pendiente de votación'));}
  for(const h of [...rounds].reverse()){
   if(h.kind==='vote'&&(awardIds.has(h.game_id)||String(h.game_id||'').startsWith('draft-'))){
    continue;
@@ -161,14 +166,14 @@ async function buildGala(ctx){
   else if(h.kind==='draw')body='Sorteo realizado';
   add(results,'result',h.title,body,'Lo importante era participar. Eso dijeron los que perdieron.');
  }
- awards.push(podiumSlide('🍻 Cuentacopas · resumen de la cena',cup?.closed?rankRows((cup.results||[]).map(x=>({name:x.name,n:Number(x.count)}))):[],'registros',cup?.closed?'Sin registros':'Pendiente de cierre del recuento'));
+ awards.push(podiumSlide('🍻 Cuentacopas · resumen de la cena',cup?.closed?rankRows((cup.results||[]).map(x=>({name:x.name,n:Number(x.count)}))):[],'registros',unavailable(5)?'Recuento no disponible · actualiza los resultados':cup?.closed?'Sin registros':'Pendiente de cierre del recuento'));
  const data=workspace.data||{},ledger=(data.ledger||[]);
  for(const [kind,group,label] of [['person',(data.participants||[]).filter(p=>p.active!==false),'👑 Ganador individual'],['team',data.teams||[],'🏆 Equipo ganador']]){
   const sorted=group.map(x=>({name:x.name,n:ledger.reduce((n,e)=>n+(((e.target===kind&&e.target_id===x.id)||(kind==='team'&&e.target==='person'&&e.team_id===x.id))?Number(e.delta)||0:0),0)})).sort((a,b)=>b.n-a.n);
-  awards.push(podiumSlide(label,sorted.some(x=>x.n!==0)?rankRows(sorted):[],'puntos','Pendiente de puntuaciones de la noche'));
+  awards.push(podiumSlide(label,sorted.some(x=>x.n!==0)?rankRows(sorted):[],'puntos',unavailable(6)?'Puntuaciones no disponibles · actualiza los resultados':'Pendiente de puntuaciones de la noche'));
  }
  if(official?.completed?.length){const labels=official.completed.map(id=>catalog.find(c=>c.id===id)?.title||id);add(results,'result','🎮 Juegos oficiales completados',labels.join(' · '),'El comité de competición sigue estudiando las reclamaciones.')}
- return [...awards,...results];
+ const slides=[...awards,...results];if(failed.length)slides.unavailable=failed;return slides;
 }
 function galaKey(state){return state?.phase==='open'&&state.title===galaTitle&&/^gala:[a-f0-9-]+$/.test(String(state.body))?state.body:null}
 async function launchGala(ctx,slides){
@@ -189,7 +194,7 @@ function galaResults(ctx){
   try{
    const slides=await buildGala(ctx);list.replaceChildren();
    const pending=slides.filter(s=>s.k==='podium'&&!s.rows.length).length;
-   status.textContent=slides.length+' escenas · '+pending+' premios pendientes.';
+   status.textContent=slides.length+' escenas · '+pending+' premios pendientes.'+(slides.unavailable?.length?' Fuentes no disponibles: '+slides.unavailable.join(', ')+'. Puedes lanzar los resultados disponibles.':'');
    for(const s of slides){
     const c=E('div',null,'central-item');
     c.append(E('strong',s.headline));if(s.k==='podium')c.append(podiumView(s));else c.append(E('p',s.body,'muted'));
