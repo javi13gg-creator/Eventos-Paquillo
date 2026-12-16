@@ -81,14 +81,28 @@ function drafts(ctx){
 }
 async function all(make){const out=[];for(let i=0;;i+=500){const batch=ck(await make().range(i,i+499));out.push(...batch);if(batch.length<500)return out}}
 function topLinks(links,names){const map=new Map();for(const id of new Set(links.map(l=>l.member_id))){const n=new Set(links.filter(l=>l.member_id===id).map(l=>l.event_id)).size;if(n&&names.has(id))map.set(id,n)}const max=Math.max(0,...map.values());return {n:max,names:[...map].filter(([,n])=>n===max).map(([id])=>names.get(id)).sort((a,b)=>a.localeCompare(b,'es'))}}
+async function yearPlans(client){
+ return all(()=>client.from('group_events').select('id,title,event_date,status,poster_url,category,description').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id'));
+}
+function planSlide(e){
+ let src='';if(e.poster_url){try{const u=new URL(String(e.poster_url),new URL('../',location.href));if(['http:','https:'].includes(u.protocol))src=u.href}catch(_){}}
+ return {k:src?'image':'plan',headline:e.title,body:e.event_date||'',quip:String(e.description||'').trim(),...(src?{src}:{})};
+}
 async function build(ctx){
+ const events=await yearPlans(ctx.client);
+ return [
+  {k:'opening',headline:'Paquillo Wrapped 2026',body:events.length+' planes registrados durante el año',quip:'Un año de planes, viajes y momentos juntos.'},
+  ...events.map(planSlide),
+  {k:'end',headline:'¡Gracias, Paquillos!',body:'Por otro año de planes, viajes y momentos juntos.',quip:'¡A por 2027!'}
+ ];
+}
+async function buildGala(ctx){
  const {client,room}=ctx;
- const [events,org,att,members,cards,rounds,cup,workspace,official,catalog,draftRow,libRow]=await Promise.all([
- all(()=>client.from('group_events').select('id,title,event_date,status,poster_url,category,description').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id')),
+ const [events,org,att,members,rounds,cup,workspace,official,catalog,draftRow,libRow]=await Promise.all([
+ all(()=>client.from('group_events').select('id').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).order('event_date').order('id')),
  all(()=>client.from('event_organizers').select('event_id,member_id').order('event_id').order('member_id')),
  all(()=>client.from('event_attendance').select('event_id,member_id,status').eq('status','yes').order('event_id').order('member_id')),
- all(()=>client.from('group_members').select('id,display_name,auth_user_id').order('id')),
- all(()=>client.from('paqui_christmas').select('id,user_id,image_path,caption').eq('year',2026).order('created_at').order('id')),
+ all(()=>client.from('group_members').select('id,display_name').order('id')),
  all(()=>client.from('nav2_rounds').select('id,title,kind,options,results,correct,game_id,started_at,closed_at,body').eq('room',room).gte('started_at',start).not('closed_at','is',null).in('kind',['vote','quiz','challenge','text','buzzer','draw']).order('started_at').order('id')),
  client.rpc('nav_cuentacopas_gala',{p_close:false}).then(ck),
  client.from('nav2_workspace').select('data').eq('room',room).single().then(ck),
@@ -97,16 +111,12 @@ async function build(ctx){
  read(client,room,'drafts'),
  client.from('nav2_workspace').select('data').eq('room','library').single().then(ck)
  ]);
- const slides=[],media=[],results=[],awards=[],add=(arr,k,headline,body,quip,extra={})=>arr.push({k,headline,body,quip,...extra});
- const names=new Map(members.map(m=>[m.id,m.display_name])),users=new Map(members.map(m=>[m.auth_user_id,m.display_name]));
- const ids=new Set(events.map(e=>e.id)),finished=events.filter(e=>e.status==='completed'),trips=events.filter(e=>e.category==='trip');
- add(slides,'opening','Paquillo Wrapped 2026','Un año de planes, risas y decisiones de dudosa puntualidad.','El grupo de WhatsApp no estaba preparado.');
- add(slides,'stat',String(events.length)+' planes registrados',finished.length+' marcados como realizados · '+trips.length+' de categoría viaje','La agenda pidió vacaciones.');
+ const results=[],awards=[],add=(arr,k,headline,body,quip,extra={})=>arr.push({k,headline,body,quip,...extra});
+ const names=new Map(members.map(m=>[m.id,m.display_name]));
+ const ids=new Set(events.map(e=>e.id));
  const o=topLinks(org.filter(l=>ids.has(l.event_id)),names),a=topLinks(att.filter(l=>ids.has(l.event_id)),names);
  if(o.n)add(awards,'award','👑 Motor de Paquillo 2026',o.names.join(' · ')+' · '+o.n+' planes organizados','Crear el plan es fácil. Conseguir que todos contesten, no.');
  if(a.n)add(awards,'award','🙋 Siempre se apunta',a.names.join(' · ')+' · '+a.n+' confirmaciones «Voy»','Confirmar no es teletransportarse: son respuestas registradas.');
- for(const e of events.filter(e=>e.poster_url)){const raw=String(e.poster_url);let src='';try{const u=new URL(raw,new URL('../',location.href));if(['http:','https:'].includes(u.protocol))src=u.href}catch(_){}if(src)add(media,'image',e.title,e.event_date,String(e.description||'').trim(),{src})}
- for(const c of cards)add(media,'christmas','🎄 Christmas de '+(users.get(c.user_id)||'Paquillo'),String(c.caption||''),'Nivel de espíritu navideño: oficialmente documentado.',{path:c.image_path});
  const awardIds=new Set([...(draftRow?.data?.items||awardDefaults).map(x=>x.id),...(libRow.data?.games||[]).filter(g=>g.gala).map(g=>g.id)]);
  const awarded=new Set();
  for(const h of [...rounds].reverse()){
@@ -128,13 +138,30 @@ async function build(ctx){
   if(sorted.length&&sorted.some(x=>x.n!==0))add(awards,'award',label,sorted.filter(x=>x.n===sorted[0].n).map(x=>x.name).join(' · ')+' · '+sorted[0].n+' puntos','Los puntos son reales. Las excusas también.');
  }
  if(official?.completed?.length){const labels=official.completed.map(id=>catalog.find(c=>c.id===id)?.title||id);add(results,'result','🎮 Juegos oficiales completados',labels.join(' · '),'El comité de competición sigue estudiando las reclamaciones.')}
- // Interleave posters, Christmas cards, results and awards rather than four isolated blocks.
- for(let i=0;i<Math.max(media.length,results.length,awards.length);i++){if(media[i])slides.push(media[i]);if(results[i])slides.push(results[i]);if(awards[i])slides.push(awards[i])}
- add(slides,'end','¡Gracias, Paquillos!','Por otro año de planes, viajes y momentos juntos.','2027: el grupo vuelve a estar en línea.');
- return slides;
+ return [...awards,...results];
+}
+function galaResults(ctx){
+ const {pane,notify}=ctx,root=E('section',null,'central-item');pane.append(root);
+ const status=E('p','Carga los datos cuando quieras preparar o actualizar los resultados.','muted'),list=E('div',null,'stack');
+ const refresh=btn('↻ Cargar resultados y rankings reales',async()=>{
+  status.textContent='Recopilando resultados…';list.replaceChildren();
+  try{
+   const slides=await buildGala(ctx);
+   status.textContent=slides.length?slides.length+' resultados y premios disponibles. Cada uno se proclama por separado.':'Todavía no hay resultados para mostrar.';
+   for(const s of slides){
+    const c=E('div',null,'central-item');
+    c.append(E('strong',s.headline),E('p',s.body,'muted'),btn('📺 Mostrar en TV',async()=>{
+     if(!confirm('¿Mostrar «'+s.headline+'» en televisión?'))return;
+     await launchRound(ctx,{kind:'announcement',title:s.headline,body:s.body,seconds:0,points:0});
+     notify('✓ Resultado enviado a TV');
+    },notify,'primary'));list.append(c);
+   }
+  }catch(e){status.textContent='No se pudieron cargar los resultados: '+e.message;throw e}
+ },notify);
+ root.append(E('h3','📊 Resultados y rankings de la gala'),E('p','Premios del año, resultados de los juegos de la noche y clasificaciones. Se muestran aquí, separados del Wrapped de recuerdos. No se modifican votos ni puntos.','muted'),status,refresh,list);
 }
 const demoTitle='✦ PAQUILLO WRAPPED 2026 · ENSAYO ✦';
-const duration=s=>['image','christmas'].includes(s.k)?7000:6000;
+const duration=s=>['image','christmas','plan'].includes(s.k)?7000:6000;
 function position(data,now=Date.now()){
  const slides=data.slides||[],p=data.playback||{index:0,paused:false,at:data.created_at};
  let i=Math.max(0,Math.min(slides.length-1,Number(p.index)||0)),elapsed=p.paused?0:Math.max(0,now-(Date.parse(p.at)||now));
@@ -142,25 +169,9 @@ function position(data,now=Date.now()){
  return i;
 }
 async function demoBuild(ctx){
- const demo=[
- {k:'opening',headline:'Paquillo Wrapped 2026 · ENSAYO',body:'Datos ficticios para probar la gala. No cuentan como resultados reales.',quip:'Hasta para improvisar tenemos un entorno de pruebas.'},
- {k:'stat',headline:'42 planes imaginarios',body:'7 viajes · 18 planes realizados · 0 excusas válidas',quip:'El calendario ha solicitado una excedencia.'},
- {k:'result',headline:'Juego del folio · ejemplo',body:'Equipo Reno: 100 puntos ficticios',quip:'La estrategia era no tener estrategia.'},
- {k:'award',headline:'🏆 Mejor cocinero · ejemplo',body:'Paquillo A',quip:'La crítica gastronómica ha hablado.'},
- {k:'award',headline:'🏆 Persona más animada · ejemplo',body:'Paquillo B',quip:'El entusiasmo no cotiza en bolsa, todavía.'},
- {k:'award',headline:'👑 Gran final · ejemplo',body:'Paquillo C · 250 puntos ficticios',quip:'El VAR ha confirmado el resultado.'},
- {k:'end',headline:'¡Gracias, Paquillos!',body:'Fin del ensayo. Ningún premio ni punto real ha cambiado.',quip:'Nos vemos en producción.'}
- ];
- try{
-  const {client}=ctx;
-  const [events,cards]=await Promise.all([
-   all(()=>client.from('group_events').select('title,event_date,poster_url,description').gte('event_date','2026-01-01').lte('event_date','2026-12-31').in('status',['planned','confirmed','completed']).not('poster_url','is',null).order('event_date')),
-   all(()=>client.from('paqui_christmas').select('image_path,caption').eq('year',2026).order('created_at'))
-  ]);
-  let i=2;
-  for(const e of events.slice(0,2)){try{const u=new URL(e.poster_url,new URL('../',location.href));if(['http:','https:'].includes(u.protocol))demo.splice(i++,0,{k:'image',headline:e.title,body:'Cartel real · ensayo visual',quip:String(e.description||'').trim(),src:u.href})}catch(_){}}
-  for(const card of cards.slice(0,2))demo.splice(Math.min(i+1,demo.length-1),0,{k:'christmas',headline:'🎄 Christmas · prueba visual',body:card.caption||'Felicitación real · ensayo visual',quip:'El espíritu navideño no necesita filtros.',path:card.image_path});
- }catch(e){ctx.notify('Ensayo disponible sin imágenes: '+e.message)}
+ const demo=[{k:'opening',headline:'Paquillo Wrapped 2026 · ENSAYO',body:'Vista previa de recuerdos del año.',quip:'No modifica resultados ni puntos.'}];
+ try{const events=await yearPlans(ctx.client);demo.push(...events.slice(0,3).map(planSlide))}catch(e){ctx.notify('Ensayo disponible sin planes: '+e.message)}
+ demo.push({k:'end',headline:'¡Gracias, Paquillos!',body:'Fin del ensayo.',quip:'¡A por 2027!'});
  return demo;
 }
 function wrapped(ctx){
@@ -169,7 +180,7 @@ function wrapped(ctx){
  const status=E('p','Aún no se ha generado el resumen.','muted'),preview=E('div',null,'stack'),list=E('details'),summary=E('summary','Ver contenido del resumen'),remote=E('div',null,'stack'),remoteStatus=E('p','Sin Wrapped en TV.','muted');
  list.append(summary,preview);
  const launch=btn('📺 Lanzar Wrapped en TV',async()=>{
-  if(!slides?.length)throw Error('Genera primero la vista previa');if(!confirm(isDemo?'¿Lanzar ENSAYO en la televisión? No se alterarán puntos ni premios.':'¿Lanzar ahora el final de gala?'))return;
+  if(!slides?.length)throw Error('Genera primero la vista previa');if(!confirm(isDemo?'¿Lanzar ENSAYO en la televisión? No se alterarán puntos ni premios.':'¿Lanzar ahora el resumen de planes de 2026?'))return;
   const key='wrapped:'+crypto.randomUUID(),now=new Date().toISOString();
   await save(client,room,key,{slides,demo:isDemo,created_at:now,playback:{index:0,paused:true,at:now}},null);
   await launchRound(ctx,{kind:'announcement',title:isDemo?demoTitle:title,body:key,seconds:0,points:0});
@@ -181,7 +192,7 @@ function wrapped(ctx){
   launch.disabled=true;slides=null;status.textContent=demo?'Preparando ensayo…':'Recopilando datos de Paquillo…';
   try{const next=demo?await demoBuild(ctx):await build(ctx);slides=next;isDemo=demo;preview.replaceChildren();
    for(const s of slides){const b=E('div',null,'central-item');b.append(E('strong',s.headline),E('p',s.body,'muted'));if(s.quip)b.append(E('p',s.quip,'muted'));if(['image','christmas'].includes(s.k))b.append(E('small','📷 Imagen incluida en TV'));preview.append(b)}
-   status.textContent=(demo?'🧪 ENSAYO · premios y puntos ficticios. ':'✅ REAL · ')+slides.length+' escenas · '+slides.filter(s=>['image','christmas'].includes(s.k)).length+' imágenes · '+slides.filter(s=>s.k==='award').length+' premios';launch.disabled=false;list.open=true;
+   status.textContent=(demo?'🧪 ENSAYO · ':'✅ REAL · ')+slides.filter(s=>['image','plan'].includes(s.k)).length+' planes · '+slides.filter(s=>s.k==='image').length+' imágenes · '+slides.length+' escenas';launch.disabled=false;list.open=true;
   }catch(e){status.textContent='No se pudo generar: '+e.message;throw e}
  }
  function keyFromState(){const s=ctx.getState?.();return s?.phase==='open'&&[title,demoTitle].includes(s.title)&&/^wrapped:[a-f0-9-]+$/.test(String(s.body))?s.body:null}
@@ -201,7 +212,7 @@ function wrapped(ctx){
  }
  const controls=[['⏮ Anterior','prev'],['⏸ Pausar','pause'],['▶ Continuar','resume'],['⏭ Siguiente','next'],['■ Finalizar','finish']].map(([label,action])=>btn(label,()=>move(action),notify,action==='finish'?'danger':undefined));
  controls.forEach(b=>b.disabled=true);const bar=E('div',null,'buttons');bar.append(...controls);remote.append(E('h4','Control de presentación'),remoteStatus,bar,btn('↻ Actualizar control',refreshRemote,notify));
- root.append(E('h3','✨ Paquillo Wrapped 2026'),E('p','Final de gala con estadísticas reales, carteles, Christmas, pruebas y premios. El ensayo usa resultados ficticios, con algunas imágenes reales para probar la TV. No incluye presentaciones privadas ni anuncios.','muted'),status,btn('🧪 Generar Wrapped de ensayo',()=>generate(true),notify),btn('Generar Wrapped real',()=>generate(false),notify,'primary'),launch,list,remote);
+ root.append(E('h3','✨ Paquillo Wrapped 2026'),E('p','Recorrido cronológico por los planes y viajes de 2026: fecha, foto y descripción. Los juegos, premios y rankings están en la gala. El ensayo muestra hasta tres planes reales.','muted'),status,btn('🧪 Generar Wrapped de ensayo',()=>generate(true),notify),btn('Generar Wrapped real',()=>generate(false),notify,'primary'),launch,list,remote);
  let polling=false;const tick=async()=>{if(!root.isConnected){clearInterval(timer);return}if(polling||busy||document.hidden)return;polling=true;try{await refreshRemote()}catch(e){remoteStatus.textContent=e.message}finally{polling=false}};const timer=setInterval(tick,2000);void tick();
 }
 function tv({client,room,stage,state}){
@@ -224,5 +235,5 @@ function tv({client,room,stage,state}){
  }
  const timer=setInterval(tick,400);void tick();return true;
 }
-return {schedule,drafts,wrapped,tv};
+return {schedule,drafts,galaResults,wrapped,tv};
 })();
