@@ -5,7 +5,7 @@ const E=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;i
 const ck=r=>{if(r.error)throw Error(r.error.message);return r.data};
 const table='nav_finale_items', start='2026-12-19T19:00:00Z', title='✦ PAQUILLO WRAPPED 2026 ✦', galaTitle='✦ GALA DE LOS JEFES 2026 ✦';
 const defaults=[
- ['intro','Bienvenida e intro','20:00','home'],['teams','Sorteo de equipos','','teams'],['games','Juegos y pruebas','','official'],['dinner','Cena','','cue'],['toast','Brindis de los Jefes','','cue'],['music','Juegos musicales','','official'],['gala','Gala de premios','','gala'],['wrapped','Paquillo Wrapped · gran final','','wrapped']
+ ['intro','Bienvenida e intro','20:00','home'],['teams','Sorteo de equipos','','teams'],['games','Juegos y pruebas','','official'],['dinner','Cena','','cue'],['toast','Brindis de los Jefes','','toast'],['music','Juegos musicales','','official'],['gala','Gala de premios','','gala'],['wrapped','Paquillo Wrapped · gran final','','wrapped']
 ].map(([id,name,time,action])=>({id,name,time,action,status:'pending'}));
 const awardDefaults=[['cook','Mejor cocinero de la cena'],['fun','Persona más animada de la cena'],['mvp','MVP de la noche']].map(([id,name])=>({id:'draft-'+id,name,options:[],seconds:45}));
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -28,7 +28,7 @@ async function launchRound(ctx,payload){
 function schedule(ctx){
  const {client,room,pane,notify,go,games}=ctx,root=E('section',null,'stack');pane.append(root);
  let row=null,items=[],busy=false;
- const actions=[['cue','Solo recordatorio'],['home','Mando / intro'],['teams','Equipos'],['official','Juegos oficiales'],['gala','Gala'],['wrapped','Wrapped'],...games.filter(g=>!g.gala).map(g=>['game:'+g.id,'Lanzar: '+g.title])];
+ const actions=[['cue','Solo recordatorio'],['home','Mando / intro'],['toast','Lanzar brindis'],['teams','Equipos'],['official','Juegos oficiales'],['gala','Gala'],['wrapped','Wrapped'],...games.filter(g=>!g.gala).map(g=>['game:'+g.id,'Lanzar: '+g.title])];
  async function reload(){row=await read(client,room,'schedule');items=clone(row?.data?.items||defaults);draw()}
  async function commit(next){if(busy)throw Error('Guardado en curso');busy=true;try{row=await save(client,room,'schedule',{items:next},row);items=clone(next);draw();notify('✓ Escaleta sincronizada')}finally{busy=false}}
  const update=(id,patch)=>commit(items.map(x=>x.id===id?{...x,...patch}:x));
@@ -43,6 +43,7 @@ function schedule(ctx){
    b.append(btn('Guardar',()=>{if(!name.value.trim())throw Error('Escribe una actividad');return update(x.id,{name:name.value.trim().slice(0,120),time:time.value,action:action.value})},notify),btn('↑',()=>{if(i>0){const next=clone(items);[next[i-1],next[i]]=[next[i],next[i-1]];return commit(next)}},notify),btn('↓',()=>{if(i<items.length-1){const next=clone(items);[next[i+1],next[i]]=[next[i],next[i+1]];return commit(next)}},notify));
    if(x.status==='pending'){
     b.append(btn(x.action==='cue'?'🥂 '+(x.id==='toast'?'Brindis realizado':'Marcar realizado'):'Abrir / lanzar',async()=>{
+     if(x.action==='toast'){go('home');document.querySelector('[aria-controls="remote-toast"]')?.click();return}
      if(x.action==='cue')return update(x.id,{status:'done'});
      if(x.action.startsWith('game:')){const g=games.find(z=>'game:'+z.id===x.action);if(!g)throw Error('La prueba ya no está en la biblioteca');if(confirm('¿Lanzar '+g.title+'?'))await launchRound(ctx,{...g,game_id:g.id});return}
      go(x.action)
@@ -259,7 +260,7 @@ function wrapped(ctx){
   launch.disabled=true;slides=null;status.textContent=demo?'Preparando ensayo…':'Recopilando datos de Paquillo…';
   try{const next=demo?await demoBuild(ctx):await build(ctx);slides=next;isDemo=demo;preview.replaceChildren();
    for(const s of slides){const b=E('div',null,'central-item');b.append(E('strong',s.headline),E('p',s.body,'muted'));if(s.quip)b.append(E('p',s.quip,'muted'));if(['image','christmas'].includes(s.k))b.append(E('small','📷 Imagen incluida en TV'));preview.append(b)}
-   status.textContent=(demo?'🧪 ENSAYO · ':'✅ REAL · ')+slides.filter(s=>['image','plan'].includes(s.k)).length+' planes · '+slides.filter(s=>s.k==='image').length+' imágenes · '+slides.length+' escenas';launch.disabled=false;list.open=true;
+   status.textContent=(demo?'🧪 ENSAYO · ':'✅ REAL · ')+slides.filter(s=>['image','plan'].includes(s.k)).length+' planes · '+slides.filter(s=>s.k==='image').length+' imágenes · '+slides.length+' escenas';launch.disabled=false;list.open=!ctx.compact;
   }catch(e){status.textContent='No se pudo generar: '+e.message;throw e}
  }
  function keyFromState(){const s=ctx.getState?.();return s?.phase==='open'&&[title,demoTitle].includes(s.title)&&/^wrapped:[a-f0-9-]+$/.test(String(s.body))?s.body:null}
@@ -279,7 +280,7 @@ function wrapped(ctx){
  }
  const controls=[['⏮ Anterior','prev'],['⏸ Pausar','pause'],['▶ Continuar','resume'],['⏭ Siguiente','next'],['■ Finalizar','finish']].map(([label,action])=>btn(label,()=>move(action),notify,action==='finish'?'danger':undefined));
  controls.forEach(b=>b.disabled=true);const bar=E('div',null,'buttons');bar.append(...controls);remote.append(E('h4','Control de presentación'),remoteStatus,bar,btn('↻ Actualizar control',refreshRemote,notify));
- root.append(E('h3','✨ Paquillo Wrapped 2026'),E('p','Recorrido cronológico por los planes y viajes de 2026: fecha, foto y descripción. Los juegos, premios y rankings están en la gala. El ensayo muestra hasta tres planes reales.','muted'),status,btn('🧪 Generar Wrapped de ensayo',()=>generate(true),notify),btn('Generar Wrapped real',()=>generate(false),notify,'primary'),launch,list,remote);
+ root.append(E('h3','✨ Paquillo Wrapped 2026'),E('p','Recorrido cronológico por los planes y viajes de 2026: fecha, foto y descripción. Los juegos, premios y rankings están en la gala. El ensayo muestra hasta tres planes reales.','muted'),status,...(ctx.compact?[]:[btn('🧪 Generar Wrapped de ensayo',()=>generate(true),notify)]),btn('Generar Wrapped real',()=>generate(false),notify,'primary'),launch,remote,list);
  let polling=false;const tick=async()=>{if(!root.isConnected){clearInterval(timer);return}if(polling||busy||document.hidden)return;polling=true;try{await refreshRemote()}catch(e){remoteStatus.textContent=e.message}finally{polling=false}};const timer=setInterval(tick,2000);void tick();
 }
 function tv({client,room,stage,state}){

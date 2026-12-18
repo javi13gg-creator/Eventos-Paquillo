@@ -1,5 +1,5 @@
 /* Central privada de los Jefes · fase 2 */
-window.NavidadCentral=async function({client,room,control,notify,getState,unifiedReady=false,phase3=false,phase4=false,phase6=false,phase6Reason='',phase7=false,phase7Reason='',privatePresentation=null}){
+window.NavidadCentral=async function({client,room,sync,control,notify,getState,unifiedReady=false,phase3=false,phase4=false,phase6=false,phase6Reason='',phase7=false,phase7Reason='',privatePresentation=null}){
  const root=document.getElementById('controls'), $=id=>document.getElementById(id);
  const node=(tag,text,cls)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
  const btn=(text,fn,cls)=>{let b=node('button',text,cls);b.type='button';b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){notify(e.message||String(e))}finally{b.disabled=false}};return b};
@@ -126,12 +126,14 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
     subnav.append(children);
    }
   }
+  document.body.classList.toggle('remote-mode',tab==='home');
   metrics.hidden=gateBox.hidden=liveProjectionBox.hidden=liveTab.hidden=tab==='home';
   actions.hidden=tab!=='direct';liveStatus();
   if(tab==='home'&&pane.querySelector('.central-remote'))return;
   pane.replaceChildren();
   if(tab!=='home'){const head=node('div',null,'central-panehead');head.append(node('span',[g?.title,nested?.title,current(nested?.items||g?.items||[])?.[1]].filter(Boolean).join(' / '),'muted'),btn('↻ Actualizar',()=>{if(!pane.querySelector('form[data-dirty="1"]')||confirm('¿Descartar cambios sin guardar y actualizar?'))return refresh(true)}));pane.append(head)}
   ({home:home,direct:direct,games:games,people:people,teams:teams,score:score,penalties:penalties,surprise:surprise,history:hist,settings:settings,introfiles:introFiles,manualtests:manualTests,missions:missions,agenda:agenda,gala:gala,escaleta:()=>window.NavidadFinale.schedule(finaleContext()),wrapped:()=>window.NavidadFinale.wrapped(finaleContext()),official:()=>jj('official'),timer:()=>jj('timer'),preparejj:()=>jj('prepare'),quickjj:()=>jj('quick'),sounddesk:()=>soundDesk('desk'),soundlibrary:()=>soundDesk('library')}[tab])();
+  if(tab==='home')return;
   pane.querySelectorAll('form').forEach(f=>{f.addEventListener('input',()=>{f.dataset.dirty='1'})});
  }
 
@@ -150,8 +152,8 @@ window.NavidadCentral=async function({client,room,control,notify,getState,unifie
  }
  function home(){
   if(window.NavidadRemote){
-   window.NavidadRemote.mount({parent:pane,client,room,phase6,phase7,control,getState,
-    getLive:()=>({known:liveKnown,data:liveKnown?liveProjection:null}),refreshLive:refreshLiveProjection,notify,go,privatePresentation,getWorkspace:()=>w?.data,refreshWorkspace:()=>refresh(true)});
+   window.NavidadRemote.mount({parent:pane,client,room,phase6,phase7,unifiedReady,sync,mutate,finaleContext,getState,
+    refreshLive:refreshLiveProjection,notify,go,privatePresentation,getWorkspace:()=>w?.data,refreshWorkspace:()=>refresh(true)});
    return;
   }
   pane.append(node('h3','Mando en directo'),msg('No se pudo cargar el mando. Recarga la página o abre Control TV.'),btn('Control TV',()=>go('direct')));

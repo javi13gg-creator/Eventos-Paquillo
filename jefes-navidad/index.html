@@ -6,7 +6,7 @@ body:not(.tv){display:grid;grid-template-rows:auto minmax(min-content,1fr) auto}
 body:not(.tv)>main{width:100%;margin-block:0}
 #jj-release-footer{padding:.85rem 1rem calc(.85rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);text-align:center}
 #jj-release{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
-</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=10.23"><link rel="stylesheet" href="remote-control.css?v=config-1"><link rel="stylesheet" href="tv-gala.css?v=10.23"><link rel="stylesheet" href="team-draw.css?v=10.22"><style id="jj-podium-v1">
+</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=10.23"><link rel="stylesheet" href="remote-control.css?v=10.30"><link rel="stylesheet" href="tv-gala.css?v=10.23"><link rel="stylesheet" href="team-draw.css?v=10.22"><style id="jj-podium-v1">
 .jj-podium-name>span{display:block}.jj-podium-name.jj-podium-tied{font-size:clamp(.72rem,1.8vw,1.12rem)}.tv .jj-podium-name.jj-podium-tied{font-size:clamp(16px,2.7vh,38px)}
 
 .jj-podium-view{width:100%;max-width:56rem;margin:.5rem auto;display:grid;gap:.65rem;line-height:1.15;text-align:center;min-height:0}
@@ -34,27 +34,27 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
 </main>
-<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.29</span> · Actualizado <time datetime="2026-12-16">16/12/2026</time></p></footer>
+<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.30</span> · Actualizado <time datetime="2026-12-18T09:42:00+01:00">18/12/2026 · 09:42</time></p></footer>
 <div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=config-1"></script>
 <script src="game-catalog.js?v=sing-1"></script>
-<script src="team-draw.js?v=10.22"></script>
-<script src="remote-control.js?v=10.19"></script>
-<script src="finale.js?v=10.29"></script>
-<script src="central.js?v=10.29"></script>
+<script src="team-draw.js?v=10.30"></script>
+<script src="remote-control.js?v=10.30"></script>
+<script src="finale.js?v=10.30"></script>
+<script src="central.js?v=10.30"></script>
 <script src="phase3.js?v=3"></script>
-<script src="phase4.js?v=10.29"></script>
+<script src="phase4.js?v=10.30"></script>
 <script src="jj-banks.js?v=6.2"></script>
 <script src="sing-game.js?v=1"></script>
-<script src="jj-games.js?v=sing-1"></script>
+<script src="jj-games.js?v=10.30"></script>
 <script src="spotify-connect.js?v=10.9"></script>
 <script src="phase7-1.js?v=10.9"></script>
 <script src="initial-alert.js?v=intro-sync-1"></script>
 <script src="phase7.js?v=config-1"></script>
 <script src="tv-lines.js?v=10.23"></script>
 <script src="tv-layout.js?v=10.23"></script>
-<script src="private-presentation.js?v=config-1"></script>
+<script src="private-presentation.js?v=10.30"></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
@@ -68,7 +68,11 @@ let phase7=false,phase7Output=null,dj=null,alertAudio=null,finishAudio=null,priv
 document.body.classList.toggle('tv',mode==='tv');document.body.classList.toggle('host-mode',mode==='host');
 if(mode==='tv')window.NavidadTVLayout?.mount(stage);
 if(mode==='host'){const controls=$('controls');stage.before(controls);controls.before($('message'));controls.before($('connection'));}
-const say=t=>$('message').textContent=t||'';
+let messageTimer;
+function say(t){
+ clearTimeout(messageTimer);$('message').textContent=t||'';
+ if(document.body.classList.contains('remote-mode'))messageTimer=setTimeout(()=>$('message').textContent='',4500);
+}
 function conn(t){connection=t;$('connection').textContent=t}
 function showSyncStatus(){if(mode!=='tv')return;const age=lastSyncAt?Math.floor((Date.now()-lastSyncAt)/1000):null;const transport=rtStatus==='SUBSCRIBED'?'Tiempo real + respaldo':'Consulta automática';conn((syncError||age===null||age>8?'⚠️ ':'● ')+transport+' · '+'SESIÓN ÚNICA'+' · '+(syncError?'Reconectando: '+syncError:age===null?'Esperando conexión':age>8?'Última conexión hace '+age+' s':'Sincronizado '+new Date(lastSyncAt).toLocaleTimeString('es-ES')))}
 async function keepScreenAwake(){if(!wakeRequested||mode!=='tv'||document.hidden||!navigator.wakeLock)return;try{if(!wakeLock||wakeLock.released)wakeLock=await navigator.wakeLock.request('screen')}catch(_){} }
@@ -134,8 +138,8 @@ function reveal(data){
   alert.hidden=true;stage.classList.remove('show-awaiting');settle();
  }
  alertRun=run;
- alert.querySelector('h2').textContent=data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';
- alert.querySelector('p').textContent=intro?'Empieza la Navidad de Los Jefes':data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';
+ alert.querySelector('h2').textContent=data?.title==='🥂 Brindis de los Jefes'?'¡Copas arriba!':data?.kind==='draw'?'¡La suerte está echada!':data?.title?.startsWith('👑 GRAN FINAL')?'¡La gran final!':'¡Atención, Paquillos!';
+ alert.querySelector('p').textContent=data?.title==='🥂 Brindis de los Jefes'?'Es hora del brindis':intro?'Empieza la Navidad de Los Jefes':data?.kind==='draw'?'Los Jefes tienen un elegido…':phase6&&window.JJBanks?JJBanks.messages[Math.floor(Math.random()*JJBanks.messages.length)]:'Nueva orden de los Jefes';
  alert.hidden=false;stage.classList.add('show-awaiting');
  const after=ms=>{if(alertRun===run)timer=setTimeout(()=>end(false),ms)};
  if(intro){
@@ -171,6 +175,11 @@ function render(){
    const quips=el('div',undefined,'tv-gala-quips');window.NavidadTVLines?.joke(quips);
    stage.append(logo,el('div','✦ GALA DE LOS JEFES ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Cuando suene la señal, estad atentos a esta pantalla.','muted'),quips);
   }else stage.append(el('div','✦ LA NOCHE ES VUESTRA ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Deja que los Jefes hagan de las suyas. Vuelve aquí cuando anuncien una prueba.','muted'));
+ }
+ else if(state.phase==='open'&&state.kind==='announcement'&&state.title==='🥂 Brindis de los Jefes'){
+  const toast=el('section',null,'jj-toast');
+  toast.append(el('div','🥂','jj-toast-icon'),el('h2','Brindis de los Jefes'),el('p',state.body,'question'));
+  stage.append(toast);
  }
  else if(state.phase==='ranking'){
  stage.append(el('div','🏆 CLASIFICACIÓN','tag'),el('h2','Clasificación de los Jefes'));
@@ -283,7 +292,7 @@ async function init(){
  if(host&&['host','tv'].includes(mode)&&window.NavidadPrivate){
   try{const p=await client.rpc('nav73_allowed');privateAccess=!p.error&&p.data===true}catch(_){}
  }
- if(mode==='host'&&host){await window.NavidadCentral({client,room,control,notify:say,getState:()=>state,unifiedReady,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?parent=>window.NavidadPrivate.host({client,room,user,parent,notify:say,getState:()=>state,phase6,alertAudio}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
+ if(mode==='host'&&host){await window.NavidadCentral({client,room,sync,control,notify:say,getState:()=>state,unifiedReady,phase3,phase4,phase6,phase6Reason,phase7,phase7Reason,privatePresentation:privateAccess?(parent,editOnly=false)=>window.NavidadPrivate.host({client,room,user,parent,editOnly,notify:say,getState:()=>state,phase6,alertAudio}):null});if(phase3)hostRefresh=window.NavidadPhase3.hostAnswers({client,room,control,getState:()=>state});}if(mode==='play'&&phase3)window.NavidadPhase3.playerMissions({client,room,user});
  if(phase7&&host&&mode==='tv'){
   if(window.NavidadDJ){const p71=await client.rpc('nav71_ready');if(!p71.error&&p71.data===true)dj=window.NavidadDJ.tv({client,room,getState:()=>state,notify:say});}
   phase7Output=window.NavidadPhase7.output({client,room,alertAudio,finishAudio,notify:say,onActivity:a=>dj?.activity(a),soundEnabled:()=>soundOn&&!privatePlaying,isInitialAlert:id=>initialAlertIds.has(id),isAlertVisible:()=>!$('alert').hidden,startIntroAlert:()=>reveal({intro:true}),onStopAlerts:()=>{if(!privatePlaying)alertAudio?.stop();finishAudio?.stop()}});

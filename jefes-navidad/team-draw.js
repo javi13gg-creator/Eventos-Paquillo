@@ -130,7 +130,7 @@ function render(stage,draw){
  frame=requestAnimationFrame(tick);return true;
 }
 
-function config({parent,client,getWorkspace,getState,notify,after}){
+function config({parent,client,getWorkspace,getState,notify,after,canProject=()=>true}){
  const section=E('details',null,'central-fold team-draw-config'),form=E('form',null,'stack');
  const label=E('label','Número de equipos'),select=E('select');select.name='team-count';label.append(select);
  const note=E('p',null,'muted'),send=E('button','🎲 Sortear y mostrar en TV','primary'),feedback=E('p',null,'muted');
@@ -162,7 +162,7 @@ function config({parent,client,getWorkspace,getState,notify,after}){
  }
  async function manage(action,id){
   if(working||loading)return;
-  if(action==='show'&&getState?.()?.phase!=='idle'){feedback.textContent='Deja la TV en espera antes de mostrar los equipos.';return}
+  if(action==='show'&&(!canProject()||getState?.()?.phase!=='idle')){feedback.textContent='Deja la TV en espera antes de mostrar los equipos.';return}
   if(action==='remove'&&!confirm('¿Borrar este reparto guardado? No cambiarán los equipos actuales ni sus puntos.'))return;
   working=true;update();for(const b of list.querySelectorAll('button'))b.disabled=true;
   try{
@@ -183,7 +183,7 @@ function config({parent,client,getWorkspace,getState,notify,after}){
  form.onsubmit=async e=>{
   e.preventDefault();if(working)return;
   const count=Number(select.value);if(!count)return;
-  if(getState?.()?.phase!=='idle'){feedback.textContent='Deja la TV en espera antes de sortear.';return}
+  if(!canProject()||getState?.()?.phase!=='idle'){feedback.textContent='Deja la TV en espera antes de sortear.';return}
   if(!confirm('¿Repartir los asistentes presentes en '+count+' equipos y proyectar el sorteo? Se conservan los puntos ya registrados.'))return;
   working=true;send.disabled=true;feedback.textContent='';
   try{
