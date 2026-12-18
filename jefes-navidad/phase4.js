@@ -86,15 +86,19 @@ window.NavidadPhase4=(()=>{
   }catch(e){notify(e.message)}finally{busy=false}}
   reload();let timer=setInterval(()=>{if(!root.isConnected){clearInterval(timer);return}if(!document.hidden)reload()},5000);
  }
- function cupGala({client,room,pane,control,notify,getState}){
-  const box=el('section',null,'central-item'),status=el('p','Consultando el recuento…','muted'),list=el('div',null,'stack');
-  box.append(el('strong','🍻 Cuentacopas · Resumen de la cena'),el('p','Cena de Navidad 2026. Cierre manual e independiente de los juegos. Los registros «Sin alcohol» no computan. La sesión de Cuentacopas sigue disponible tras el cierre.','muted'),status,list);
+ function cupLink(client){
   // Otro plan puede coincidir con la cena. Evita abrir el primero de ese día.
   const link=el('a','Abrir Cuentacopas de la cena ↗','action');
-  link.target='_blank';link.rel='noopener';link.hidden=true;box.append(link);
+  link.target='_blank';link.rel='noopener';link.hidden=true;
   client.from('group_events').select('id').eq('event_date','2026-12-19').eq('title','🎄 Cena de Navidad 2026').maybeSingle()
    .then(({data,error})=>{if(!error&&data?.id){link.href='../cuentacopas.html?event='+encodeURIComponent(data.id);link.hidden=false}})
    .catch(()=>{link.hidden=true});
+  return link;
+ }
+ function cupGala({client,room,pane,control,notify,getState}){
+  const box=el('section',null,'central-item'),status=el('p','Consultando el recuento…','muted'),list=el('div',null,'stack');
+  box.append(el('strong','🍻 Cuentacopas · Resumen de la cena'),el('p','Cena de Navidad 2026. Cierre manual e independiente de los juegos. Los registros «Sin alcohol» no computan. La sesión de Cuentacopas sigue disponible tras el cierre.','muted'),status,list);
+  box.append(cupLink(client));
   let snapshot=null,pending=false;
   async function load(close=false){
    const data=check(await client.rpc('nav_cuentacopas_gala',{p_close:close}));
@@ -154,5 +158,5 @@ window.NavidadPhase4=(()=>{
    pane.append(btn('Proclamar ganador '+label,async()=>{if(!ranking.length||!ranking.some(x=>x.points!==0))throw Error('No hay puntuaciones para proclamar todavía');const top=ranking.filter(x=>x.points===ranking[0].points);if(confirm('¿Proclamar ganador '+label+' en televisión?')){if(window.NavidadFinale?.showAward)await window.NavidadFinale.showAward({client,room,control,notify,getState},k==='person'?'👑 Ganador individual':'🏆 Equipo ganador',window.NavidadFinale.rankRows(ranking.map(p=>({name:p.name,n:p.points}))),'puntos');else await control('launch',{kind:'announcement',title:'👑 GRAN FINAL · '+label.toUpperCase(),body:top.map(p=>p.name+' · '+p.points+' pts').join(' / '),seconds:0,points:0})}},notify,'primary'));
   }
  }
- return {editMedia,mediaScreen,runner,schedule,gala,cupGala};
+ return {editMedia,mediaScreen,runner,schedule,gala,cupGala,cupLink};
 })();

@@ -72,32 +72,12 @@ body.tv-fixed {
 }
 .tv-fixed #stage .tv-gala-wait-logo {
  display:block;
- width:clamp(42px,min(21cqh,24cqw),190px);
+ width:clamp(42px,min(27cqh,23cqw),520px);
  height:auto;
  aspect-ratio:1;
  object-fit:contain;
  filter:drop-shadow(0 0 1.4rem #edc77a46);
- /* Enlarge toward the empty upper area without changing the grid footprint. */
- transform-origin:center bottom;
- transform:scale(var(--tv-wait-logo-scale,1.14));
-}
-@container (min-height:360px) {
- .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:1.42}
-}
-@container (min-height:500px) {
- .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:1.6}
-}
-@container (min-height:700px) {
- .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:1.7}
-}
-@container (min-height:1100px) {
- .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:2.1}
-}
-@container (min-height:1500px) {
- .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:2.65}
-}
-@container (min-height:1800px) {
- .tv-fixed #stage .tv-gala-wait-logo {--tv-wait-logo-scale:3.15}
+ /* El ajuste de la TV debe medir también el espacio que ocupa el logo. */
 }
 .tv-fixed #stage:has(.tv-gala-wait-logo) h2 {
  font-size:clamp(24px,min(6.6cqw,9cqh),98px);
@@ -106,6 +86,31 @@ body.tv-fixed {
 }
 .tv-fixed #stage:has(.tv-gala-wait-logo)>.muted {
  font-size:clamp(12px,min(2cqw,2.7cqh),25px);
+}
+/* Recordatorio fijo de la cena, independiente del chiste que esté en pantalla. */
+.jj-cup-reminder {
+ display:grid;
+ gap:.28em;
+ min-width:0;
+ padding:.8em;
+ border:1px solid #e6bf7285;
+ border-radius:.8em;
+ background:linear-gradient(110deg,#35212a,#562330 50%,#35212a);
+ color:#fff5da;
+ text-align:center;
+ text-wrap:balance;
+ line-height:1.28;
+}
+.jj-cup-reminder strong {font-size:1.12em}
+.jj-cup-reminder p {font-size:.92em;color:#ffebe3}
+.jj-cup-reminder b {color:#ffdc88}
+.jj-cup-reminder .action {margin-top:.4em;background:#f2d18a;color:#241a0d;padding:.72em}
+.tv-fixed #stage[data-phase="idle"]>.jj-cup-reminder {
+ width:fit-content;
+ max-width:90%;
+ font-size:clamp(13px,min(2.45cqw,3.55cqh),56px);
+ padding:.52em 1.15em;
+ gap:.18em;
 }
 .tv-fixed .tv-gala-quips {
  width:min(82%,49rem);

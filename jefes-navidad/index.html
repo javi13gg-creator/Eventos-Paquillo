@@ -6,7 +6,7 @@ body:not(.tv){display:grid;grid-template-rows:auto minmax(min-content,1fr) auto}
 body:not(.tv)>main{width:100%;margin-block:0}
 #jj-release-footer{padding:.85rem 1rem calc(.85rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);text-align:center}
 #jj-release{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
-</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=10.23"><link rel="stylesheet" href="remote-control.css?v=10.30"><link rel="stylesheet" href="tv-gala.css?v=10.23"><link rel="stylesheet" href="team-draw.css?v=10.22"><style id="jj-podium-v1">
+</style><link rel="stylesheet" href="show.css?v=7.6"><link rel="stylesheet" href="tv-layout.css?v=10.23"><link rel="stylesheet" href="remote-control.css?v=10.30"><link rel="stylesheet" href="tv-gala.css?v=10.31"><link rel="stylesheet" href="team-draw.css?v=10.22"><style id="jj-podium-v1">
 .jj-podium-name>span{display:block}.jj-podium-name.jj-podium-tied{font-size:clamp(.72rem,1.8vw,1.12rem)}.tv .jj-podium-name.jj-podium-tied{font-size:clamp(16px,2.7vh,38px)}
 
 .jj-podium-view{width:100%;max-width:56rem;margin:.5rem auto;display:grid;gap:.65rem;line-height:1.15;text-align:center;min-height:0}
@@ -34,7 +34,7 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
 </main>
-<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.30</span> · Actualizado <time datetime="2026-12-18T09:42:00+01:00">18/12/2026 · 09:42</time></p></footer>
+<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.31</span> · Actualizado <time datetime="2026-12-18T09:53:00+01:00">18/12/2026 · 09:53</time></p></footer>
 <div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=config-1"></script>
@@ -44,7 +44,7 @@ body:not(.tv)>main{width:100%;margin-block:0}
 <script src="finale.js?v=10.30"></script>
 <script src="central.js?v=10.30"></script>
 <script src="phase3.js?v=3"></script>
-<script src="phase4.js?v=10.30"></script>
+<script src="phase4.js?v=10.31"></script>
 <script src="jj-banks.js?v=6.2"></script>
 <script src="sing-game.js?v=1"></script>
 <script src="jj-games.js?v=10.30"></script>
@@ -159,8 +159,24 @@ function reveal(data){
 }
 function expired(){return !!state?.deadline&&Date.now()>=Date.parse(state.deadline)}
 function clock(){const n=$('timer');if(n&&state?.deadline){let s=Math.max(0,Math.ceil((Date.parse(state.deadline)-Date.now())/1000));n.textContent=s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Tiempo terminado';const bar=$('timerBar');if(bar)bar.style.width=Math.max(0,Math.min(100,100*(Date.parse(state.deadline)-Date.now())/Math.max(1000,Date.parse(state.deadline)-(state.started_at?Date.parse(state.started_at):(timerStart||Date.now())))))+'%';if(!s)stage.querySelectorAll('button.choice,.buzzer-button,#writtenSubmit,#writtenAnswer').forEach(b=>b.disabled=true)}}
+// Keep the reminder separate from the rotating jokes. Reuse the mobile
+// link across syncs so the dinner is looked up only once per page.
+let cupReminder;
+function waitingReminder(){
+ if(cupReminder)return cupReminder;
+ cupReminder=el('aside',undefined,'jj-cup-reminder');
+ cupReminder.append(
+  el('strong','Apuntad cada bebida en el Cuentacopas'),
+  el('p','«Yo solo llevo una»… ¿Una qué, Paquillo? ¿Una hora aquí?'),
+  el('b','🥇🥈🥉 ¡Habrá premios para los 3 primeros!')
+ );
+ if(mode==='play'&&window.NavidadPhase4?.cupLink)cupReminder.append(window.NavidadPhase4.cupLink(client));
+ return cupReminder;
+}
 function render(){
  if(!state)return;
+ // Conserva el foco del enlace mientras se actualiza la sala en espera.
+ if(mode==='play'&&state.phase==='idle'&&cupReminder?.isConnected)return;
  const tvSignature=mode==='tv'?JSON.stringify(state):null;if(mode==='tv'&&tvRenderSignature===tvSignature){clock();return;}
  const focused=document.activeElement?.id==='writtenAnswer';const caret=focused?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
  const key=JSON.stringify([state.round_id,state.phase,state.kind,state.results,state.ranking]);if(key!==renderKey){renderKey=key;stage.classList.remove('stage-live');void stage.offsetWidth;stage.classList.add('stage-live');}
@@ -173,8 +189,9 @@ function render(){
   if(mode==='tv'){
    const logo=el('img',undefined,'tv-gala-wait-logo');logo.alt='';logo.width=112;logo.height=112;logo.src='jj-logo-tv.webp?v=10.16';logo.onerror=()=>{logo.onerror=null;logo.src='jj-logo.svg'};
    const quips=el('div',undefined,'tv-gala-quips');window.NavidadTVLines?.joke(quips);
-   stage.append(logo,el('div','✦ GALA DE LOS JEFES ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Cuando suene la señal, estad atentos a esta pantalla.','muted'),quips);
+   stage.append(logo,el('div','✦ GALA DE LOS JEFES ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Cuando suene la señal, estad atentos a esta pantalla.','muted'),waitingReminder(),quips);
   }else stage.append(el('div','✦ LA NOCHE ES VUESTRA ✦','eyebrow'),el('h2','Esperando la próxima orden…'),el('p','Deja que los Jefes hagan de las suyas. Vuelve aquí cuando anuncien una prueba.','muted'));
+  if(mode==='play')stage.append(waitingReminder());
  }
  else if(state.phase==='open'&&state.kind==='announcement'&&state.title==='🥂 Brindis de los Jefes'){
   const toast=el('section',null,'jj-toast');
