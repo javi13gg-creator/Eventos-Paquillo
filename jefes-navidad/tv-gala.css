@@ -90,9 +90,10 @@ body.tv-fixed {
 /* Recordatorio fijo de la cena, independiente del chiste que esté en pantalla. */
 .jj-cup-reminder {
  display:grid;
- gap:.28em;
+ gap:.2em;
  min-width:0;
- padding:.8em;
+ padding:.6em .7em;
+ font-size:.9375rem;
  border:1px solid #e6bf7285;
  border-radius:.8em;
  background:linear-gradient(110deg,#35212a,#562330 50%,#35212a);
@@ -104,13 +105,13 @@ body.tv-fixed {
 .jj-cup-reminder strong {font-size:1.12em}
 .jj-cup-reminder p {font-size:.92em;color:#ffebe3}
 .jj-cup-reminder b {color:#ffdc88}
-.jj-cup-reminder .action {margin-top:.4em;background:#f2d18a;color:#241a0d;padding:.72em}
+.jj-cup-reminder .action {font-size:1rem;margin-top:.3em;background:#f2d18a;color:#241a0d;padding:.72em}
 .tv-fixed #stage[data-phase="idle"]>.jj-cup-reminder {
  width:fit-content;
  max-width:90%;
- font-size:clamp(13px,min(2.45cqw,3.55cqh),56px);
- padding:.52em 1.15em;
- gap:.18em;
+ font-size:clamp(12px,min(2.05cqw,2.95cqh),46px);
+ padding:.4em .95em;
+ gap:.14em;
 }
 .tv-fixed .tv-gala-quips {
  width:min(82%,49rem);
