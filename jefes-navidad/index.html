@@ -29,12 +29,13 @@ body:not(.tv)>main{width:100%;margin-block:0}
 </head>
 <body><header><a href="../">← Paquillo Events</a><span class="mark">Edición especial · 19.12.2026</span><div class="buttons" id="tvtools" hidden><button id="unlockAudio" hidden>🔊 Activar audio en esta TV</button><button id="sound">🔊 Avisos ON · Silenciar</button><button id="fullscreen">⛶ Pantalla completa</button><button id="tvSync">↻ Sincronizar ahora</button></div><span id="who" class="status"></span></header>
 <main><div class="hero" id="hero"><img class="jj-brand-logo" src="jj-logo.svg" alt="Emblema oficial JJ"><div class="eyebrow">Paquillo · Christmas edition</div><h1>Los Jefes<br> de la Navidad</h1><p class="muted" style="margin-top:.65rem">JJ organizan. Vosotros obedecéis. La dignidad es opcional.</p></div>
+<div id="wrappedPublic" hidden><a href="../wrapped.html" style="display:block;text-align:center;background:#29185a;color:#daff75;padding:13px;border-radius:15px;text-decoration:none;font-weight:900;margin:.65rem 0">✦ Ver Paquillo Wrapped 2026 →</a></div>
 <div class="buttons" id="modes" hidden><a class="action" href="?mode=play">Participar</a><a class="action" href="?mode=tv" id="tvlink" hidden>📺 Televisión</a><a class="action" href="?mode=host" id="hostlink" hidden>👑 Control Jefes</a><a class="action" href="../paquillo-live/?mode=play" id="paquiLiveLink" style="border-color:#e4bd70;color:#ffe1a0">🔴 Paquillo Live</a></div>
 <section class="panel stack" id="stage" aria-live="polite"><h2>Conectando con Paquillo…</h2><p class="muted">Recuperando tu sesión.</p></section>
 <p class="status" id="connection" role="status"></p><p class="status" id="message" role="status"></p>
 <section class="panel stack" id="controls" hidden></section>
 </main>
-<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.32</span> · Actualizado <time datetime="2026-12-18T10:09:00+01:00">18/12/2026 · 10:09</time></p></footer>
+<footer id="jj-release-footer"><p id="jj-release"><span>Versión 10.33</span> · Actualizado <time datetime="2026-12-20T15:09:00+01:00">20/12/2026 · 15:09</time></p></footer>
 <div id="alert" class="alert" hidden><div><img class="jj-alert-logo" src="jj-logo.svg" alt="JJ"><h2>¡Atención,<br>Paquillos!</h2><p>Nueva orden de los Jefes</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="intro.js?v=config-1"></script>
@@ -65,6 +66,7 @@ const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!==undefined)
 const stage=$('stage');let client,user,host=false,state=null,own=null,ownRound=null,ownReady=false,lastAlert=null,initial=true,busy=false,pending=false,audio=null,soundOn=true,alertRun=null,syncing=false,queued=false,connection='Conectando…',drafts=[];
 let rtStatus='conectando',lastSyncAt=0,syncError='',wakeLock=null,wakeRequested=false,syncTimer=null;
 let phase7=false,phase7Output=null,dj=null,alertAudio=null,finishAudio=null,privatePlaying=false,initialAlertIds=new Set(),phase6=false,jjProjection=null,phase4=false,mediaUpdate=null,phase3=false,textDraft='',renderKey='',timerStart=null,hostRefresh=null,tvRenderSignature='';
+document.getElementById('wrappedPublic').hidden=mode!=='play';
 document.body.classList.toggle('tv',mode==='tv');document.body.classList.toggle('host-mode',mode==='host');
 if(mode==='tv')window.NavidadTVLayout?.mount(stage);
 if(mode==='host'){const controls=$('controls');stage.before(controls);controls.before($('message'));controls.before($('connection'));}

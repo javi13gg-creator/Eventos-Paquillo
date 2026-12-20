@@ -148,7 +148,7 @@ footer{text-align:center;color:var(--mut);padding:1rem}
 
 /* Acceso y administración Paquillo Events */
 body.auth-locked{overflow:hidden}
-#loginGate{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:1rem;background:linear-gradient(145deg,#17143c,#30265e 60%,#51418a);color:#fff}
+#loginGate{overflow:auto;align-content:safe center;position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:1rem;background:linear-gradient(145deg,#17143c,#30265e 60%,#51418a);color:#fff}
 #loginGate[hidden],#adminPanel[hidden],#birthdayGate[hidden]{display:none!important}
 .login-card{width:min(100%,420px);background:#fff;color:#24213f;border-radius:24px;padding:2rem;box-shadow:0 20px 70px #0006;text-align:center}
 .login-card img{width:min(100%,280px);max-height:110px;object-fit:contain;margin-bottom:1rem}
@@ -679,7 +679,8 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 <section id="paquiNavidadCard" hidden aria-label="Los Jefes de la Navidad" style="margin:1rem 0;padding:1.15rem;border-radius:20px;background:linear-gradient(130deg,#112f25,#243e2a 65%,#632635);border:1px solid #d5b66a;color:#fff4d8;box-shadow:0 6px 20px #0002">
   <small style="letter-spacing:.13em;color:#e8c981;font-weight:800">19 DE DICIEMBRE · EVENTO ESPECIAL</small>
   <div style="display:flex;align-items:center;gap:.85rem;margin:.5rem 0"><img src="jefes-navidad/jj-logo.svg" alt="Emblema JJ" width="72" height="72" style="object-fit:contain;flex-shrink:0"><h2 style="margin:0;color:#ffe1a0">Los Jefes de la Navidad</h2></div>
-  <p style="margin:.4rem 0 .85rem;color:#fff4d8">El 19 de diciembre, la Navidad tendrá sus propias reglas. Los Jefes ya están preparando algo…</p>
+  <p style="margin:.4rem 0 .85rem;color:#fff4d8">Revive los planes y viajes del año desde tu móvil.</p>
+  <a href="wrapped.html" style="display:block;text-align:center;background:#29185a;color:#daff75;padding:13px;border-radius:15px;text-decoration:none;font-weight:900;margin:.65rem 0">✦ Ver Paquillo Wrapped 2026 →</a>
   <div id="paquiNavidadPrivate" hidden style="display:none">
     <p id="paquiNavidadStatus" style="margin:.4rem 0 .85rem;color:#e8c981;font-size:.9rem">Acceso exclusivo · Los Jefes</p>
     <a href="jefes-navidad/?mode=host" style="display:inline-flex;align-items:center;gap:.65rem;background:linear-gradient(135deg,#fff1bc,#e9bd60,#bd8232);color:#291c12;padding:.85rem 1.15rem;border:1px solid #ffdf92;border-radius:14px;font-weight:950;text-decoration:none;box-shadow:0 4px 18px #eac15b40">👑 Tomar el mando de la Navidad <span aria-hidden="true">→</span></a>
@@ -896,6 +897,7 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 <div id="loginGate" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
  <form class="login-card" id="loginForm">
   <div class="paqui-login-brand"><img class="paqui-login-logo" src="logo-paquillo-events.png?v=3" width="260" height="195" alt="Paquillo Events" decoding="async"></div>
+  <a href="wrapped.html" style="display:block;text-align:center;background:#29185a;color:#daff75;padding:13px;border-radius:15px;text-decoration:none;font-weight:900;margin:.65rem 0">✦ Ver Paquillo Wrapped 2026 →</a>
   <h2 id="loginTitle">🔐 Acceso a Paquillo Events</h2>
   <p>Identifícate para entrar en los planes del grupo.</p>
   <label for="loginUser">Usuario</label><input id="loginUser" name="username" autocomplete="username" required list="memberNames" placeholder="Tu nombre tal como aparece en Cumples">
