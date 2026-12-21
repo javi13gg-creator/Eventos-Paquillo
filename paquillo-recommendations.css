@@ -70,3 +70,15 @@
  .paqui-sharing .share-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
  .paqui-sharing .share-fields label:first-child{grid-column:1/-1}
 }
+
+/* Foto opcional: selector de galería, cámara y vista previa. */
+.paqui-sharing .share-photo{min-width:0;margin:0;padding:.85rem;border:1px solid var(--ln);border-radius:.85rem;display:grid;gap:.65rem}
+.paqui-sharing .share-photo legend{font-weight:700;font-size:.88rem;color:var(--ink);padding:0 .25rem}
+.paqui-sharing .share-photo-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.paqui-sharing .share-photo-choices button{padding:.75rem .45rem;font-size:.91rem;white-space:normal;min-height:48px}
+.paqui-sharing .share-photo-preview{display:grid;gap:.55rem;justify-items:center;padding:.5rem;background:var(--bg);border-radius:.75rem}
+.paqui-sharing .share-photo-preview img{display:block;width:100%;max-height:230px;object-fit:contain;border-radius:.5rem}
+.paqui-sharing .share-photo-preview button{min-height:40px;font-size:.82rem;padding:.45rem .8rem}
+.paqui-sharing .share-photo-note{color:var(--mut);font-size:.8rem;margin:0;line-height:1.35}
+.paqui-sharing .share-image{height:auto;max-height:260px;min-height:100px;object-fit:contain;background:var(--bg)}
+@media(max-width:350px){.paqui-sharing .share-photo-choices{grid-template-columns:1fr}}

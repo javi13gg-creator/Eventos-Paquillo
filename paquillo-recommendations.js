@@ -12,6 +12,8 @@ const configs=[
 ];
 const options=values=>values.map(v=>'<option>'+esc(v)+'</option>').join('');
 const rooms=new Map();
+const PHOTO_BUCKET='paquillo-recommendations';
+const PHOTO_MAX=2*1024*1024;
 for(const cfg of configs){
  const root=document.querySelector('#p-'+cfg.tab+' .paqui-sharing');
  if(!root)continue;
@@ -27,7 +29,17 @@ for(const cfg of configs){
   ${recipe?'<label>Ingredientes<textarea name="ingredients" rows="4" maxlength="4000" placeholder="Una línea por ingrediente"></textarea></label>':''}
   <label>${recipe?'Preparación':'¿Por qué la recomiendas?'}<textarea name="description" rows="4" maxlength="4000" ${recipe?'':'required'} placeholder="${recipe?'Escribe los pasos de la receta o añade el enlace de origen.':'Cuéntanos qué te ha gustado, sin spoilers.'}"></textarea></label>
   <label>Enlace ${recipe?'a la receta':'de referencia'} (opcional)<input name="link_url" type="url" maxlength="2000" placeholder="https://…"></label>
-  <label>${recipe?'Foto del plato':'Imagen o cartel'} (enlace opcional)<input name="image_url" type="url" maxlength="2000" placeholder="https://…"></label>
+  <fieldset class="share-photo">
+   <legend>${recipe?'Foto del plato':'Imagen o cartel'} (opcional)</legend>
+   <div class="share-photo-choices">
+    <button type="button" class="share-secondary" data-action="pick-photo">🖼️ Elegir foto</button>
+    <button type="button" class="share-secondary" data-action="camera-photo">📷 Hacer foto</button>
+   </div>
+   <input type="file" accept="image/*" data-photo-gallery hidden aria-label="Elegir foto de la galería">
+   <input type="file" accept="image/*" capture="environment" data-photo-camera hidden aria-label="Hacer foto con la cámara trasera">
+   <div class="share-photo-preview" data-photo-preview hidden><img alt="Vista previa de la foto" data-photo-image><button class="share-secondary" type="button" data-action="remove-photo">Quitar foto</button></div>
+   <p class="share-photo-note" data-photo-status role="status">La imagen se optimizará automáticamente al publicarla.</p>
+  </fieldset>
   <div class="share-form-actions"><button type="submit" class="share-primary">Publicar</button><button type="button" class="share-secondary" data-action="cancel">Cancelar</button></div>
   <p class="share-status" data-form-status role="status"></p>
  </form>
@@ -39,11 +51,15 @@ for(const cfg of configs){
  </div>
  <div class="share-list-head"><span data-count></span><span data-status role="status"></span></div>
  <div class="share-list" data-list><div class="share-empty">Cargando…</div></div>`;
- const room={cfg,root,recipe,form:root.querySelector('form'),list:root.querySelector('[data-list]'),status:root.querySelector('[data-status]'),formStatus:root.querySelector('[data-form-status]'),rows:[],member:null,uid:null,editing:null,loading:false,mutating:false,epoch:0};
+ const room={cfg,root,recipe,form:root.querySelector('form'),list:root.querySelector('[data-list]'),status:root.querySelector('[data-status]'),formStatus:root.querySelector('[data-form-status]'),rows:[],member:null,uid:null,editing:null,loading:false,mutating:false,epoch:0,photoFile:null,photoObjectUrl:'',photoRemoved:false,photoOriginal:null};
  rooms.set(cfg.tab,room);
  for(const input of root.querySelectorAll('[data-search],[data-filter],[data-order]'))input.addEventListener(input.matches('[data-search]')?'input':'change',()=>paint(room));
  root.addEventListener('click',e=>handleClick(room,e));
  room.form.addEventListener('submit',e=>{e.preventDefault();save(room);});
+ for(const input of room.form.querySelectorAll('[data-photo-gallery],[data-photo-camera]')){
+  input.addEventListener('change',()=>{const file=input.files?.[0];if(file)choosePhoto(room,file);input.value='';});
+ }
+ room.form.querySelector('[data-photo-image]').addEventListener('error',()=>{room.form.querySelector('[data-photo-image]').hidden=true;room.form.querySelector('[data-photo-status]').textContent='Foto seleccionada. Se intentará preparar al publicar.';});
  root.querySelector('[data-action="new"]').disabled=true;
 }
 function totals(post,member){
@@ -58,7 +74,7 @@ function author(post){
 }
 function article(room,p,expanded){
  const {up,down,mine}=totals(p,room.member);
- const image=safeUrl(p.image_url), link=safeUrl(p.link_url), own=p.author_member_id===room.member;
+ const image=safeUrl(p.image_path?p.signedPhotoUrl:p.image_url), link=safeUrl(p.link_url), own=p.author_member_id===room.member;
  const meta=[p.category,room.recipe?(p.minutes?p.minutes+' min':''):(p.platform||''),room.recipe?(p.servings?p.servings+' raciones':''):p.viewing_status].filter(Boolean);
  const body=room.recipe?
   (p.ingredients?'<h4>Ingredientes</h4><p>'+esc(p.ingredients)+'</p>':'')+(p.description?'<h4>Preparación</h4><p>'+esc(p.description)+'</p>':''):
@@ -89,7 +105,7 @@ function paint(room){
 function resetForUser(room,uid){
  if(room.uid===uid)return;
  room.epoch++;room.uid=uid;room.member=null;room.rows=[];room.loading=false;room.mutating=false;
- closeForm(room);room.form.querySelector('[type="submit"]').disabled=false;room.root.querySelector('[data-action="cancel"]').disabled=false;room.root.querySelector('[data-action="new"]').disabled=true;
+ closeForm(room);room.form.querySelector('[type="submit"]').disabled=false;room.root.querySelector('[data-action="cancel"]').disabled=false;room.root.querySelectorAll('.share-photo button').forEach(b=>b.disabled=false);room.root.querySelector('[data-action="new"]').disabled=true;
  room.root.querySelector('[data-count]').textContent='';room.list.innerHTML='<div class="share-empty">Cargando…</div>';
 }
 async function load(room){
@@ -115,7 +131,19 @@ async function load(room){
    if(epoch!==room.epoch||context()?.currentAuthUser?.id!==uid)return;
    rows.push(...(data||[]));if(!data||data.length<100)break;
   }
-  room.rows=rows;room.status.textContent='';room.loading=false;paint(room);
+  const paths=[...new Set(rows.map(p=>p.image_path).filter(Boolean))];
+  const signed=new Map();
+  let photoError=false;
+  for(let i=0;i<paths.length;i+=100){
+   try{
+    const {data,error}=await ctx.client.storage.from(PHOTO_BUCKET).createSignedUrls(paths.slice(i,i+100),1800);
+    if(error)throw error;
+    for(const entry of data||[]){if(entry.signedUrl)signed.set(entry.path,entry.signedUrl);else photoError=true;}
+   }catch(err){console.warn('Fotos de recomendaciones:',err);photoError=true;}
+   if(epoch!==room.epoch||context()?.currentAuthUser?.id!==uid)return;
+  }
+  for(const p of rows)p.signedPhotoUrl=signed.get(p.image_path)||'';
+  room.rows=rows;room.status.textContent=photoError?'Alguna foto no está disponible. Pulsa ↻ para reintentar.':'';room.loading=false;paint(room);
  }catch(e){
   if(epoch!==room.epoch)return;
   console.warn('Paquillo recomendaciones:',e);
@@ -123,41 +151,116 @@ async function load(room){
   if(!room.rows.length)room.list.innerHTML='<div class="share-empty">No se han podido cargar las publicaciones.</div>';
  }finally{if(epoch===room.epoch){room.loading=false;room.root.querySelector('[data-action="refresh"]').disabled=false;if(room.status.textContent==='Actualizando…')room.status.textContent='';}}
 }
+function releasePreview(room){
+ if(room.photoObjectUrl)URL.revokeObjectURL(room.photoObjectUrl);
+ room.photoObjectUrl='';
+}
+function paintPhoto(room,message='La imagen se optimizará automáticamente al publicarla.'){
+ const img=room.form.querySelector('[data-photo-image]'),preview=room.form.querySelector('[data-photo-preview]');
+ const original=room.photoOriginal;
+ const url=room.photoObjectUrl||(!room.photoRemoved&&original?safeUrl(original.image_path?original.signedPhotoUrl:original.image_url):'');
+ const hasPhoto=!!(room.photoFile||(!room.photoRemoved&&original&&(original.image_path||original.image_url)));
+ preview.hidden=!hasPhoto;img.hidden=!url;
+ if(url)img.src=url;else img.removeAttribute('src');
+ room.form.querySelector('[data-photo-status]').textContent=message;
+}
+function resetPhoto(room,original=null){
+ releasePreview(room);room.photoFile=null;room.photoRemoved=false;room.photoOriginal=original;
+ paintPhoto(room);
+}
+function choosePhoto(room,file){
+ if(room.mutating)return;
+ if((file.type&&!file.type.startsWith('image/'))||file.size>35*1024*1024||!file.size){
+  paintPhoto(room,'Selecciona una imagen válida de hasta 35 MB.');return;
+ }
+ releasePreview(room);room.photoFile=file;room.photoRemoved=false;
+ room.photoObjectUrl=URL.createObjectURL(file);
+ paintPhoto(room,'Foto seleccionada. Se comprimirá al publicar.');
+}
+function removePhoto(room){
+ if(room.mutating)return;
+ releasePreview(room);room.photoFile=null;room.photoRemoved=true;
+ paintPhoto(room,'No se adjuntará ninguna foto.');
+}
+async function preparePhoto(file){
+ if(file.size>35*1024*1024)throw new Error('Selecciona una foto de hasta 35 MB.');
+ const url=URL.createObjectURL(file);
+ try{
+  const image=new Image();image.src=url;
+  try{await image.decode();}catch{throw new Error('No se puede leer esta imagen. Prueba con una foto JPEG, PNG o WebP.');}
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  if(!ctx||!image.naturalWidth||!image.naturalHeight)throw new Error('No se puede preparar esta imagen.');
+  for(const [max,quality] of [[1800,.87],[1600,.80],[1200,.75],[900,.68]]){
+   const ratio=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));
+   canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));
+   canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+   if(blob?.type==='image/jpeg'&&blob.size>0&&blob.size<=PHOTO_MAX)return blob;
+  }
+  throw new Error('No se ha podido reducir la foto a 2 MB. Prueba con otra.');
+ }finally{URL.revokeObjectURL(url);}
+}
+async function removeStoredPhoto(db,path){
+ if(!path)return;
+ try{const {error}=await db.storage.from(PHOTO_BUCKET).remove([path]);if(error)throw error;}
+ catch(e){console.warn('No se ha podido limpiar la foto antigua:',e);}
+}
 function openForm(room,post){
  room.editing=post?.id||null;room.form.reset();
- if(post)for(const el of room.form.elements){if(el.name&&post[el.name]!=null)el.value=post[el.name];}
+ if(post)for(const el of room.form.elements){if(el.name&&el.type!=='file'&&post[el.name]!=null)el.value=post[el.name];}
+ resetPhoto(room,post||null);
  room.form.querySelector('[data-form-title]').textContent=post?'Editar '+room.cfg.singular:room.cfg.add;
  room.form.querySelector('[type="submit"]').textContent=post?'Guardar cambios':'Publicar';
  room.formStatus.textContent='';room.form.hidden=false;room.form.scrollIntoView({behavior:'smooth',block:'start'});room.form.elements.title.focus({preventScroll:true});
 }
-function closeForm(room){room.editing=null;room.form.reset();room.form.hidden=true;room.formStatus.textContent='';}
+function closeForm(room){room.editing=null;room.form.reset();resetPhoto(room);room.form.hidden=true;room.formStatus.textContent='';}
 function begin(room){
  if(room.mutating||room.loading||!room.member||room.uid!==context()?.currentAuthUser?.id)return false;
  room.mutating=true;room.form.querySelector('[type="submit"]').disabled=true;room.root.querySelector('[data-action="new"]').disabled=true;
- room.root.querySelectorAll('.share-card button, [data-action="refresh"],[data-action="cancel"]').forEach(b=>b.disabled=true);
+ room.root.querySelectorAll('.share-card button, [data-action="refresh"],[data-action="cancel"],.share-photo button').forEach(b=>b.disabled=true);
  return true;
 }
 function end(room,uid){
  if(room.uid!==uid)return false;
  room.mutating=false;room.form.querySelector('[type="submit"]').disabled=false;
  room.root.querySelector('[data-action="new"]').disabled=!room.member;
- room.root.querySelectorAll('.share-card button,[data-action="refresh"],[data-action="cancel"]').forEach(b=>b.disabled=false);return true;
+ room.root.querySelectorAll('.share-card button,[data-action="refresh"],[data-action="cancel"],.share-photo button').forEach(b=>b.disabled=false);return true;
 }
 async function save(room){
  const values=new FormData(room.form),v=k=>String(values.get(k)||'').trim();
- const payload={title:v('title'),category:v('category'),description:v('description'),ingredients:room.recipe?v('ingredients'):'',minutes:room.recipe&&v('minutes')?Number(v('minutes')):null,servings:room.recipe&&v('servings')?Number(v('servings')):null,platform:room.recipe?'':v('platform'),viewing_status:room.recipe?'':v('viewing_status'),link_url:v('link_url'),image_url:v('image_url')};
+ const payload={title:v('title'),category:v('category'),description:v('description'),ingredients:room.recipe?v('ingredients'):'',minutes:room.recipe&&v('minutes')?Number(v('minutes')):null,servings:room.recipe&&v('servings')?Number(v('servings')):null,platform:room.recipe?'':v('platform'),viewing_status:room.recipe?'':v('viewing_status'),link_url:v('link_url')};
  if(!payload.title||(!payload.description&&(!room.recipe||!payload.link_url))){room.formStatus.textContent='Escribe un título y '+(room.recipe?'la preparación o un enlace.':'el motivo de tu recomendación.');return;}
- if([payload.link_url,payload.image_url].some(url=>url&&!safeUrl(url))){room.formStatus.textContent='Los enlaces deben empezar por https:// o http://.';return;}
+ if(payload.link_url&&!safeUrl(payload.link_url)){room.formStatus.textContent='Los enlaces deben empezar por https:// o http://.';return;}
  if(!begin(room))return;
- const uid=room.uid,db=context().client,editing=room.editing;
- let success=false;
+ const uid=room.uid,db=context().client,editing=room.editing,member=room.member;
+ const file=room.photoFile,oldPath=room.photoOriginal?.image_path||'',removed=room.photoRemoved;
+ let success=false,uploadedPath='',committed=false,photoMessage='';
  try{
-  const query=editing?db.from('paqui_recommendations').update({...payload,updated_at:new Date().toISOString()}).eq('id',editing).eq('author_member_id',room.member):db.from('paqui_recommendations').insert({...payload,kind:room.cfg.kind,author_member_id:room.member});
+  if(file){
+   room.formStatus.textContent='Preparando foto…';
+   let blob;
+   try{blob=await preparePhoto(file);}catch(e){photoMessage=e.message;throw e;}
+   if(room.uid!==uid||context()?.currentAuthUser?.id!==uid)return;
+   const path=uid+'/'+crypto.randomUUID()+'.jpg';
+   room.formStatus.textContent='Subiendo foto…';
+   const {error}=await db.storage.from(PHOTO_BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+   if(error){photoMessage='No se ha podido subir la foto. Comprueba tu conexión e inténtalo otra vez.';throw error;}
+   uploadedPath=path;payload.image_path=path;payload.image_url='';
+  }else if(removed){payload.image_path=null;payload.image_url='';}
+  if(room.uid!==uid||context()?.currentAuthUser?.id!==uid)return;
+  room.formStatus.textContent='Guardando publicación…';
+  const query=editing?db.from('paqui_recommendations').update({...payload,updated_at:new Date().toISOString()}).eq('id',editing).eq('author_member_id',member):db.from('paqui_recommendations').insert({...payload,kind:room.cfg.kind,author_member_id:member});
   const {error}=await query.select('id').single();if(error)throw error;
+  committed=true;
+  if(oldPath&&(uploadedPath||removed))await removeStoredPhoto(db,oldPath);
   if(room.uid!==uid)return;
   closeForm(room);room.root.querySelector('[data-search]').value='';room.root.querySelector('[data-filter]').value='';room.root.querySelector('[data-order]').value='recent';success=true;
- }catch(e){if(room.uid===uid){console.warn(e);room.formStatus.textContent='No se ha podido guardar. Inténtalo otra vez.';}}
- finally{if(end(room,uid)&&success)await load(room);}
+ }catch(e){if(room.uid===uid){console.warn(e);room.formStatus.textContent=photoMessage||'No se ha podido guardar. Inténtalo otra vez.';}}
+ finally{
+  if(uploadedPath&&!committed)await removeStoredPhoto(db,uploadedPath);
+  if(end(room,uid)&&success)await load(room);
+ }
 }
 async function handleClick(room,e){
  const b=e.target.closest('button[data-action]');if(!b)return;
@@ -165,6 +268,8 @@ async function handleClick(room,e){
  if(action==='new'){if(!room.mutating)openForm(room,null);return;}
  if(action==='cancel'){if(!room.mutating)closeForm(room);return;}
  if(action==='refresh'){load(room);return;}
+ if(action==='pick-photo'||action==='camera-photo'){if(!room.mutating)room.form.querySelector(action==='pick-photo'?'[data-photo-gallery]':'[data-photo-camera]').click();return;}
+ if(action==='remove-photo'){removePhoto(room);return;}
  if(!post||!room.member)return;
  if(action==='edit'){if(!room.mutating&&post.author_member_id===room.member)openForm(room,post);return;}
  if(!['vote','delete'].includes(action))return;
@@ -174,6 +279,7 @@ async function handleClick(room,e){
  try{
   if(action==='delete'){
    const {error}=await db.from('paqui_recommendations').delete().eq('id',post.id).eq('author_member_id',room.member).select('id').single();if(error)throw error;
+   await removeStoredPhoto(db,post.image_path);
    if(room.editing===post.id)closeForm(room);
   }else{
    const vote=Number(b.dataset.vote),mine=totals(post,room.member).mine,keys={recommendation_id:post.id,member_id:room.member};
