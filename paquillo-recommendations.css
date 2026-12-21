@@ -1,0 +1,72 @@
+/* Recetas y Pelis/Series — integradas con los colores y el modo oscuro de Events. */
+.paqui-sharing{--share-accent:#a54513;--share-hero:#fff0d6;--share-hero-ink:#642704;padding:1rem 0 2rem;min-width:0}
+.paqui-sharing[data-kind="screen"]{--share-accent:#5c48bc;--share-hero:#28215e;--share-hero-ink:#fff}
+.paqui-sharing [hidden]{display:none!important}
+.paqui-sharing .share-hero{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.3rem 1.4rem;background:var(--share-hero);color:var(--share-hero-ink);border:1px solid color-mix(in srgb,var(--share-accent) 25%,transparent);border-radius:1.15rem;margin-bottom:1rem}
+.paqui-sharing h2{display:block;background:none;padding:0;margin:0;font-size:clamp(1.7rem,5vw,2.4rem);font-weight:800;letter-spacing:-.03em}
+.paqui-sharing .share-hero p{margin:.4rem 0 0;font-size:.95rem;line-height:1.35}
+.paqui-sharing button,.paqui-sharing input,.paqui-sharing select,.paqui-sharing textarea{font:inherit}
+.paqui-sharing button{cursor:pointer;line-height:1.15;transition:background .15s,transform .15s}
+.paqui-sharing button:disabled{opacity:.55;cursor:not-allowed}
+.paqui-sharing button:focus-visible,.paqui-sharing summary:focus-visible,.paqui-sharing a:focus-visible{outline:2px solid var(--pk);outline-offset:3px}
+.paqui-sharing .share-primary,.paqui-sharing .share-secondary{border:1px solid var(--ln);border-radius:.7rem;min-height:44px;padding:.65rem .95rem;font-weight:800;background:var(--card);color:var(--ink)}
+.paqui-sharing .share-primary{color:white;background:#9d4215;border-color:#9d4215;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.paqui-sharing[data-kind="screen"] .share-primary{background:#7558df;border-color:#7558df}
+.paqui-sharing .share-form{display:grid;gap:.8rem;background:var(--card);border:1px solid var(--ln);border-radius:1rem;padding:1rem;margin:0 0 1rem;scroll-margin-top:85px}
+.paqui-sharing .share-form h3{margin:0 0 .25rem;font-size:1.22rem}
+.paqui-sharing label{display:grid;gap:.3rem;font-size:.88rem;font-weight:700;color:var(--ink);min-width:0}
+.paqui-sharing input,.paqui-sharing select,.paqui-sharing textarea{color:var(--ink);background:var(--card);width:100%;min-width:0;min-height:44px;border:1px solid var(--ln);border-radius:.65rem;padding:.65rem .7rem;box-sizing:border-box;font-size:1rem}
+.paqui-sharing textarea{resize:vertical;min-height:88px}
+.paqui-sharing .share-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.paqui-sharing .share-form-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.paqui-sharing .share-status{font-size:.85rem;color:var(--pk);margin:0}
+.paqui-sharing .share-status:empty{display:none}
+.paqui-sharing .share-tools{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr) auto;gap:.5rem;align-items:center}
+.paqui-sharing .share-refresh{padding:.5rem .85rem;font-size:1.25rem}
+.paqui-sharing .share-list-head{min-height:1.7rem;display:flex;justify-content:space-between;gap:.5rem;align-items:center;font-size:.8rem;color:var(--mut);margin:.65rem .15rem .4rem}
+.paqui-sharing .share-list-head [data-status]{text-align:right}
+.paqui-sharing .share-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;align-items:start}
+.paqui-sharing .share-card{min-width:0;overflow:hidden;border:1px solid var(--ln);background:var(--card);border-radius:1rem;box-shadow:0 3px 10px rgba(20,15,60,.06)}
+.paqui-sharing .share-image{width:100%;height:160px;display:block;object-fit:cover;background:var(--bg)}
+.paqui-sharing .share-card-inner{padding:1rem;display:flex;flex-direction:column;gap:.7rem}
+.paqui-sharing .share-meta{display:flex;gap:.35rem;flex-wrap:wrap}
+.paqui-sharing .share-meta span{font-size:.75rem;line-height:1.3;border-radius:20px;padding:.3rem .6rem;color:var(--ink);background:var(--bg);border:1px solid var(--ln);overflow-wrap:anywhere}
+.paqui-sharing .share-card h3{font-size:1.28rem;font-weight:800;overflow-wrap:anywhere}
+.paqui-sharing .share-author{display:flex;gap:.55rem;align-items:center;min-width:0}
+.paqui-sharing .share-author img,.paqui-sharing .share-avatar{width:36px;height:36px;flex-shrink:0;border-radius:50%;object-fit:cover;background:var(--bg);border:1px solid var(--ln)}
+.paqui-sharing .share-avatar{display:grid;place-items:center;font-size:.92rem;font-weight:800}
+.paqui-sharing .share-author strong,.paqui-sharing .share-author small{display:block;line-height:1.2;overflow-wrap:anywhere}
+.paqui-sharing .share-author strong{font-size:.88rem}
+.paqui-sharing .share-author small{font-size:.75rem;color:var(--mut);margin-top:.15rem}
+.paqui-sharing details{border:0;border-top:1px solid var(--ln);margin:0;padding:.6rem 0 0;background:none;box-shadow:none}
+.paqui-sharing summary{cursor:pointer;color:var(--ink);font-weight:800;line-height:1.4;padding:.2rem 0;font-size:.92rem}
+.paqui-sharing .share-detail{font-size:.92rem;line-height:1.5;overflow-wrap:anywhere}
+.paqui-sharing .share-detail h4{margin:.7rem 0 .2rem;font-size:.9rem}
+.paqui-sharing .share-detail p{white-space:pre-wrap;margin:.2rem 0 .6rem}
+.paqui-sharing .share-link{font-weight:800;color:var(--pk);display:inline-block;margin:.3rem 0}
+.paqui-sharing .share-actions{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.paqui-sharing .share-vote{display:flex;align-items:center;justify-content:center;gap:.28rem;min-height:44px;border:1px solid var(--ln);border-radius:.7rem;background:var(--bg);color:var(--ink);font-size:.82rem;padding:.45rem .35rem;font-weight:600;white-space:nowrap}
+.paqui-sharing .share-vote b{font-size:.95rem}
+.paqui-sharing .share-vote.yes[aria-pressed="true"]{color:#075b40;background:#dcf7e9;border-color:#079568}
+.paqui-sharing .share-vote.no[aria-pressed="true"]{color:#8e203e;background:#ffe4ec;border-color:#c74168}
+.paqui-sharing .share-voters{border:0;padding:0}
+.paqui-sharing .share-voters summary{font-size:.77rem;color:var(--mut);font-weight:600}
+.paqui-sharing .share-voters p{font-size:.83rem;margin:.25rem 0;overflow-wrap:anywhere}
+.paqui-sharing .share-voters p:empty{display:none}
+.paqui-sharing .share-own{display:flex;gap:.5rem;border-top:1px solid var(--ln);padding-top:.55rem}
+.paqui-sharing .share-own button{background:none;color:var(--mut);border:0;text-decoration:underline;padding:.45rem .15rem;font-size:.84rem;min-height:32px}
+.paqui-sharing .share-own button:last-child{margin-left:auto;color:var(--pk)}
+.paqui-sharing .share-empty{grid-column:1/-1;padding:2rem 1rem;text-align:center;border:1px dashed var(--ln);border-radius:1rem;background:var(--card);color:var(--mut)}
+.paqui-sharing .share-empty span{display:block;font-size:2rem;margin-bottom:.3rem}
+.paqui-sharing .share-empty strong{display:block;color:var(--ink);font-size:1rem}
+.paqui-sharing .share-empty p{margin:.3rem 0 0;font-size:.86rem}
+@media(max-width:620px){
+ .paqui-sharing .share-hero{align-items:flex-start;flex-direction:column;gap:.8rem;padding:1rem}
+ .paqui-sharing .share-hero .share-primary{width:100%;white-space:normal}
+ .paqui-sharing .share-list{grid-template-columns:1fr}
+ .paqui-sharing .share-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+ .paqui-sharing .share-tools input{grid-column:1/-1}
+ .paqui-sharing .share-tools select{font-size:.88rem}
+ .paqui-sharing .share-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .paqui-sharing .share-fields label:first-child{grid-column:1/-1}
+}
