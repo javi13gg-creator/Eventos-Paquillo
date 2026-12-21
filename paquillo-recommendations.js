@@ -125,7 +125,7 @@ async function load(room){
   const rows=[];
   for(let offset=0;;offset+=100){
    const {data,error}=await ctx.client.from('paqui_recommendations')
-    .select('*,group_members(display_name,avatar_url),paqui_recommendation_votes(member_id,vote,group_members(display_name))')
+    .select('*,group_members:group_members!paqui_recommendations_author_member_id_fkey(display_name,avatar_url),paqui_recommendation_votes:paqui_recommendation_votes!paqui_recommendation_votes_recommendation_id_fkey(member_id,vote,group_members:group_members!paqui_recommendation_votes_member_id_fkey(display_name))')
     .eq('kind',room.cfg.kind).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+99);
    if(error)throw error;
    if(epoch!==room.epoch||context()?.currentAuthUser?.id!==uid)return;
@@ -143,12 +143,14 @@ async function load(room){
    if(epoch!==room.epoch||context()?.currentAuthUser?.id!==uid)return;
   }
   for(const p of rows)p.signedPhotoUrl=signed.get(p.image_path)||'';
-  room.rows=rows;room.status.textContent=photoError?'Alguna foto no está disponible. Pulsa ↻ para reintentar.':'';room.loading=false;paint(room);
+  room.rows=rows;room.status.textContent=photoError?'Alguna foto no está disponible. Pulsa ↻ para reintentar.':'';room.loading=false;paint(room);return true;
  }catch(e){
   if(epoch!==room.epoch)return;
   console.warn('Paquillo recomendaciones:',e);
-  room.status.textContent='No se ha podido actualizar. Pulsa ↻ para reintentar.';
+  const code=typeof e?.code==='string'&&/^[A-Z0-9]+$/.test(e.code)?' ('+e.code+')':'';
+  room.status.textContent='No se ha podido cargar el listado'+code+'. Pulsa ↻ para reintentar.';
   if(!room.rows.length)room.list.innerHTML='<div class="share-empty">No se han podido cargar las publicaciones.</div>';
+  return false;
  }finally{if(epoch===room.epoch){room.loading=false;room.root.querySelector('[data-action="refresh"]').disabled=false;if(room.status.textContent==='Actualizando…')room.status.textContent='';}}
 }
 function releasePreview(room){
@@ -259,7 +261,10 @@ async function save(room){
  }catch(e){if(room.uid===uid){console.warn(e);room.formStatus.textContent=photoMessage||'No se ha podido guardar. Inténtalo otra vez.';}}
  finally{
   if(uploadedPath&&!committed)await removeStoredPhoto(db,uploadedPath);
-  if(end(room,uid)&&success)await load(room);
+  if(end(room,uid)&&success){
+   const loaded=await load(room);
+   if(room.uid===uid){const message=editing?'Cambios guardados.':'Publicación guardada.';room.status.textContent=loaded?message+(room.status.textContent?' '+room.status.textContent:''):message+' No se ha podido actualizar el listado; no hace falta volver a publicarla.';}
+  }
  }
 }
 async function handleClick(room,e){
