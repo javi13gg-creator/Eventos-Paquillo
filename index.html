@@ -637,6 +637,8 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
       </section>
       <section class="menu-group"><h3>🎉 Entretenimiento</h3>
         <a id="paquiNavidadMenu" class="menu-link" href="jefes-navidad/?mode=host" hidden style="display:none;text-decoration:none;color:inherit;justify-content:space-between">👑 Los Jefes de la Navidad <span>›</span></a>
+        <a id="paquiNavidadJoinMenu" class="menu-link" href="jefes-navidad/?mode=play" hidden style="display:none;text-decoration:none;color:inherit;justify-content:space-between">🎄 Participar en Los Jefes de la Navidad <span>›</span></a>
+        <a class="menu-link" href="wrapped.html" style="display:flex;text-decoration:none;color:inherit;justify-content:space-between">✦ Paquillo Wrapped 2026 <span>›</span></a>
         <button type="button" class="menu-link" role="tab" data-t="juegos">🍺 Juegos de beber <span>›</span></button>
         <button type="button" class="menu-link" role="tab" data-t="stickers">Stickers <span>›</span></button>
         <button type="button" class="menu-link" role="tab" data-t="horno">Ideas y recuerdos <span>›</span></button>
@@ -681,16 +683,6 @@ body.admin-mode>header.top,body.admin-mode>#userTools,body.admin-mode>nav.tabs,b
 </div>
 </header>
 
-<section id="paquiNavidadCard" hidden aria-label="Los Jefes de la Navidad" style="margin:1rem 0;padding:1.15rem;border-radius:20px;background:linear-gradient(130deg,#112f25,#243e2a 65%,#632635);border:1px solid #d5b66a;color:#fff4d8;box-shadow:0 6px 20px #0002">
-  <small style="letter-spacing:.13em;color:#e8c981;font-weight:800">19 DE DICIEMBRE · EVENTO ESPECIAL</small>
-  <div style="display:flex;align-items:center;gap:.85rem;margin:.5rem 0"><img src="jefes-navidad/jj-logo.svg" alt="Emblema JJ" width="72" height="72" style="object-fit:contain;flex-shrink:0"><h2 style="margin:0;color:#ffe1a0">Los Jefes de la Navidad</h2></div>
-  <p style="margin:.4rem 0 .85rem;color:#fff4d8">Revive los planes y viajes del año desde tu móvil.</p>
-  <a href="wrapped.html" style="display:block;text-align:center;background:#29185a;color:#daff75;padding:13px;border-radius:15px;text-decoration:none;font-weight:900;margin:.65rem 0">✦ Ver Paquillo Wrapped 2026 →</a>
-  <div id="paquiNavidadPrivate" hidden style="display:none">
-    <p id="paquiNavidadStatus" style="margin:.4rem 0 .85rem;color:#e8c981;font-size:.9rem">Acceso exclusivo · Los Jefes</p>
-    <a href="jefes-navidad/?mode=host" style="display:inline-flex;align-items:center;gap:.65rem;background:linear-gradient(135deg,#fff1bc,#e9bd60,#bd8232);color:#291c12;padding:.85rem 1.15rem;border:1px solid #ffdf92;border-radius:14px;font-weight:950;text-decoration:none;box-shadow:0 4px 18px #eac15b40">👑 Tomar el mando de la Navidad <span aria-hidden="true">→</span></a>
-  </div>
-</section>
 <section id="paquiChristmasHome" aria-label="Christmas navideños"><small>🎄 NAVIDAD PAQUILLERA</small><h2>¡Comparte tu christmas!</h2><p>Sube tu felicitación y descubre las postales navideñas de todos los Paquillos.</p><button type="button" id="paquiChristmasHomeButton">🎁 Abrir galería</button></section>
 <section id="paquiSocial" class="paqui-social" aria-label="Tu comunidad, resumen y pendientes"></section>
 <section class="paqui-home-calendar" aria-label="Calendario de planes y cumpleaños">
@@ -2238,48 +2230,31 @@ showTab(location.hash.slice(1));
    window.addEventListener('focus',()=>recordUserActivity());
    window.addEventListener('pageshow',()=>recordUserActivity());
  }
- // Navidad: solo estado compartido; no push, no acceso a papeletas.
+ // Navidad: acceso discreto desde Entretenimiento. Los permisos y la puerta del evento se mantienen.
  let navidadLiveStarted=false;
  async function initNavidadLive(){
    if(navidadLiveStarted||!client||!currentAuthUser)return;
    navidadLiveStarted=true;
-   const card=$id('paquiNavidadCard'),status=$id('paquiNavidadStatus'),access=$id('paquiNavidadPrivate'),menu=$id('paquiNavidadMenu');
-   if(card)card.hidden=false;
+   const menu=$id('paquiNavidadMenu'),join=$id('paquiNavidadJoinMenu');
    const lastUser=currentAuthUser.id;
-   let host=false,seen=null,syncing=false;
+   const showLink=(el,visible)=>{if(el){el.hidden=!visible;el.style.display=visible?'flex':'none';}};
+   let host=false,syncing=false;
    try{const r=await client.rpc('navidad_is_host');host=!r.error&&r.data===true;}catch(_){}
    if(currentAuthUser?.id!==lastUser)return;
-   if(host){if(access){access.hidden=false;access.style.display='block';}if(menu){menu.hidden=false;menu.style.display='flex';}}
-   const join=document.createElement('a');join.href='jefes-navidad/?mode=play';join.textContent='🎄 ¡Que empiece la Navidad! →';join.hidden=true;
-   join.style.cssText='display:none;background:linear-gradient(135deg,#fff1bc,#e9bd60,#bd8232);color:#291c12;padding:.85rem 1.15rem;border-radius:14px;font-weight:900;text-decoration:none';
-   if(card)card.append(join);
-   const toast=document.createElement('aside');toast.hidden=true;toast.id='paquiNavidadLive';toast.setAttribute('role','status');
-   toast.style.cssText='position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,480px);z-index:8500;padding:1rem;background:#193b2b;color:#fff4d8;border:2px solid #f4d18c;border-radius:17px;box-shadow:0 8px 28px #0006;display:none';
-   const label=document.createElement('strong');label.textContent='⚡ ¡Nueva orden de los Jefes!';
-   const detail=document.createElement('p');detail.style.margin='.35rem 0 .75rem';
-   const link=document.createElement('a');link.href='jefes-navidad/?mode=play';link.textContent='Participar ahora →';link.style.cssText='display:inline-block;background:#f7d78d;color:#291c12;padding:.6rem .8rem;border-radius:9px;font-weight:900;text-decoration:none';
-   const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Cerrar';dismiss.style.cssText='margin-left:.5rem;padding:.5rem;border-radius:9px';
-   const hide=()=>{toast.hidden=true;toast.style.display='none'};dismiss.onclick=hide;
-   toast.append(label,detail,link,dismiss);document.body.append(toast);
-   const setJoin=open=>{join.hidden=!open;join.style.display=open?'inline-flex':'none';if(!open){hide();seen=null;}};
+   showLink(menu,host);
    async function refresh(){
      if(syncing||document.hidden||currentAuthUser?.id!==lastUser)return;syncing=true;
      try{
        const g=await client.from('nav2_gate').select('is_live').eq('id',1).maybeSingle();
        const ready=await client.rpc('nav8_single_session_ready');
-       const open=!ready.error&&ready.data===true&&!g.error&&g.data?.is_live===true;setJoin(open);
-       if(status&&host)status.textContent=open?'🔴 Evento abierto al grupo':'Acceso exclusivo · Los Jefes';
-       if(!open)return;
-       const {data,error}=await client.from('nav2_state').select('phase,title,alert_id').eq('room','rehearsal').maybeSingle();
-       if(error||!data){hide();return;}
-       if(data.phase==='open'&&data.alert_id&&seen!==data.alert_id){seen=data.alert_id;detail.textContent=data.title;toast.hidden=false;toast.style.display='block';}
-       else if(data.phase!=='open')hide();
-     }catch(_){setJoin(false);}
+       const open=!ready.error&&ready.data===true&&!g.error&&g.data?.is_live===true;
+       if(currentAuthUser?.id===lastUser)showLink(join,open);
+     }catch(_){showLink(join,false);}
      finally{syncing=false;}
    }
    refresh();
-   client.channel('paqui_nav2_live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_gate'},refresh).on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_state',filter:'room=eq.rehearsal'},refresh).subscribe(s=>{if(s==='SUBSCRIBED')refresh()});
-   setInterval(refresh,5000);
+   client.channel('paqui_nav2_live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'nav2_gate'},refresh).subscribe(s=>{if(s==='SUBSCRIBED')refresh()});
+   setInterval(refresh,15000);
    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
  }
  async function enter(user,profile,recordAccess=true){
